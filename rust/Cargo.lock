@@ -1486,6 +1486,7 @@ name = "cupcraft-server"
 version = "0.4.12-6"
 dependencies = [
  "base64 0.22.1",
+ "cupcraft-capcut",
  "percent-encoding",
  "rand 0.8.8",
  "serde",

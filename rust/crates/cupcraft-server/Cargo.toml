@@ -8,6 +8,7 @@ description = "Servidor local de cupcraft: UI web, importación de CapCut y puen
 
 [dependencies]
 base64 = "0.22"
+cupcraft-capcut = { path = "../cupcraft-capcut" }
 percent-encoding = "2"
 rand = "0.8"
 serde.workspace = true

@@ -249,6 +249,7 @@ pub struct CupApp {
     pub zoom: f64,
     pub snap: bool,
     pub tool_mode: ToolMode,
+    pub mcp: Option<crate::mcp::Mcp>,
     pub updater: services::updater::Updater,
     /// Estado del proyecto al abrirlo (para descartar los cambios si se sale sin guardar).
     pub session_snapshot: Option<Project>,
@@ -362,6 +363,7 @@ impl CupApp {
             zoom: 1.0,
             snap: true,
             tool_mode: ToolMode::Select,
+            mcp: None,
             updater: services::updater::Updater::start(&cc.egui_ctx),
             session_snapshot: None,
             session_new: false,
@@ -763,6 +765,7 @@ impl CupApp {
     pub fn tick(&mut self, ctx: &egui::Context) {
         let now = now_secs();
         self.poll_jobs(ctx);
+        self.poll_mcp(ctx);
         if self.playing {
             let has_out = self.audio_engine.as_ref().map(|e| e.has_output() && e.is_playing.load(std::sync::atomic::Ordering::Relaxed)).unwrap_or(false);
             if has_out {

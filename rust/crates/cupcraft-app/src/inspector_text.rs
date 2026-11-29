@@ -205,7 +205,7 @@ fn text_range(ui: &mut egui::Ui, e: &mut Edit, t: &Value, label: &str, key: &str
 fn color_row(ui: &mut egui::Ui, e: &mut Edit, label: &str, key: &str, cur: &str) {
     ui.horizontal(|ui| {
         let mut c = paint::hex(cur);
-        if ui.color_edit_button_srgba(&mut c).changed() {
+        if crate::color_picker::color_button(ui, &mut c).changed() {
             e.set(key, json!(to_hex(c)));
         }
         ui.label(egui::RichText::new(crate::i18n::tr(&label)).size(11.5).color(theme::MUTED));
@@ -491,7 +491,7 @@ fn basic_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, t: &Value, playhead: 
         let has_bg = bg != "transparent" && !bg.is_empty();
         ui.horizontal(|ui| {
             let mut c = if has_bg { paint::hex(bg) } else { Color32::BLACK };
-            if ui.color_edit_button_srgba(&mut c).changed() {
+            if crate::color_picker::color_button(ui, &mut c).changed() {
                 e.set("background", json!(to_hex(c)));
             }
             if secondary_button(ui, if has_bg { "Quitar fondo" } else { "Transparente" }).clicked() {

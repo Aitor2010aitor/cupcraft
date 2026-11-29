@@ -1408,9 +1408,9 @@ fn caption_dialog(ctx: &egui::Context, app: &mut CupApp) {
                     }
                 }
                 let c = paint::hex(&app.caption_karaoke_color);
-                let mut rgb = [c.r(), c.g(), c.b()];
-                if ui.color_edit_button_srgb(&mut rgb).on_hover_text(crate::i18n::tr("Otro color")).changed() {
-                    app.caption_karaoke_color = format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]);
+                let mut cc = Color32::from_rgb(c.r(), c.g(), c.b());
+                if crate::color_picker::color_button(ui, &mut cc).on_hover_text(crate::i18n::tr("Otro color")).changed() {
+                    app.caption_karaoke_color = format!("#{:02x}{:02x}{:02x}", cc.r(), cc.g(), cc.b());
                 }
             });
             ui.add_space(6.0);

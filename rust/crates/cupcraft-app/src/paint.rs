@@ -1070,6 +1070,103 @@ pub fn effect_local(clip: &Clip, local: f64) -> f64 {
     local
 }
 
+/// Velocidad relativa (1 = la del clip) de la curva de velocidad en el
+/// progreso `u` ∈ [0,1] del clip.
+pub fn speed_curve_rate(clip: &Clip, u: f64) -> f64 {
+    let g = |c: f64, w: f64| (-((u - c) / w).powi(2)).exp();
+    match clip.extra.get("speedCurve").and_then(Value::as_str).unwrap_or("none") {
+        // Rápido en los extremos y lento en el centro, con un pico en medio.
+        "montage" => 0.35 + 1.9 * (1.0 - 2.0 * (u - 0.5).abs()).max(0.0),
+        // Normal, cámara lenta marcada en el centro y vuelta a normal.
+        "hero" => 1.0 - 0.85 * g(0.5, 0.14),
+        // Muy rápido, parón casi total en el centro y de nuevo rápido.
+        "bullet" => 0.06 + 2.4 * (1.0 - g(0.5, 0.2)),
+        // Lento hasta la mitad y salto brusco a rápido.
+        "cut" => if u < 0.5 { 0.4 } else { 2.6 },
+        // Arranca muy rápido y se asienta.
+        "flashIn" => 1.0 + 5.0 * (-u / 0.12).exp(),
+        // Termina muy rápido.
+        "flashOut" => 1.0 + 5.0 * (-(1.0 - u) / 0.12).exp(),
+        "custom" => {
+            // Puntos [progreso, velocidad] opcionales; sin ellos, suave en S.
+            let pts: Vec<(f64, f64)> = clip
+                .extra
+                .get("speedCurvePoints")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(|p| Some((p.get(0)?.as_f64()?, p.get(1)?.as_f64()?))).collect())
+                .unwrap_or_default();
+            if pts.len() >= 2 {
+                let mut prev = pts[0];
+                for &q in &pts[1..] {
+                    if u <= q.0 {
+                        let k = ((u - prev.0) / (q.0 - prev.0).max(1e-6)).clamp(0.0, 1.0);
+                        return (prev.1 + (q.1 - prev.1) * k).max(0.02);
+                    }
+                    prev = q;
+                }
+                prev.1.max(0.02)
+            } else {
+                0.4 + 1.2 * (std::f64::consts::PI * u).sin()
+            }
+        }
+        _ => 1.0,
+    }
+    .max(0.02)
+}
+
+/// Segundos del medio recorridos desde el inicio del clip tras `local` s de
+/// línea de tiempo. Sin curva es `local × velocidad`; con curva el recorrido
+/// total del clip es el mismo, pero repartido según la curva.
+pub fn source_offset(clip: &Clip, local: f64) -> f64 {
+    let local = effect_local(clip, local);
+    let speed = clip.speed.max(0.01);
+    if clip.extra.get("speedCurve").and_then(Value::as_str).map_or(true, |c| c == "none" || c.is_empty()) || clip.duration <= 0.0 {
+        return local * speed;
+    }
+    let u = (local / clip.duration).clamp(0.0, 1.0);
+    const N: usize = 96;
+    let (mut part, mut total) = (0.0, 0.0);
+    for i in 0..N {
+        let m = (i as f64 + 0.5) / N as f64;
+        let r = speed_curve_rate(clip, m);
+        total += r;
+        if m <= u {
+            part += r;
+        } else if (i as f64) / (N as f64) < u {
+            part += r * (u - i as f64 / N as f64) * N as f64;
+        }
+    }
+    clip.duration * speed * part / total.max(1e-9)
+}
+
+/// Efecto de velocidad (`speedFx`) en el instante `local`: (zoom, opacidad
+/// extra, destello blanco 0..1). Se activa donde la curva cambia de velocidad
+/// (o suavemente a lo largo del clip si no hay curva).
+pub fn speed_fx_at(clip: &Clip, local: f64) -> Option<(f32, f32, f32)> {
+    let fx = clip.extra.get("speedFx").and_then(Value::as_str).unwrap_or("none");
+    if fx == "none" || fx.is_empty() || clip.duration <= 0.0 {
+        return None;
+    }
+    let u = (local / clip.duration).clamp(0.0, 1.0);
+    let has_curve = clip.extra.get("speedCurve").and_then(Value::as_str).is_some_and(|c| c != "none" && !c.is_empty());
+    // Intensidad: cuánto se aleja la velocidad de la normal; sin curva, pulso al inicio y al final.
+    let k = if has_curve {
+        let r = speed_curve_rate(clip, u);
+        ((r - 1.0).abs() / 2.0).clamp(0.0, 1.0)
+    } else {
+        ((1.0 - (u.min(1.0 - u) / 0.15)).clamp(0.0, 1.0)).powi(2)
+    } as f32;
+    let pulse = (local * 9.0).sin() as f32;
+    Some(match fx {
+        "flash" => (1.0, 1.0, k * 0.6),
+        "motion" => (1.0 + 0.04 * k * pulse, 1.0, 0.0),
+        "fade" => (1.0, 1.0 - 0.55 * k, 0.0),
+        "zoom" => (1.0 + 0.18 * k, 1.0, 0.0),
+        "alcohol" => (1.0 + 0.05 * k * (local * 5.0).sin() as f32, 1.0 - 0.25 * k, 0.0),
+        _ => return None,
+    })
+}
+
 /// Muestreo bilineal de un buffer RGBA en una coordenada flotante.
 #[inline]
 fn bilinear(src: &[u8], w: usize, h: usize, fx: f32, fy: f32) -> [u8; 4] {

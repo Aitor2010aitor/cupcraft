@@ -778,11 +778,15 @@ enum DragKind {
 struct DragState {
     id: String,
     kind: DragKind,
+    /// Instante del cabezal al empezar el gesto: todo el arrastre escribe en este
+    /// instante, aunque el cabezal se mueva (si no, cada fotograma crearia un
+    /// fotograma clave nuevo).
+    t: f64,
 }
 
 impl Default for DragState {
     fn default() -> Self {
-        Self { id: String::new(), kind: DragKind::Scale { d0: 1.0, s0: 1.0 } }
+        Self { id: String::new(), kind: DragKind::Scale { d0: 1.0, s0: 1.0 }, t: 0.0 }
     }
 }
 
@@ -873,7 +877,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                 let ph_t = app.playhead;
                 let (cx, cy) = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| (kf::value_at(c, "scale", ph_t), kf::value_at(c, "rotate", ph_t)))).unwrap_or((1.0, 0.0));
                 if pt.distance(rotp) < 12.0 {
-                    state = Some(DragState { id: h.id.clone(), kind: DragKind::Rotate { a0: angle_of(h.center, pt), r0: cy } });
+                    state = Some(DragState { id: h.id.clone(), kind: DragKind::Rotate { a0: angle_of(h.center, pt), r0: cy }, t: 0.0 });
                 } else if pt.distance(corner) < 12.0 {
                     let d0 = pt.distance(h.center).max(4.0);
                     let non_uniform = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| c.extra.get("uniform").and_then(|v| v.as_bool()) == Some(false))).unwrap_or(false);
@@ -884,7 +888,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                     } else {
                         DragKind::Scale { d0, s0: cx }
                     };
-                    state = Some(DragState { id: h.id.clone(), kind });
+                    state = Some(DragState { id: h.id.clone(), kind, t: 0.0 });
                 } else if let Some((_, axis)) = side_handles(h, area).and_then(|sh| sh.into_iter().find(|(q, _)| pt.distance(*q) < 12.0)) {
                     // Pasa el clip a escala por ejes conservando lo que se ve ahora.
                     let (sx0, sy0) = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| {
@@ -903,7 +907,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                     });
                     let l = to_local(h, pt);
                     let d0 = (if axis == 0 { l.x } else { l.y }).abs().max(4.0);
-                    state = Some(DragState { id: h.id.clone(), kind: DragKind::Side { axis, d0, s0: if axis == 0 { sx0 } else { sy0 } } });
+                    state = Some(DragState { id: h.id.clone(), kind: DragKind::Side { axis, d0, s0: if axis == 0 { sx0 } else { sy0 } }, t: 0.0 });
                 }
             }
             if state.is_none() {
@@ -912,10 +916,14 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                 if let Some(h) = top {
                     let ph_t = app.playhead;
                     let (x0, y0) = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| (kf::value_at(c, "x", ph_t), kf::value_at(c, "y", ph_t)))).unwrap_or((0.0, 0.0));
-                    state = Some(DragState { id: h.id.clone(), kind: DragKind::Move { mouse0: pt, x0, y0 } });
+                    state = Some(DragState { id: h.id.clone(), kind: DragKind::Move { mouse0: pt, x0, y0 }, t: 0.0 });
                 }
             }
-            if let Some(st) = state {
+            if let Some(mut st) = state {
+                if app.playing {
+                    app.toggle_play();
+                }
+                st.t = app.playhead;
                 app.editor.select(Some(st.id.clone()));
                 app.editor.mutate(|_| {}); // punto de deshacer único para todo el gesto
                 ui.ctx().data_mut(|d| d.insert_temp(drag_id, st));
@@ -931,7 +939,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                 let shift = ui.input(|i| i.modifiers.shift);
                 let center = h.center;
                 let id = st.id.clone();
-                let ph_t = app.playhead;
+                let ph_t = st.t;
                 match st.kind {
                     DragKind::Move { mouse0, x0, y0 } => {
                         let d = pt - mouse0;
@@ -1081,9 +1089,32 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
     let playing = app.playing;
     let orig_dims = project.media.iter().find_map(|m| media::media_dims(m));
 
-    let sw = area.width().min(area.height() * ar).max(10.0);
+    let fit_w = area.width().min(area.height() * ar).max(10.0);
+
+    // Zoom y desplazamiento de la vista previa (solo visualización, no cambia
+    // el proyecto): rueda = zoom hacia el cursor, botón central = mover.
+    let view_id = egui::Id::new("preview-view");
+    let (mut vz, mut vpan): (f32, Vec2) = ui.data_mut(|d| d.get_temp(view_id)).unwrap_or((1.0, Vec2::ZERO));
+    if let Some(h) = ui.input(|i| i.pointer.hover_pos()).filter(|h| area.contains(*h)) {
+        let (scroll, pinch, mid, delta) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta(), i.pointer.middle_down(), i.pointer.delta()));
+        let f = pinch * (scroll * 0.0025).exp();
+        if (f - 1.0).abs() > 1e-4 {
+            let nz = (vz * f).clamp(0.05, 64.0);
+            let c = area.center() + vpan;
+            vpan = h + (c - h) * (nz / vz) - area.center();
+            vz = nz;
+        }
+        if mid {
+            vpan += delta;
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        }
+    }
+    let sw = fit_w * vz;
     let sh = sw / ar;
-    let stage = Rect::from_center_size(area.center(), Vec2::new(sw, sh));
+    // La imagen no puede salir del todo de la zona visible.
+    vpan = vpan.clamp(-Vec2::new(sw, sh) / 2.0 - area.size() / 2.0 + Vec2::splat(40.0).min(area.size()), Vec2::new(sw, sh) / 2.0 + area.size() / 2.0 - Vec2::splat(40.0).min(area.size()));
+    let stage = Rect::from_center_size(area.center() + vpan, Vec2::new(sw, sh));
+    let zoomed = (vz - 1.0).abs() > 0.005 || vpan.length() > 0.5;
 
     // Copia de capas activas (libera el préstamo del proyecto).
     let mut layers = Vec::new();
@@ -1100,7 +1131,7 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
                     key: format!("pv:{}", clip.id),
                     path: app.media_path(m),
                     image: clip.kind == ClipKind::Image,
-                    src_t: (clip.in_point + paint::effect_local(clip, local) * clip.speed.max(0.01)).max(0.0),
+                    src_t: (clip.in_point + paint::source_offset(clip, local)).max(0.0),
                     dims: media::media_dims(m),
                     clip: clip.clone(),
                     alpha,
@@ -1119,7 +1150,7 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
 
     // Transición en curso bajo el cursor: se compone con la misma tubería que el
     // export (barridos, empujes, destellos, clip anterior debajo).
-    let comp_project = if crate::services::compose::transition_active(project, t) || crate::services::compose::texture_filter_active(project, t) || crate::services::compose::shape_or_retouch_active(project, t) { Some(project.clone()) } else { None };
+    let comp_project = if crate::services::compose::transition_active(project, t) || crate::services::compose::texture_filter_active(project, t) || crate::services::compose::post_fx_active(project, t) || crate::services::compose::shape_or_retouch_active(project, t) { Some(project.clone()) } else { None };
 
     let ctx = ui.ctx().clone();
     let ppp = ctx.pixels_per_point();
@@ -1137,7 +1168,7 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
     let max_w = ((sw * ppp * qf) as u32).clamp(64, 1280);
     let max_h = ((sh * ppp * qf) as u32).clamp(64, 1280);
 
-    let painter = p.with_clip_rect(stage);
+    let painter = p.with_clip_rect(stage.intersect(area));
     // Cajas de cada capa visual (de abajo a arriba) para seleccionar y editar en pantalla.
     let mut hits: Vec<Hit> = Vec::new();
     for layer in layers.iter().filter(|_| !composed) {
@@ -1254,6 +1285,17 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
         p.text(stage.center() + Vec2::new(0.0, 10.0), egui::Align2::CENTER_CENTER, "Añade medios o texto para previsualizar", egui::FontId::proportional(11.0), theme::MUTED2);
     }
     stage_interaction(ui, app, &p, stage, area, &hits, (sw, sh));
+    if zoomed {
+        let r = Rect::from_min_size(Pos2::new(area.right() - 118.0, area.top() + 6.0), Vec2::new(112.0, 22.0));
+        let resp = ui.interact(r, view_id.with("reset"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        p.rect_filled(r, 11.0, if resp.hovered() { theme::PANEL3 } else { Color32::from_black_alpha(170) });
+        p.text(r.center(), egui::Align2::CENTER_CENTER, format!("{}%  ·  Ajustar", (vz * 100.0).round() as i32), egui::FontId::proportional(11.0), theme::TEXT);
+        if resp.clicked() {
+            vz = 1.0;
+            vpan = Vec2::ZERO;
+        }
+    }
+    ui.data_mut(|d| d.insert_temp(view_id, (vz, vpan)));
 
     // ---------------- Transporte (`.preview-controls`) ----------------
     // Izquierda: código de tiempo + silenciar. Centro: reproducir.
@@ -1509,7 +1551,7 @@ fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
     if shift && pressed(Key::Z) {
         if let Some(p) = app.editor.project() {
             let dur = p.timeline_length().max(1.0);
-            app.zoom = (900.0 / (dur * 80.0)).clamp(0.25, 8.0);
+            app.zoom = (900.0 / (dur * 80.0)).clamp(0.00625, 75.0);
             app.toast("Zoom ajustado a ventana");
         }
         return;

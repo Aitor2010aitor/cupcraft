@@ -25,8 +25,8 @@ const ADD_ROW_H: f32 = 38.0;
 const TOOLBAR_H: f32 = 34.0;
 const HANDLE_W: f32 = 7.0;
 const PX_BASE: f32 = 80.0; // app.zoom = 1 → 80 px/s
-const PX_MIN: f32 = 20.0;
-const PX_MAX: f32 = 320.0;
+const PX_MIN: f32 = 0.5; // ~30 min por pantalla
+const PX_MAX: f32 = 6000.0; // ~fotograma a fotograma
 const SCROLLBAR: f32 = 8.0;
 
 fn c(hex: &str) -> Color32 {
@@ -319,7 +319,7 @@ fn zoom_slider(ui: &mut egui::Ui, app: &mut CupApp) {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(92.0, 26.0), Sense::click_and_drag());
     let track = Rect::from_center_size(rect.center(), Vec2::new(88.0, 3.0));
     let px = (PX_BASE * app.zoom as f32).clamp(PX_MIN, PX_MAX);
-    let frac = (px - PX_MIN) / (PX_MAX - PX_MIN);
+    let frac = (px / PX_MIN).ln() / (PX_MAX / PX_MIN).ln();
     let split = track.left() + track.width() * frac;
     let p = ui.painter();
     p.rect_filled(track, 3.0, c("#4a4a4a"));
@@ -328,7 +328,7 @@ fn zoom_slider(ui: &mut egui::Ui, app: &mut CupApp) {
     if resp.dragged() || resp.clicked() {
         if let Some(pos) = resp.interact_pointer_pos() {
             let f = ((pos.x - track.left()) / track.width()).clamp(0.0, 1.0);
-            let npx = PX_MIN + f * (PX_MAX - PX_MIN);
+            let npx = PX_MIN * (PX_MAX / PX_MIN).powf(f);
             app.zoom = (npx / PX_BASE) as f64;
         }
     }
@@ -501,11 +501,11 @@ fn toolbar(ui: &mut egui::Ui, app: &mut CupApp, st: &mut TlState, project: &Proj
         ui.add_space(6.0);
         let px = PX_BASE * app.zoom as f32;
         if tl_btn(ui, "zoomIn", 16.0, "Acercar", true, false, BtnStyle::Plain) {
-            set_px(app, px * 1.3);
+            set_px(app, px * 1.6);
         }
         zoom_slider(ui, app);
         if tl_btn(ui, "zoomOut", 16.0, "Alejar", true, false, BtnStyle::Plain) {
-            set_px(app, px / 1.3);
+            set_px(app, px / 1.6);
         }
         if tl_btn(ui, "fit", 15.0, "Ajustar a la ventana", true, false, BtnStyle::Plain) {
             let len = project.timeline_length().max(1.0) as f32;
@@ -1015,8 +1015,20 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
 
     let hit_at = |pos: Pos2| -> Option<&Hit> { hits.iter().find(|(r, _)| r.contains(pos)).map(|(_, h)| h) };
 
+    // Herramienta de cortar: el puntero del sistema se oculta y se dibuja una tijera.
+    if app.tool_mode == ToolMode::Split {
+        if let Some(h) = hover_in_tracks {
+            ctx.set_cursor_icon(egui::CursorIcon::None);
+            let lp = egui::Painter::new(ctx.clone(), egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("scissors-cursor")), tracks_rect);
+            let c = h + Vec2::new(8.0, 8.0);
+            lp.line_segment([Pos2::new(h.x, tracks_rect.top()), Pos2::new(h.x, tracks_rect.bottom())], Stroke::new(1.0, Color32::from_white_alpha(70)));
+            icons::paint(&lp, "scissors", c + Vec2::new(1.0, 1.0), 22.0, Color32::BLACK);
+            icons::paint(&lp, "scissors", c, 22.0, Color32::WHITE);
+            ctx.request_repaint();
+        }
+    }
     // Cursor según la zona.
-    if let Some(h) = hover_in_tracks {
+    if let Some(h) = hover_in_tracks.filter(|_| app.tool_mode != ToolMode::Split) {
         match hit_at(h) {
             Some(Hit::Clip { edge: Some(_), track_locked: false, .. }) | Some(Hit::TransEdge(_)) => ctx.set_cursor_icon(egui::CursorIcon::ResizeHorizontal),
             Some(Hit::Clip { track_locked: true, .. }) => ctx.set_cursor_icon(egui::CursorIcon::NotAllowed),
@@ -1650,6 +1662,53 @@ fn labels(ui: &mut egui::Ui, app: &mut CupApp, painter: &egui::Painter, project:
                     app.editor.mutate(move |p| {
                         if let Some(tr) = p.tracks.iter_mut().find(|x| x.id == id2) {
                             tr.locked = !tr.locked;
+                        }
+                    });
+                    app.save_current();
+                }
+                // Menú contextual del carril: renombrar, mover y eliminar.
+                let name_r = Rect::from_min_max(Pos2::new(name_x - 4.0, r.top()), Pos2::new(b1.left() - 2.0, r.bottom()));
+                let ctx_resp = ui.interact(name_r, egui::Id::new(("tl-ctx", &tid)), Sense::click());
+                let mut act: Option<u8> = None;
+                let mut new_name = t.name.clone();
+                ctx_resp.context_menu(|ui| {
+                    ui.label(egui::RichText::new("Carril").strong());
+                    let te = ui.add(egui::TextEdit::singleline(&mut new_name).desired_width(140.0));
+                    if te.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        act = Some(0);
+                        ui.close();
+                    }
+                    if ui.button("Subir carril").clicked() {
+                        act = Some(1);
+                        ui.close();
+                    }
+                    if ui.button("Bajar carril").clicked() {
+                        act = Some(2);
+                        ui.close();
+                    }
+                    if ui.button("Eliminar carril").clicked() {
+                        act = Some(3);
+                        ui.close();
+                    }
+                });
+                if let Some(a) = act {
+                    let id2 = tid.clone();
+                    app.editor.mutate(move |p| {
+                        if let Some(ix) = p.tracks.iter().position(|x| x.id == id2) {
+                            match a {
+                                0 => {
+                                    let n = new_name.trim();
+                                    if !n.is_empty() {
+                                        p.tracks[ix].name = n.to_string();
+                                    }
+                                }
+                                1 if ix > 0 => p.tracks.swap(ix, ix - 1),
+                                2 if ix + 1 < p.tracks.len() => p.tracks.swap(ix, ix + 1),
+                                3 => {
+                                    p.tracks.remove(ix);
+                                }
+                                _ => {}
+                            }
                         }
                     });
                     app.save_current();

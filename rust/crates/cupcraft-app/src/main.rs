@@ -7,9 +7,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod color_picker;
+mod design;
 mod dialogs;
 mod editor;
 mod format;
+mod mcp;
 mod fx_3d;
 mod fx_engine;
 mod fx_extra;

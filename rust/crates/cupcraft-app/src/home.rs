@@ -130,23 +130,6 @@ fn sidebar(ui: &mut egui::Ui, app: &mut CupApp, scroll_to: &mut Option<f32>) {
     }
     ui.add_space(10.0);
 
-    // Tarjeta de usuario
-    egui::Frame::NONE
-        .fill(colors::SIDEBAR_USER)
-        .stroke(Stroke::new(1.0, colors::SIDEBAR_BORDER))
-        .corner_radius(CornerRadius::from(9))
-        .inner_margin(egui::Margin::symmetric(10, 9))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                let (ar, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
-                ui.painter().rect_filled(ar, 14.0, Color32::from_rgb(0x22, 0x2f, 0x32));
-                icons::paint_logo(ui.painter(), ar.shrink(5.0), Color32::WHITE);
-                ui.label(RichText::new(crate::i18n::tr("Iniciar sesión")).size(12.0).strong().color(theme::TEXT));
-            });
-        });
-    ui.add_space(10.0);
-
     if side_item(ui, "home", "Inicio", true).clicked() {
         *scroll_to = Some(0.0);
     }

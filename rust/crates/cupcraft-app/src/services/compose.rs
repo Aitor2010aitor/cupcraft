@@ -317,13 +317,7 @@ fn mnum(m: &Map<String, Value>, k: &str, d: f64) -> f64 {
 /// ¿El clip tiene el recorte IA activado y una placa de fondo definida?
 /// (`drawMattingSource` de la web solo recorta con placa de imagen o color.)
 fn matte_active(clip: &Clip) -> bool {
-    if !clip.extra.get("autoCutout").and_then(Value::as_bool).unwrap_or(false) {
-        return false;
-    }
-    let has_bg = clip.extra.get("autoCutoutBg").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
-    let has_color =
-        clip.extra.get("autoCutoutBgColor").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
-    has_bg || has_color
+    clip.extra.get("autoCutout").and_then(Value::as_bool).unwrap_or(false)
 }
 
 fn chroma_params(clip: &Clip) -> Option<Chroma> {
@@ -2558,7 +2552,10 @@ pub fn shape_or_retouch_active(project: &Project, t: f64) -> bool {
             .and_then(Value::as_str)
             .is_some_and(|s| s != "none" && !s.is_empty());
         let smooth = c.extra.get("beauty").and_then(|b| b.get("smooth")).and_then(Value::as_f64).unwrap_or(0.0) > 0.0;
-        mask || smooth
+        let on = |k: &str| c.extra.get(k).and_then(Value::as_bool).unwrap_or(false);
+        let chroma = c.extra.get("chromaKey").and_then(|m| m.get("active")).and_then(Value::as_bool).unwrap_or(false);
+        let sfx = c.extra.get("speedFx").and_then(Value::as_str).is_some_and(|v| v != "none" && !v.is_empty());
+        mask || smooth || chroma || sfx || on("aiRemove") || on("autoCutout")
     })
 }
 
@@ -3567,6 +3564,103 @@ fn to_u8(v: f64) -> u8 {
     (v * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
+// ── Clips de efecto (panel «Efectos»): capa de ajuste sobre todo lo de debajo ──
+
+/// Estilos de color (grupo «Estilo CapCut»): cadena CSS equivalente.
+const CAPCUT_GRADES: &[(&str, &str)] = &[
+    ("bruma_borgona", "sepia(0.4) hue-rotate(-30deg) saturate(1.3) contrast(1.05) brightness(0.95)"),
+    ("atardecer_ensueno", "sepia(0.35) hue-rotate(-15deg) saturate(1.5) brightness(1.08) blur(0.8px)"),
+    ("brillo_brumoso", "brightness(1.15) contrast(0.9) saturate(1.1) blur(1.2px)"),
+    ("pixel_noir", "grayscale(1) contrast(1.4) brightness(0.9)"),
+    ("carino_retro", "sepia(0.55) saturate(1.3) hue-rotate(-10deg) contrast(0.95)"),
+    ("sueno_caqui", "sepia(0.45) hue-rotate(25deg) saturate(0.9) brightness(1.02)"),
+    ("jengibre_suave", "sepia(0.3) hue-rotate(-20deg) saturate(1.4) brightness(1.06)"),
+    ("lienzo_embrujado", "contrast(1.2) saturate(0.7) hue-rotate(200deg) brightness(0.9)"),
+];
+
+/// Efectos de vídeo del panel → ids de la biblioteca (`fx_library`), en orden.
+fn post_fx_chain(id: &str) -> &'static [&'static str] {
+    match id {
+        "radial_blur" => &["blr_zoom"],
+        "directional_blur" => &["blr_directional"],
+        "rgb_split" => &["sty_rgbsplit"],
+        "chromatic" => &["blr_chromzoom"],
+        "vhs" => &["sty_rgbsplit", "sty_scanlines", "sty_vhs"],
+        "zoom_pulse" => &["mov_pulsesize"],
+        "pixelate" => &["sty_pixelate"],
+        "mirror" => &["rep_mirror"],
+        "vignette" => &["sty_vignette"],
+        "grain" => &["noi_filmgrain"],
+        "wave" => &["dst_ripple"],
+        "bloom" => &["sty_softglow"],
+        _ => &[],
+    }
+}
+
+/// ¿Hay algún clip de efecto activo en `t`? (El visor rápido no los dibuja.)
+pub fn post_fx_active(project: &Project, t: f64) -> bool {
+    active_layers(project, t)
+        .into_iter()
+        .any(|(c, _)| c.kind == ClipKind::Effect && c.extra.get("effect").and_then(Value::as_str).is_some())
+}
+
+/// Aplica un clip de efecto al lienzo ya compuesto (todo lo que hay debajo).
+fn apply_post_fx_clip(canvas: &mut Pixmap, clip: &Clip, local: f64, alpha: f32) {
+    let Some(id) = clip.extra.get("effect").and_then(Value::as_str) else { return };
+    let strength = clip.extra.get("effect_strength").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.0, 2.0) as f32 * alpha;
+    if strength <= 0.001 {
+        return;
+    }
+    let (w, h) = (canvas.width() as usize, canvas.height() as usize);
+    let mix = strength.min(1.0);
+    // Estilos de color: cadena CSS + desenfoque, mezclados con el original.
+    if let Some((_, css)) = CAPCUT_GRADES.iter().find(|(k, _)| *k == id) {
+        let orig = canvas.data().to_vec();
+        for tok in css.split_whitespace() {
+            if let Some(rest) = tok.strip_prefix("blur(") {
+                if let Ok(v) = rest.trim_end_matches(')').trim_end_matches("px").parse::<f32>() {
+                    gaussian_blur(canvas.data_mut(), w, h, v * w as f32 / 1920.0 * 2.0);
+                }
+            }
+        }
+        let fx = crate::paint::parse_css(css);
+        canvas.data_mut().par_chunks_mut(4).zip(orig.par_chunks(4)).for_each(|(o, s)| {
+            let c = crate::paint::apply_fx(Color32::from_rgba_unmultiplied(o[0], o[1], o[2], 255), &fx).to_srgba_unmultiplied();
+            for i in 0..3 {
+                o[i] = (s[i] as f32 + (c[i] as f32 - s[i] as f32) * mix).round().clamp(0.0, 255.0) as u8;
+            }
+        });
+        return;
+    }
+    if id == "posterize" {
+        let n = (8.0 - strength.min(1.0) * 5.0).max(2.0);
+        canvas.data_mut().par_chunks_mut(4).for_each(|o| {
+            for i in 0..3 {
+                o[i] = ((o[i] as f32 / 255.0 * (n - 1.0)).round() / (n - 1.0) * 255.0).clamp(0.0, 255.0) as u8;
+            }
+        });
+        return;
+    }
+    let params = serde_json::json!({ "amount": (strength * 60.0).clamp(1.0, 100.0) });
+    for lib in post_fx_chain(id) {
+        if let Some(mut wp) = crate::paint::warp_for(lib, Some(&params)) {
+            wp.time = local as f32;
+            wp.dur = clip.duration as f32;
+            let out = crate::paint::warp_rgba(canvas.data(), w, h, &wp);
+            canvas.data_mut().copy_from_slice(&out);
+        }
+        if let Some(css) = crate::fx_library::css_for(lib, Some(&params)) {
+            let fx = crate::paint::parse_css(&css);
+            if !fx.is_identity() {
+                canvas.data_mut().par_chunks_mut(4).for_each(|o| {
+                    let c = crate::paint::apply_fx(Color32::from_rgba_unmultiplied(o[0], o[1], o[2], 255), &fx).to_srgba_unmultiplied();
+                    o[..3].copy_from_slice(&c[..3]);
+                });
+            }
+        }
+    }
+}
+
 /// Reserva en CPU del shader de textura GL sobre el lienzo opaco ya compuesto
 /// (RGBA8, premultiplicado == directo porque el alfa es 255). Se usa cuando no
 /// hay GPU disponible; en GPU lo ejecuta `services::gpu`.
@@ -3661,7 +3755,6 @@ pub struct Compositor {
     // Matting IA (`drawMattingSource`): modelo ONNX cargado perezosamente, caché
     // de placas de fondo (id de medio o color → RGBA) y ruta del modelo.
     matte: Option<super::matte::Matte>,
-    matte_tried: bool,
     matte_model: Option<PathBuf>,
     matte_bg: HashMap<String, (usize, usize, Vec<u8>)>,
     // Compositing en GPU (Fase B): contexto wgpu para las texturas GL, creado
@@ -3683,7 +3776,6 @@ impl Compositor {
             images: HashMap::new(),
             text_cache: HashMap::new(),
             matte: None,
-            matte_tried: false,
             matte_model: super::matte::find_model(),
             matte_bg: HashMap::new(),
             gpu: None,
@@ -3710,7 +3802,7 @@ impl Compositor {
         let (cw, ch) = (self.w, self.h);
         if clip.kind == ClipKind::Image {
             if let Some(anim) = super::gif_anim::load(&path) {
-                let t = crate::paint::effect_local(clip, local) * clip.speed.max(0.01);
+                let t = crate::paint::source_offset(clip, local);
                 let (_, rgba) = anim.frame_at(t);
                 return rgba_to_pixmap(anim.w, anim.h, &rgba, Some(clip), cw, ch, self.gpu.as_ref(), local);
             }
@@ -3729,7 +3821,7 @@ impl Compositor {
             let (_, _, data) = self.images.get(mid)?.as_ref()?;
             return rgba_to_pixmap(w, h, data, Some(clip), cw, ch, self.gpu.as_ref(), local);
         }
-        let src_t = (clip.in_point + crate::paint::effect_local(clip, local) * clip.speed.max(0.01)).max(0.0);
+        let src_t = (clip.in_point + crate::paint::source_offset(clip, local)).max(0.0);
         let (fw, fh) = fit_dims(self.dims.get(mid).copied(), self.w, self.h);
         let reuse = self
             .streams
@@ -3785,23 +3877,23 @@ impl Compositor {
     /// lo escribe en el canal alpha del fotograma `rgba` (`w`×`h`). `intensity`
     /// mezcla con el original: 1 recorta del todo, 0 deja la imagen intacta.
     fn apply_matte(&mut self, clip: &Clip, rgba: &mut [u8], w: usize, h: usize, local: f64) {
-        let Some((bw, bh, bg)) = self.matte_plate(clip) else { return };
-        if !self.matte_tried {
-            self.matte_tried = true;
-            if let Some(path) = self.matte_model.clone() {
-                self.matte = super::matte::Matte::load(&path);
-            }
+        let plate = self.matte_plate(clip);
+        if self.matte.is_none() {
+            // Modelo ONNX si existe; si no, recorte por color (siempre disponible).
+            self.matte = Some(
+                self.matte_model.clone().and_then(|p| super::matte::Matte::load(&p)).unwrap_or_else(super::matte::Matte::fallback),
+            );
         }
         let Some(m) = self.matte.as_mut() else { return };
         let edge = clip.extra.get("autoCutoutEdge").and_then(Value::as_f64).unwrap_or(0.35) as f32;
         let temporal = clip.extra.get("autoCutoutTemporal").and_then(Value::as_f64).unwrap_or(0.3) as f32;
         let intensity = clip.extra.get("autoCutoutIntensity").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.0, 1.0) as f32;
-        let plate = clip.extra.get("autoCutoutBg").and_then(Value::as_str).unwrap_or_else(|| {
+        let plate_key = clip.extra.get("autoCutoutBg").and_then(Value::as_str).unwrap_or_else(|| {
             clip.extra.get("autoCutoutBgColor").and_then(Value::as_str).unwrap_or("")
         });
-        let key = format!("{}:{}:{}:{}", clip.id, plate, temporal, edge);
+        let key = format!("{}:{}:{}:{}", clip.id, plate_key, temporal, edge);
         let time = (clip.start + local).max(0.0);
-        let Some(alpha) = m.alpha(rgba, w, h, &bg, bw, bh, edge, temporal, &key, time) else { return };
+        let Some(alpha) = m.alpha(rgba, w, h, plate.as_ref().map(|p| (p.2.as_slice(), p.0, p.1)), edge, temporal, &key, time) else { return };
         for y in 0..h {
             for x in 0..w {
                 let am = super::matte::sample(&alpha, x, y, w, h);
@@ -3878,6 +3970,10 @@ impl Compositor {
                     }
                 }
             }
+            if clip.kind == ClipKind::Effect {
+                apply_post_fx_clip(&mut canvas, &clip, local.max(0.0), alpha);
+                continue;
+            }
             self.draw_clip_layer(&mut canvas, clip, local, w, h, alpha, true, (0.0, 0.0));
         }
         // Adornos de transición a pantalla completa, sobre el fotograma compuesto.
@@ -3949,7 +4045,11 @@ impl Compositor {
                     mo.ty += ca.dy * h;
                     mo.scale *= ca.scale;
                     mo.rot += ca.rot;
-                    let alpha = alpha * ca.alpha;
+                    let sfx = crate::paint::speed_fx_at(&clip, local);
+                    if let Some((z, _, _)) = sfx {
+                        mo.scale *= z;
+                    }
+                    let alpha = alpha * ca.alpha * sfx.map(|f| f.1).unwrap_or(1.0);
                     let sx = fit * tf.scale_x as f32 * mo.scale * mo.sx * if flag(&clip, "flipH") { -1.0 } else { 1.0 };
                     let sy = fit * tf.scale_y as f32 * mo.scale * mo.sy * if flag(&clip, "flipV") { -1.0 } else { 1.0 };
                     let cx = w / 2.0 + tf.x as f32 / 100.0 * w + offset.0;
@@ -4016,6 +4116,12 @@ impl Compositor {
                     // Partículas del efecto, en espacio de pantalla (`drawEffectOverlay`).
                     if let Some(ps) = particle_spec(&clip) {
                         draw_particles(canvas, &ps, local, w, h, alpha);
+                    }
+                    // Destello del efecto de velocidad «Flash».
+                    if let Some((_, _, f)) = crate::paint::speed_fx_at(&clip, local) {
+                        if f > 0.01 {
+                            ov_fill_rect(canvas, 0.0, 0.0, w, h, ov_col(255, 255, 255, f * alpha), None);
+                        }
                     }
                 }
                 ClipKind::Text | ClipKind::Sticker => {

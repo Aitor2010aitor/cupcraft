@@ -34,8 +34,10 @@ fn rasterize(name: &str, px: u32) -> Option<egui::ColorImage> {
     );
     let tree = resvg::usvg::Tree::from_str(&svg, &resvg::usvg::Options::default()).ok()?;
     let mut pixmap = resvg::tiny_skia::Pixmap::new(px, px)?;
-    let s = px as f32 / 24.0;
-    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(s, s), &mut pixmap.as_mut());
+    // El SVG ya declara width/height = px con viewBox 24, así que usvg aplica la
+    // escala del viewBox. Escalar otra vez ampliaba el icono y solo se veía su
+    // esquina superior izquierda (se notaba en pantallas Retina/hi-DPI, p. ej. macOS).
+    resvg::render(&tree, resvg::tiny_skia::Transform::identity(), &mut pixmap.as_mut());
     // tiny-skia usa alfa premultiplicado; egui también lo acepta como premultiplicado.
     Some(egui::ColorImage::from_rgba_premultiplied([px as usize, px as usize], pixmap.data()))
 }

@@ -40,6 +40,18 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
+## 🆕 What's new in v0.4.12.5
+
+- **AI control (MCP)** — cupcraft now runs a built-in MCP server on `127.0.0.1:3011` so an assistant (Claude Code, Claude Desktop…) can drive the editor: projects, media, text, effects, cuts, playhead, undo/redo. The port and the ready-to-paste command are shown in Settings. Hand [docs/CONTROL_IA.md](docs/CONTROL_IA.md) to your AI and it knows everything it needs.
+- **New MCP tools** — `add_track`, `remove_track`, `set_track`, `set_chroma_key`, `remove_background`, `set_speed` and `set_clip_switch`.
+- **Track (lane) management** — right-click a track name to rename it, move it up or down, or delete it (on top of add / hide / mute / lock).
+- **Speed curves and speed effects work** — the Curve presets (montage, hero, bullet, cut, flash in/out) and the Speed effects (flash, motion, fade, zoom, alcohol) are now applied in the preview and in the export.
+- **Chroma key (green screen)** — the key is now shown live in the preview, not only in the export.
+- **Background removal without a model** — the automatic cutout detects the background colour from the image borders, so it works with no ONNX model and no reference plate.
+- **Zone blur and the Basic switches** — they now trigger the compositor so they are visible in the preview as well.
+- **`design.rs`** — the New project selector (design category, template, quality, FPS and create) lives in its own module.
+- **Fixes** — moving or duplicating a clip also moves its keyframes (issue #3).
+
 ## 🆕 What's new in v0.4.12.4
 
 - **Keyframes follow the clip** — moving a clip on the timeline now shifts its keyframes with it, fixing the duplicated/contaminated image (issue #3).

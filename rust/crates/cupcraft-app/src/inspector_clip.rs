@@ -297,7 +297,7 @@ fn color_pick(ui: &mut egui::Ui, label: &str, cur: &str) -> Option<String> {
     let mut out = None;
     ui.horizontal(|ui| {
         let mut c = paint::hex(cur);
-        if ui.color_edit_button_srgba(&mut c).changed() {
+        if crate::color_picker::color_button(ui, &mut c).changed() {
             out = Some(to_hex(c));
         }
         ui.label(egui::RichText::new(crate::i18n::tr(&label)).size(11.5).color(theme::MUTED));

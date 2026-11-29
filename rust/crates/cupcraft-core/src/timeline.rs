@@ -144,6 +144,8 @@ impl Project {
             let track = self.track(&track_id)?;
             resolve_start(track, None, desired, clone.duration)
         };
+        let delta = start - clone.start;
+        crate::keyframes::shift_keyframes(&mut clone, delta);
         clone.start = start;
         let track = self.track_mut(&track_id)?;
         track.clips.push(clone);
@@ -381,12 +383,16 @@ impl Project {
                 }
             }
             if let Some(mut clip) = moved {
+                let delta = final_start - clip.start;
+                crate::keyframes::shift_keyframes(&mut clip, delta);
                 clip.start = final_start;
                 if let Some(dest) = self.track_mut(&destination_id) {
                     dest.clips.push(clip);
                 }
             }
         } else if let Some(clip) = self.find_clip_mut(clip_id) {
+            let delta = final_start - clip.start;
+            crate::keyframes::shift_keyframes(clip, delta);
             clip.start = final_start;
         }
     }

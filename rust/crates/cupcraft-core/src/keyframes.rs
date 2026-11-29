@@ -166,6 +166,25 @@ pub fn clear_keyframe(clip: &mut Clip, prop: &str, time: f64) {
     });
 }
 
+/// Desplaza todos los fotogramas clave `delta` segundos. Guardan tiempo absoluto
+/// del proyecto: al mover o duplicar un clip hay que moverlos con él, o se
+/// quedan atrás y la animación se desfasa respecto al clip.
+pub fn shift_keyframes(clip: &mut Clip, delta: f64) {
+    if delta == 0.0 {
+        return;
+    }
+    let Some(map) = clip.extra.get_mut("keyframes").and_then(|v| v.as_object_mut()) else {
+        return;
+    };
+    for list in map.values_mut().filter_map(|v| v.as_array_mut()) {
+        for point in list.iter_mut() {
+            if let Some(t) = point.get("t").and_then(|x| x.as_f64()) {
+                point["t"] = serde_json::json!(t + delta);
+            }
+        }
+    }
+}
+
 /// Elimina todos los fotogramas clave del clip.
 pub fn clear_all_keyframes(clip: &mut Clip) {
     clip.extra.remove("keyframes");
@@ -271,7 +290,22 @@ pub fn transform_at(clip: &Clip, time: f64) -> Transform {
 mod tests {
     use super::*;
     use crate::timeline::make_clip;
-    use crate::model::ClipKind;
+    use crate::model::{ClipKind, Project};
+
+    #[test]
+    fn moving_a_clip_shifts_its_keyframes() {
+        let mut p = Project::new("Demo");
+        let id = p
+            .add_media_clip(None, ClipKind::Image, "foto.png", 4.0, None, Some("m1".into()))
+            .unwrap();
+        set_keyframe(p.find_clip_mut(&id).unwrap(), "x", 1.0, 10.0);
+        p.move_clip(&id, Some(5.0), None);
+        let (_, c) = p.find_clip(&id).unwrap();
+        assert_eq!(c.start, 5.0);
+        let pts = keyframes_of(c, "x").unwrap();
+        assert_eq!(pts.len(), 1);
+        assert!((pts[0].t - 6.0).abs() < 1e-9);
+    }
 
     #[test]
     fn test_interpolation_and_keyframes() {

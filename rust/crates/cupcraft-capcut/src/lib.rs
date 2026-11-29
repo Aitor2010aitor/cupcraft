@@ -873,6 +873,11 @@ fn normalize_imported_clip(
                 ("cool", "cool"),
                 ("fade", "fade"),
                 ("desvanecido", "fade"),
+                ("intenso", "vivid"),
+                ("vívido", "vivid"),
+                ("vivido", "vivid"),
+                ("clásico", "vintage"),
+                ("clasico", "vintage"),
             ];
             if let Some((_, filter)) = table.iter().find(|(label, _)| key.contains(label)) {
                 clip["filter"] = json!(filter);
@@ -880,7 +885,206 @@ fn normalize_imported_clip(
         }
     }
 
+    let kf = import_keyframes(segment, start, duration);
+    if !kf.is_empty() {
+        clip["keyframes"] = Value::Object(kf);
+    }
+
+    for (item, _) in refs {
+        if let Some(anims) = item.get("animations").and_then(|v| v.as_array()) {
+            for anim in anims {
+                let id = {
+                    let r = get_str(anim, "resource_id");
+                    if r.is_empty() { get_str(anim, "id") } else { r }
+                };
+                if id.is_empty() {
+                    continue;
+                }
+                let secs = seconds_from_micros(get_num(anim, "duration", 0.0));
+                match get_str(anim, "type") {
+                    "in" => {
+                        clip["animIn"] = json!(id);
+                        if secs > 0.0 {
+                            clip["animInDur"] = json!(secs);
+                        }
+                    }
+                    "out" => {
+                        clip["animOut"] = json!(id);
+                        if secs > 0.0 {
+                            clip["animOutDur"] = json!(secs);
+                        }
+                    }
+                    "group" | "loop" | "combo" => {
+                        clip["animCombo"] = json!(id);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if get_str(item, "type") == "mask" || item.get("resource_type").is_some() && item.get("config").is_some() {
+            let cfg = item.get("config").unwrap_or(&Value::Null);
+            let kind = format!("{}{}", get_str(item, "resource_type"), get_str(item, "name")).to_lowercase();
+            let shape = if kind.contains("circ") { "circle" }
+                else if kind.contains("round") { "rounded" }
+                else if kind.contains("rect") { "rect" }
+                else if kind.contains("mirror") || kind.contains("espejo") { "mirror" }
+                else if kind.contains("line") { "linear" }
+                else if kind.contains("heart") || kind.contains("coraz") { "heart" }
+                else if kind.contains("star") || kind.contains("estrella") { "star" }
+                else if kind.contains("triang") { "triangle" }
+                else { "" };
+            let shape = if shape == "rect" && get_num(cfg, "roundCorner", 0.0) > 0.0 { "rounded" } else { shape };
+            if !shape.is_empty() {
+                let size = get_num(cfg, "width", 0.0).max(get_num(cfg, "height", 0.0));
+                let scale = if size > 0.0 { size.clamp(0.05, 2.0) } else { 1.0 };
+                clip["mask"] = json!({
+                    "shape": shape,
+                    "scale": scale,
+                    "feather": get_num(cfg, "feather", 0.0).clamp(0.0, 100.0),
+                    "rotate": get_num(cfg, "rotation", 0.0),
+                    "x": get_num(cfg, "centerX", 0.0) * 50.0,
+                    "y": get_num(cfg, "centerY", 0.0) * 50.0,
+                    "invert": get_bool(cfg, "invert"),
+                });
+            }
+        }
+        if get_str(item, "type") == "video_effect" {
+            if let Some(id) = effect_id(get_str(item, "name")) {
+                clip["effect"] = json!(id);
+            }
+        }
+        if get_str(item, "type") == "transition" {
+            let name = get_str(item, "name").to_string();
+            let secs = seconds_from_micros(get_num(item, "duration", 0.0));
+            clip["_transOut"] = json!({ "name": name, "duration": secs });
+        }
+    }
+
     Some(clip)
+}
+
+/// Fotogramas clave de CapCut (`common_keyframes`) -> `clip.keyframes` de cupcraft
+/// (tiempo absoluto en s, mismas unidades que `x`/`y`/`scale`/`rotate`/`opacity`).
+fn import_keyframes(segment: &Value, start: f64, duration: f64) -> serde_json::Map<String, Value> {
+    let mut out = serde_json::Map::new();
+    let Some(groups) = segment.get("common_keyframes").and_then(|v| v.as_array()) else {
+        return out;
+    };
+    for group in groups {
+        let (prop, factor) = match get_str(group, "property_type") {
+            "KFTypePositionX" => ("x", 50.0),
+            "KFTypePositionY" => ("y", 50.0),
+            "KFTypeScaleX" | "KFTypeUniformScale" => ("scale", 1.0),
+            "KFTypeRotation" => ("rotate", 1.0),
+            "KFTypeAlpha" => ("opacity", 1.0),
+            _ => continue,
+        };
+        let Some(list) = group.get("keyframe_list").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        let mut points: Vec<(f64, f64)> = list
+            .iter()
+            .filter_map(|kf| {
+                let v = kf.get("values")?.as_array()?.first().and_then(finite)?;
+                let t = start + seconds_from_micros(get_num(kf, "time_offset", 0.0));
+                Some((t.clamp(start, start + duration), v * factor))
+            })
+            .collect();
+        points.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if !points.is_empty() {
+            out.insert(
+                prop.to_string(),
+                Value::Array(points.into_iter().map(|(t, v)| json!({ "t": t, "v": v })).collect()),
+            );
+        }
+    }
+    out
+}
+
+/// Traduce el nombre de un efecto de vídeo de CapCut (`materials.video_effects`)
+/// al id equivalente de la biblioteca de cupcraft (`fx_library`).
+pub fn effect_id(name: &str) -> Option<&'static str> {
+    let n = name.to_lowercase();
+    let table: &[(&[&str], &str)] = &[
+        (&["zoom cromático", "chromatic zoom"], "blr_chromzoom"),
+        (&["desenfoque de zoom", "zoom blur", "radial blur"], "blr_zoom"),
+        (&["desenfoque de movimiento", "motion blur"], "blr_motion"),
+        (&["desenfoque", "blur", "borroso"], "blr_blur"),
+        (&["resplandor", "glow", "brillo suave", "bloom"], "sty_glow"),
+        (&["fallo", "glitch", "interferencia"], "dst_glitch"),
+        (&["remolino", "swirl", "torbellino"], "dst_swirl"),
+        (&["onda", "ripple", "wave"], "dst_ripple"),
+        (&["mosaico", "pixel", "mosaic"], "dst_tiles"),
+        (&["sepia"], "col_sepia"),
+        (&["invertir", "invert", "negativo"], "col_invert"),
+        (&["posteriz"], "col_posterize"),
+        (&["duotono", "duotone"], "col_duotone"),
+        (&["dibujos", "cartoon", "comic", "cómic"], "sty_cartoon"),
+        (&["contorno", "outline"], "sty_outline"),
+        (&["bordes", "edge"], "sty_edgedetect"),
+        (&["repujado", "emboss"], "sty_emboss"),
+    ];
+    table
+        .iter()
+        .find(|(keys, _)| keys.iter().any(|k| n.contains(k)))
+        .map(|(_, id)| *id)
+}
+
+/// Traduce el nombre de una transición de CapCut al tipo equivalente de cupcraft.
+pub fn transition_kind(name: &str) -> &'static str {
+    let n = name.to_lowercase();
+    let has = |keys: &[&str]| keys.iter().any(|k| n.contains(k));
+    let dir = |l: &'static str, r: &'static str, u: &'static str, d: &'static str| -> &'static str {
+        if has(&["izquierda", "left", "←"]) { l }
+        else if has(&["derecha", "right", "→"]) { r }
+        else if has(&["arriba", "up", "↑"]) { u }
+        else if has(&["abajo", "down", "↓"]) { d }
+        else { l }
+    };
+    if has(&["flash", "destello"]) { "flash" }
+    else if has(&["cross zoom", "zoom cruzado"]) { "crosszoom" }
+    else if has(&["acercar", "zoom in", "ampliar"]) { "zoom-in" }
+    else if has(&["alejar", "zoom out", "reducir"]) { "zoom-out" }
+    else if has(&["barrido", "wipe"]) { dir("wipe-left", "wipe-right", "wipe-up", "wipe-down") }
+    else if has(&["empujar", "push"]) { dir("push-left", "push-right", "push-up", "push-down") }
+    else if has(&["deslizar", "slide"]) { dir("slide-left", "slide-right", "slide-up", "slide-down") }
+    else if has(&["corazón", "corazon", "heart"]) { "heart-iris" }
+    else if has(&["estrella", "star"]) { "star-iris" }
+    else if has(&["iris", "círculo", "circulo", "circle"]) { "iris" }
+    else if has(&["abrir", "cerrar", "open", "close", "puerta", "door"]) { "barn" }
+    else if has(&["reloj", "clock", "radial"]) { "clock" }
+    else if has(&["dividir", "split"]) { "split" }
+    else if has(&["persiana", "blind"]) { "blinds" }
+    else if has(&["cortina", "curtain"]) { "curtain" }
+    else if has(&["bloques", "blocks"]) { "blocks" }
+    else if has(&["glitch", "fallo", "interferencia"]) { "glitch" }
+    else if has(&["píxel", "pixel", "mosaico"]) { "pixelate" }
+    else if has(&["remolino", "vórtice", "vortice", "swirl"]) { "swirl-warp" }
+    else if has(&["girar", "giro", "rotar", "spin", "rotate"]) { "spin" }
+    else if has(&["página", "pagina", "page"]) { "page-curl" }
+    else if has(&["humo", "smoke"]) { "smoke-cloud" }
+    else if has(&["negro", "black"]) { "black" }
+    else if has(&["blanco", "white"]) { "white" }
+    else if has(&["disolver", "dissolve", "superposici", "mezcla"]) { "dissolve" }
+    else { "fade" }
+}
+
+/// CapCut guarda la transición en el clip que sale; cupcraft, en el que entra.
+fn apply_transitions(clips: &mut [Value]) {
+    for i in 0..clips.len() {
+        let Some(t) = clips[i].as_object_mut().and_then(|o| o.remove("_transOut")) else {
+            continue;
+        };
+        if i + 1 >= clips.len() {
+            continue;
+        }
+        let kind = transition_kind(t.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+        let dur = t.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        clips[i + 1]["transition"] = json!(kind);
+        if dur > 0.0 {
+            clips[i + 1]["transitionDuration"] = json!(dur);
+        }
+    }
 }
 
 fn validate_draft_id(id: &str, roots: &[String]) -> Result<PathBuf, String> {
@@ -1082,6 +1286,23 @@ pub fn read_draft(id: &str, allowed: &AllowedMedia) -> Result<Value, String> {
         media.push(imported);
     }
 
+    if let Some(effects) = content.get("materials").and_then(|m| m.get("effects")).and_then(|v| v.as_array()) {
+        for fx in effects {
+            if get_str(fx, "type") != "filter" {
+                warnings.push(format!("Efecto de CapCut sin equivalente: {}", get_str(fx, "name")));
+            }
+        }
+    }
+
+    if let Some(effects) = content.get("materials").and_then(|m| m.get("video_effects")).and_then(|v| v.as_array()) {
+        for fx in effects {
+            let name = get_str(fx, "name");
+            if effect_id(name).is_none() {
+                warnings.push(format!("Efecto de CapCut sin equivalente: {name}"));
+            }
+        }
+    }
+
     let mut used_track_names: HashMap<String, usize> = HashMap::new();
     let mut tracks: Vec<Value> = Vec::new();
     let empty_tracks = Vec::new();
@@ -1156,6 +1377,7 @@ pub fn read_draft(id: &str, allowed: &AllowedMedia) -> Result<Value, String> {
             }
             clips.push(clip);
         }
+        apply_transitions(&mut clips);
         if clips.is_empty() {
             continue;
         }
@@ -1276,6 +1498,75 @@ pub fn read_draft(id: &str, allowed: &AllowedMedia) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn animaciones_y_transiciones_del_borrador() {
+        let segment = json!({ "id": "A", "target_timerange": {"start": 0, "duration": 4_000_000}, "source_timerange": {"start": 0, "duration": 4_000_000}, "material_id": "T" });
+        let text = MaterialEntry { item: json!({"id":"T","type":"text","content":"{\"text\":\"hola\",\"styles\":[]}"}), kind: "text".into(), bucket: "texts".into() };
+        let refs = vec![
+            (json!({"type":"sticker_animation","animations":[
+                {"type":"in","resource_id":"111","duration":500000},
+                {"type":"out","resource_id":"222","duration":700000},
+                {"type":"group","resource_id":"333"}]}), String::new()),
+            (json!({"type":"transition","name":"Deslizar a la derecha","duration":400000}), String::new()),
+        ];
+        let mut w = Vec::new();
+        let mut clip = normalize_imported_clip(&segment, Some(&text), &refs, Path::new("."), &mut w).unwrap();
+        assert_eq!(clip["animIn"], "111");
+        assert_eq!(clip["animOut"], "222");
+        assert_eq!(clip["animCombo"], "333");
+        assert!((clip["animInDur"].as_f64().unwrap() - 0.5).abs() < 1e-9);
+        assert!((clip["animOutDur"].as_f64().unwrap() - 0.7).abs() < 1e-9);
+        let mut clips = vec![std::mem::take(&mut clip), json!({"id":"B"})];
+        apply_transitions(&mut clips);
+        assert_eq!(clips[1]["transition"], "slide-right");
+        assert!((clips[1]["transitionDuration"].as_f64().unwrap() - 0.4).abs() < 1e-9);
+        assert!(clips[0].get("_transOut").is_none());
+    }
+
+    #[test]
+    fn keyframes_y_mascara_del_borrador() {
+        let segment = json!({ "id": "K", "target_timerange": {"start": 1_000_000, "duration": 4_000_000},
+            "source_timerange": {"start": 0, "duration": 4_000_000}, "material_id": "T",
+            "common_keyframes": [
+              {"property_type": "KFTypePositionX", "keyframe_list": [
+                 {"time_offset": 0, "values": [0.0]}, {"time_offset": 2_000_000, "values": [0.5]}]},
+              {"property_type": "KFTypeAlpha", "keyframe_list": [{"time_offset": 0, "values": [0.2]}]}] });
+        let text = MaterialEntry { item: json!({"id":"T","type":"text","content":"{\"text\":\"x\",\"styles\":[]}"}), kind: "text".into(), bucket: "texts".into() };
+        let refs = vec![(json!({"type":"mask","resource_type":"circle","config":{"feather":20.0,"invert":true,"rotation":15.0,"centerX":0.2}}), String::new())];
+        let mut w = Vec::new();
+        let clip = normalize_imported_clip(&segment, Some(&text), &refs, Path::new("."), &mut w).unwrap();
+        let x = clip["keyframes"]["x"].as_array().unwrap();
+        assert_eq!(x.len(), 2);
+        assert!((x[1]["t"].as_f64().unwrap() - 3.0).abs() < 1e-9);
+        assert!((x[1]["v"].as_f64().unwrap() - 25.0).abs() < 1e-9);
+        assert!((clip["keyframes"]["opacity"][0]["v"].as_f64().unwrap() - 0.2).abs() < 1e-9);
+        assert_eq!(clip["mask"]["shape"], "circle");
+        assert_eq!(clip["mask"]["invert"], true);
+        assert!((clip["mask"]["x"].as_f64().unwrap() - 10.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn efectos_filtros_y_mascara_con_formato_real() {
+        let segment = json!({ "id": "E", "target_timerange": {"start": 0, "duration": 4_000_000},
+            "source_timerange": {"start": 0, "duration": 4_000_000}, "material_id": "T" });
+        let text = MaterialEntry { item: json!({"id":"T","type":"text","content":"{\"text\":\"x\",\"styles\":[]}"}), kind: "text".into(), bucket: "texts".into() };
+        let refs = vec![
+            (json!({"type":"filter","name":"Intenso","value":1.0}), String::new()),
+            (json!({"type":"video_effect","name":"Resplandor de luz"}), String::new()),
+            (json!({"type":"mask","resource_type":"rectangle","name":"Rectángulo",
+                    "config":{"width":0.17,"height":0.5,"centerX":0.0,"centerY":0.0,"roundCorner":0.3,"feather":0.0,"invert":false}}), String::new()),
+        ];
+        let mut w = Vec::new();
+        let clip = normalize_imported_clip(&segment, Some(&text), &refs, Path::new("."), &mut w).unwrap();
+        assert_eq!(clip["filter"], "vivid");
+        assert_eq!(clip["effect"], "sty_glow");
+        assert_eq!(clip["mask"]["shape"], "rounded");
+        assert!((clip["mask"]["scale"].as_f64().unwrap() - 0.5).abs() < 1e-9);
+        assert_eq!(transition_kind("Abrir"), "barn");
+        assert_eq!(transition_kind("Empujar a la izquierda"), "push-left");
+        assert!(effect_id("Disolución de corazón").is_none());
+    }
 
     #[test]
     fn sticker_en_carpeta_resuelve_gif() {

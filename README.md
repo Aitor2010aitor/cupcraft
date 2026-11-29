@@ -40,6 +40,12 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
+## 🆕 What's new in v0.4.12.6
+
+- **Better CapCut import** — validated against a real CapCut draft: entry/exit animations (with their duration), transitions between clips, position/scale/rotation/opacity keyframes, masks (shape, size, rounded corners, feather, invert), filters, video effects and text now come through.
+- **Transitions** — CapCut transition names map to the types cupcraft already renders (push, slide, wipe, iris, barn, clock, split, blinds, glitch, pixelate, spin…).
+- **Video effects** — mapped to the cupcraft effect library (blur, glow, glitch, swirl, ripple, mosaic, sepia, invert…). Effects with no equivalent show a warning instead of being dropped silently.
+
 ## 🆕 What's new in v0.4.12.5
 
 - **AI control (MCP)** — cupcraft now runs a built-in MCP server on `127.0.0.1:3011` so an assistant (Claude Code, Claude Desktop…) can drive the editor: projects, media, text, effects, cuts, playhead, undo/redo. The port and the ready-to-paste command are shown in Settings. Hand [docs/CONTROL_IA.md](docs/CONTROL_IA.md) to your AI and it knows everything it needs.

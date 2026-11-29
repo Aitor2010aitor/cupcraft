@@ -712,10 +712,27 @@ fn graphic_texture(ctx: &egui::Context, val: &serde_json::Value, text: bool, sca
     if map.len() > 256 {
         map.clear();
     }
-    let pm = if text { raster::render_text(val, scale) } else { raster::render_sticker(val, scale) };
+    let render = |s: f32| if text { raster::render_text(val, s) } else { raster::render_sticker(val, s) };
+    let mut pm = render(scale);
+    // La GPU no admite texturas de más de 8192 px de lado (egui hace panic):
+    // se rasteriza más pequeño y se devuelve el tamaño nominal, así se pinta igual.
+    let mut shrink = 1.0f32;
+    if let Some(p) = &pm {
+        let m = p.width().max(p.height()) as f32;
+        if m > 8000.0 {
+            shrink = 8000.0 / m;
+            pm = render(scale * shrink);
+            if let Some(p2) = &pm {
+                if p2.width().max(p2.height()) > 8192 {
+                    shrink *= 0.9;
+                    pm = render(scale * shrink);
+                }
+            }
+        }
+    }
     let out = pm.map(|pm| {
         let img = egui::ColorImage::from_rgba_premultiplied([pm.width() as usize, pm.height() as usize], pm.data());
-        let size = Vec2::new(pm.width() as f32, pm.height() as f32);
+        let size = Vec2::new(pm.width() as f32, pm.height() as f32) / shrink;
         (ctx.load_texture("preview-gfx", img, egui::TextureOptions::LINEAR), size)
     });
     map.insert(key, out.clone());
@@ -750,6 +767,10 @@ struct Hit {
 enum DragKind {
     Move { mouse0: Pos2, x0: f64, y0: f64 },
     Scale { d0: f32, s0: f64 },
+    /// Escala por ejes (clip con escala no uniforme): esquina = ambos ejes.
+    ScaleXY { d0: f32, sx0: f64, sy0: f64 },
+    /// Asa del medio de un lado: solo cambia el ancho (eje 0) o el alto (eje 1).
+    Side { axis: u8, d0: f32, s0: f64 },
     Rotate { a0: f32, r0: f64 },
 }
 
@@ -782,6 +803,21 @@ fn contains(h: &Hit, pt: Pos2) -> bool {
     l.x.abs() <= h.half.x.max(6.0) && l.y.abs() <= h.half.y.max(6.0)
 }
 
+/// Posiciones de las 4 asas de los lados (izq, der, arriba, abajo) y su eje.
+fn side_handles(h: &Hit, area: Rect) -> Option<[(Pos2, u8); 4]> {
+    if h.half.x < 12.0 || h.half.y < 12.0 {
+        return None;
+    }
+    let vis = area.shrink(12.0);
+    let pin = |q: Pos2| Pos2::new(q.x.clamp(vis.left(), vis.right()), q.y.clamp(vis.top(), vis.bottom()));
+    Some([
+        (pin(from_local(h, Vec2::new(-h.half.x, 0.0))), 0),
+        (pin(from_local(h, Vec2::new(h.half.x, 0.0))), 0),
+        (pin(from_local(h, Vec2::new(0.0, -h.half.y))), 1),
+        (pin(from_local(h, Vec2::new(0.0, h.half.y))), 1),
+    ])
+}
+
 fn angle_of(center: Pos2, pt: Pos2) -> f32 {
     let v = pt - center;
     v.y.atan2(v.x).to_degrees()
@@ -789,7 +825,7 @@ fn angle_of(center: Pos2, pt: Pos2) -> f32 {
 
 /// Edición directa en el visor: clic selecciona, arrastrar mueve, esquina escala
 /// y el círculo superior gira (como CapCut). Un clic en vacío reproduce/pausa.
-fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, stage: Rect, hits: &[Hit], (sw, sh): (f32, f32)) {
+fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, stage: Rect, area: Rect, hits: &[Hit], (sw, sh): (f32, f32)) {
     let accent = theme::ACCENT;
     let sel_id = app.editor.selection().map(str::to_string);
     let sel_hit = sel_id.as_ref().and_then(|s| hits.iter().find(|h| &h.id == s));
@@ -797,12 +833,17 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
     // Posiciones de los tiradores del seleccionado.
     const ROT_GAP: f32 = 26.0;
     let handles = sel_hit.map(|h| {
-        let corner = from_local(h, h.half);
-        let rotp = from_local(h, Vec2::new(0.0, -h.half.y - ROT_GAP));
+        // Si el clip es enorme (p. ej. un texto larguísimo) las esquinas quedan
+        // fuera de pantalla: los tiradores se pegan al borde visible para poder
+        // agarrarlos siempre.
+        let vis = area.shrink(12.0);
+        let pin = |q: Pos2| Pos2::new(q.x.clamp(vis.left(), vis.right()), q.y.clamp(vis.top(), vis.bottom()));
+        let corner = pin(from_local(h, h.half));
+        let rotp = pin(from_local(h, Vec2::new(0.0, -h.half.y - ROT_GAP)));
         (corner, rotp)
     });
 
-    let resp = ui.interact(stage, ui.scope_id().with("stage"), Sense::click_and_drag());
+    let resp = ui.interact(area, ui.scope_id().with("stage"), Sense::click_and_drag());
     let drag_id = ui.scope_id().with("stage-drag");
     let hover = resp.hover_pos();
 
@@ -813,6 +854,8 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Alias);
             } else if pt.distance(corner) < 10.0 {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeNwSe);
+            } else if let Some((_, ax)) = sel_hit.and_then(|h| side_handles(h, area)).and_then(|sh| sh.into_iter().find(|(q, _)| pt.distance(*q) < 10.0)) {
+                ui.ctx().set_cursor_icon(if ax == 0 { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical });
             } else if hits.iter().any(|h| contains(h, pt)) {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
             }
@@ -832,7 +875,35 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                 if pt.distance(rotp) < 12.0 {
                     state = Some(DragState { id: h.id.clone(), kind: DragKind::Rotate { a0: angle_of(h.center, pt), r0: cy } });
                 } else if pt.distance(corner) < 12.0 {
-                    state = Some(DragState { id: h.id.clone(), kind: DragKind::Scale { d0: pt.distance(h.center).max(4.0), s0: cx } });
+                    let d0 = pt.distance(h.center).max(4.0);
+                    let non_uniform = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| c.extra.get("uniform").and_then(|v| v.as_bool()) == Some(false))).unwrap_or(false);
+                    let kind = if non_uniform {
+                        let tr = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| crate::services::compose::transform_at(c, ph_t)));
+                        let (sx0, sy0) = tr.map(|t| (t.scale_x, t.scale_y)).unwrap_or((1.0, 1.0));
+                        DragKind::ScaleXY { d0, sx0, sy0 }
+                    } else {
+                        DragKind::Scale { d0, s0: cx }
+                    };
+                    state = Some(DragState { id: h.id.clone(), kind });
+                } else if let Some((_, axis)) = side_handles(h, area).and_then(|sh| sh.into_iter().find(|(q, _)| pt.distance(*q) < 12.0)) {
+                    // Pasa el clip a escala por ejes conservando lo que se ve ahora.
+                    let (sx0, sy0) = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| {
+                        let t = crate::services::compose::transform_at(c, ph_t);
+                        (t.scale_x, t.scale_y)
+                    })).unwrap_or((1.0, 1.0));
+                    let id = h.id.clone();
+                    app.editor.mutate(|pj| {
+                        if let Some(c) = pj.find_clip_mut(&id) {
+                            if c.extra.get("uniform").and_then(|v| v.as_bool()) != Some(false) {
+                                c.extra.insert("uniform".to_string(), serde_json::json!(false));
+                                c.extra.insert("scaleX".to_string(), serde_json::json!(sx0));
+                                c.extra.insert("scaleY".to_string(), serde_json::json!(sy0));
+                            }
+                        }
+                    });
+                    let l = to_local(h, pt);
+                    let d0 = (if axis == 0 { l.x } else { l.y }).abs().max(4.0);
+                    state = Some(DragState { id: h.id.clone(), kind: DragKind::Side { axis, d0, s0: if axis == 0 { sx0 } else { sy0 } } });
                 }
             }
             if state.is_none() {
@@ -874,7 +945,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                                 ny = 0.0;
                             }
                         }
-                        let (nx, ny) = (nx.clamp(-150.0, 150.0), ny.clamp(-150.0, 150.0));
+                        let (nx, ny) = (nx.clamp(-5000.0, 5000.0), ny.clamp(-5000.0, 5000.0));
                         app.editor.mutate_silent(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 // Con fotogramas clave, arrastrar crea/actualiza el del cursor.
@@ -884,10 +955,31 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                         });
                     }
                     DragKind::Scale { d0, s0 } => {
-                        let ns = (s0 * (pt.distance(center) / d0) as f64).clamp(0.05, 8.0);
+                        let ns = (s0 * (pt.distance(center) / d0) as f64).clamp(0.01, 20.0);
                         app.editor.mutate_silent(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 kf::write_value(c, "scale", ph_t, ns);
+                            }
+                        });
+                    }
+                    DragKind::ScaleXY { d0, sx0, sy0 } => {
+                        let f = (pt.distance(center) / d0) as f64;
+                        let (nx, ny) = ((sx0 * f).clamp(0.01, 20.0), (sy0 * f).clamp(0.01, 20.0));
+                        app.editor.mutate_silent(|pj| {
+                            if let Some(c) = pj.find_clip_mut(&id) {
+                                kf::write_value(c, "scaleX", ph_t, nx);
+                                kf::write_value(c, "scaleY", ph_t, ny);
+                            }
+                        });
+                    }
+                    DragKind::Side { axis, d0, s0 } => {
+                        let l = to_local(h, pt);
+                        let dist = (if axis == 0 { l.x } else { l.y }).abs();
+                        let ns = (s0 * (dist / d0) as f64).clamp(0.01, 20.0);
+                        let prop = if axis == 0 { "scaleX" } else { "scaleY" };
+                        app.editor.mutate_silent(|pj| {
+                            if let Some(c) = pj.find_clip_mut(&id) {
+                                kf::write_value(c, prop, ph_t, ns);
                             }
                         });
                     }
@@ -920,11 +1012,13 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
     // Clic simple: seleccionar el objeto bajo el puntero; en vacío, reproducir/pausar.
     if resp.clicked() {
         let pt = resp.interact_pointer_pos();
-        let handle_hit = pt.zip(handles).map(|(pt, (c, r))| pt.distance(c) < 12.0 || pt.distance(r) < 12.0).unwrap_or(false);
+        let side_hit = pt.zip(sel_hit.and_then(|h| side_handles(h, area))).map(|(pt, sh)| sh.iter().any(|(q, _)| pt.distance(*q) < 12.0)).unwrap_or(false);
+        let handle_hit = side_hit || pt.zip(handles).map(|(pt, (c, r))| pt.distance(c) < 12.0 || pt.distance(r) < 12.0).unwrap_or(false);
         if !handle_hit {
             match pt.and_then(|pt| hits.iter().rev().find(|h| contains(h, pt))) {
                 Some(h) => app.editor.select(Some(h.id.clone())),
-                None => app.toggle_play(),
+                None if stage.contains(pt.unwrap_or(stage.center())) => app.toggle_play(),
+                None => {}
             }
         }
     }
@@ -932,7 +1026,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
     // Recuadro y tiradores del objeto seleccionado.
     let sel_id = app.editor.selection().map(str::to_string);
     if let Some(h) = sel_id.as_ref().and_then(|s| hits.iter().find(|h| &h.id == s)) {
-        let pp = p.with_clip_rect(stage.expand(40.0));
+        let pp = p.with_clip_rect(area.expand(8.0));
         let pts = [Vec2::new(-h.half.x, -h.half.y), Vec2::new(h.half.x, -h.half.y), Vec2::new(h.half.x, h.half.y), Vec2::new(-h.half.x, h.half.y)].map(|v| from_local(h, v));
         let mut closed = pts.to_vec();
         closed.push(pts[0]);
@@ -940,11 +1034,16 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
         let top_mid = from_local(h, Vec2::new(0.0, -h.half.y));
         let rotp = from_local(h, Vec2::new(0.0, -h.half.y - ROT_GAP));
         pp.line_segment([top_mid, rotp], Stroke::new(1.0, accent));
-        pp.circle(rotp, 6.0, Color32::WHITE, Stroke::new(1.5, accent));
+        let (pin_corner, pin_rot) = handles.unwrap_or((pts[2], rotp));
+        pp.circle(pin_rot, 6.0, Color32::WHITE, Stroke::new(1.5, accent));
+        pp.circle(pin_corner, 6.5, accent, Stroke::new(1.5, Color32::WHITE));
+        if let Some(sh) = side_handles(h, area) {
+            for (q, _) in sh {
+                pp.circle(q, 4.5, Color32::WHITE, Stroke::new(1.5, accent));
+            }
+        }
         for (i, c) in pts.iter().enumerate() {
-            if i == 2 {
-                pp.circle(*c, 6.5, accent, Stroke::new(1.5, Color32::WHITE));
-            } else {
+            if i != 2 {
                 pp.rect_filled(Rect::from_center_size(*c, Vec2::splat(7.0)), 1.0, Color32::WHITE);
             }
         }
@@ -1118,15 +1217,21 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
                 if alpha <= 0.002 {
                     continue;
                 }
-                let Some((tex, size)) = graphic_texture(&ctx, &shown, *text, scale) else { continue };
+                let tr = crate::services::compose::transform_at(clip, clip.start + *local);
+                let ca = crate::clip_anim::eval(clip, *local);
+                // Rasteriza a más resolución cuando el clip se amplía (si no, se pixela).
+                let Some((_, base_size)) = graphic_texture(&ctx, &shown, *text, scale) else { continue };
+                let boost = raster::quality_boost(tr.scale_x as f32 * anim.map(|a| a.scale).unwrap_or(1.0) * ca.scale, base_size.x.max(base_size.y), 8192.0);
+                let Some((tex, size)) = (if boost > 1.0 { graphic_texture(&ctx, &shown, *text, scale * boost) } else { graphic_texture(&ctx, &shown, *text, scale) }) else { continue };
                 let vx = val.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
                 let vy = val.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
                 let vrot = if *text { 0.0 } else { val.get("rotate").and_then(|v| v.as_f64()).unwrap_or(0.0) };
-                let tr = crate::services::compose::transform_at(clip, clip.start + *local);
                 let mut center = stage.center() + Vec2::new((tr.x + vx) as f32 / 100.0 * sw, (tr.y + vy) as f32 / 100.0 * sh);
-                let mut sz = size / ppp * tr.scale_x as f32;
+                let mut sz = size / ppp / boost * Vec2::new(tr.scale_x as f32, tr.scale_y as f32);
                 let mut rot = (tr.rotate + vrot) as f32;
                 hits.push(Hit { id: clip.id.clone(), center, half: sz / 2.0, rot });
+                // Tamaño de la capa (% del lienzo): lo usa la barra de alineación del inspector.
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new(("layer-size-pct", clip.id.clone())), (sz.x as f64 / sw as f64 * 100.0, sz.y as f64 / sh as f64 * 100.0)));
                 if let Some(a) = anim {
                     // Desplazamiento en tamaños de fuente, girado con el clip (igual que el canvas).
                     let fpx = raster::text_font_px(val, scale) / ppp * tr.scale_x as f32 * a.scale;
@@ -1136,7 +1241,6 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
                     sz *= a.scale;
                     rot += a.rotate;
                 }
-                let ca = crate::clip_anim::eval(clip, *local);
                 center += Vec2::new(ca.dx * sw, ca.dy * sh);
                 sz *= ca.scale;
                 rot += ca.rot;
@@ -1149,7 +1253,7 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
         p.text(stage.center() - Vec2::new(0.0, 10.0), egui::Align2::CENTER_CENTER, format!("{pw} × {ph} · {ratio_s}"), egui::FontId::proportional(12.0), theme::MUTED2);
         p.text(stage.center() + Vec2::new(0.0, 10.0), egui::Align2::CENTER_CENTER, "Añade medios o texto para previsualizar", egui::FontId::proportional(11.0), theme::MUTED2);
     }
-    stage_interaction(ui, app, &p, stage, &hits, (sw, sh));
+    stage_interaction(ui, app, &p, stage, area, &hits, (sw, sh));
 
     // ---------------- Transporte (`.preview-controls`) ----------------
     // Izquierda: código de tiempo + silenciar. Centro: reproducir.

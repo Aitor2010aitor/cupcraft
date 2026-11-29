@@ -40,6 +40,17 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
+## 🆕 What's new in v0.4.12.5
+
+- **Font picker with live preview** — the text Font field is now a searchable list that shows every font written in its own typeface, like in CapCut.
+- **Your installed fonts** — the list shows the fonts installed on your computer (system and per-user), with their real names, and the chosen font is used in the preview and in the export.
+- **Custom project size** — the New project dialog has a new «Custom» category: type the exact width and height in pixels (with a Swap button), and the export uses those exact pixels.
+- **Resize from the sides** — the preview now has handles on the middle of each side to change only the width or the height, plus per-axis (non-uniform) scaling.
+- **Handles always reachable** — when a clip is huge (e.g. a very long text) its handles stick to the visible edge of the preview, and you can move clips much farther off-canvas.
+- **Much larger scale range** — clips can be scaled from 1% up to 2000%, and text/stickers are re-rasterized at higher resolution when enlarged, so they stay sharp instead of pixelating (also in the export).
+- **No crash on giant text** — very large text/stickers no longer overflow the GPU texture limit.
+- **Redesigned Position and Rotate rows** — compact X/Y fields with one keyframe diamond, a rotate field with a drag dial, and a tidier alignment bar (now also for text).
+
 ## 🆕 What's new in v0.4.12.4
 
 - **Keyframes follow the clip** — moving a clip on the timeline now shifts its keyframes with it, fixing the duplicated/contaminated image (issue #3).

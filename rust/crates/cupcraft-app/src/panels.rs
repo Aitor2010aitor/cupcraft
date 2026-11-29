@@ -777,14 +777,9 @@ fn text_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         section(ui, "Tipografía");
         let mut patch: Option<Value> = None;
         let font = paint::str_of(&text, "font", "Inter").to_string();
-        egui::ComboBox::from_label("Fuente").selected_text(&font).show_ui(ui, |ui| {
-            for f in cat::text_fonts() {
-                let v = paint::str_of(f, "value", "");
-                if ui.selectable_label(v == font, paint::str_of(f, "label", v)).clicked() {
-                    patch = Some(json!({ "font": v }));
-                }
-            }
-        });
+        if let Some(f) = crate::sysfonts::picker(ui, "panel-font", &font) {
+            patch = Some(json!({ "font": f }));
+        }
         let weight = paint::num_of(&text, "weight", 800.0) as i64;
         egui::ComboBox::from_label("Grosor").selected_text(weight.to_string()).show_ui(ui, |ui| {
             for f in cat::text_weights() {

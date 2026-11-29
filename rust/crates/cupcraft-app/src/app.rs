@@ -326,6 +326,7 @@ pub struct CupApp {
 impl CupApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         theme::apply(&cc.egui_ctx);
+        crate::sysfonts::prefetch();
         crate::i18n::load();
         let store_path = store_path();
         if let Some(dir) = store_path.parent() {
@@ -1100,7 +1101,12 @@ impl CupApp {
             2 => 60,
             _ => 30,
         };
-        let (w, h) = services::compose::canvas_size(&project.ratio, short);
+        // Un proyecto con tamaño personalizado se exporta a sus píxeles exactos.
+        let custom = project.extra.get("design").filter(|d| d["id"] == "custom").and_then(|d| {
+            let (w, h) = (d["w"].as_u64()? as u32, d["h"].as_u64()? as u32);
+            (w >= 2 && h >= 2).then_some((w & !1, h & !1))
+        });
+        let (w, h) = custom.unwrap_or_else(|| services::compose::canvas_size(&project.ratio, short));
         let mut paths = HashMap::new();
         let mut dims = HashMap::new();
         let mut audio = Vec::new();

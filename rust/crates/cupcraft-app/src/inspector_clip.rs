@@ -453,21 +453,32 @@ fn align_bar(ui: &mut egui::Ui, e: &mut Edit, app: &CupApp, clip: &Clip) {
         ("alignBottom", "Alinear abajo", "bottom"),
     ];
     ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        for (icon, tip, mode) in modes {
-            if crate::icons::icon_button(ui, icon, 14.0, theme::MUTED, &crate::i18n::tr(tip)).clicked() {
-                let r = |v: f64| (v * 100.0).round() / 100.0;
-                match mode {
-                    "left" => cset(e, "x", json!(r(-50.0 + w / 2.0))),
-                    "center" => cset(e, "x", json!(0.0)),
-                    "right" => cset(e, "x", json!(r(50.0 - w / 2.0))),
-                    "top" => cset(e, "y", json!(r(-50.0 + h / 2.0))),
-                    "middle" => cset(e, "y", json!(0.0)),
-                    _ => cset(e, "y", json!(r(50.0 - h / 2.0))),
+    egui::Frame::NONE
+        .fill(theme::PANEL3)
+        .corner_radius(CornerRadius::from(4))
+        .inner_margin(egui::Margin::symmetric(4, 2))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for (i, (icon, tip, mode)) in modes.into_iter().enumerate() {
+                    if i == 3 {
+                        ui.add_space(4.0);
+                    }
+                    if crate::icons::icon_button(ui, icon, 14.0, theme::MUTED, &crate::i18n::tr(tip)).clicked() {
+                        let r = |v: f64| (v * 100.0).round() / 100.0;
+                        match mode {
+                            "left" => cset(e, "x", json!(r(-50.0 + w / 2.0))),
+                            "center" => cset(e, "x", json!(0.0)),
+                            "right" => cset(e, "x", json!(r(50.0 - w / 2.0))),
+                            "top" => cset(e, "y", json!(r(-50.0 + h / 2.0))),
+                            "middle" => cset(e, "y", json!(0.0)),
+                            _ => cset(e, "y", json!(r(50.0 - h / 2.0))),
+                        }
+                    }
                 }
-            }
-        }
-    });
+            });
+        });
 }
 
 /// Copia del clip con los cambios de fotogramas clave que ya se hicieron en este
@@ -511,6 +522,119 @@ fn kf_range(ui: &mut egui::Ui, e: &mut Edit, app: &CupApp, clip: &Clip, label: &
     }
 }
 
+/// Campo numérico compacto (como los de la captura: prefijo gris y valor).
+fn num_field(ui: &mut egui::Ui, v: &mut f64, prefix: &str, min: f64, max: f64, speed: f64, decimals: usize, suffix: &str) -> egui::Response {
+    ui.add_sized(
+        [74.0, 22.0],
+        egui::DragValue::new(v)
+            .range(min..=max)
+            .speed(speed)
+            .max_decimals(decimals)
+            .min_decimals(decimals)
+            .prefix(prefix)
+            .suffix(suffix),
+    )
+}
+
+/// Aplica un cambio de valor (o el rombo) a una propiedad animable.
+fn kf_apply(e: &mut Edit, w: &mut Clip, prop: &str, t: f64, val: Option<f64>, diamond: bool) {
+    use cupcraft_core::keyframes as kf;
+    if diamond {
+        kf::toggle_keyframe(w, prop, t);
+        commit_keyframes(e, w);
+        cset(e, prop, json!(kf::base_value(w, prop)));
+    } else if let Some(v) = val {
+        kf::write_value(w, prop, t, v);
+        if kf::has_keyframes(w, prop) {
+            commit_keyframes(e, w);
+        } else {
+            cset(e, prop, json!(v));
+        }
+    }
+}
+
+/// «Posición  X [0]  Y [0]  ◇» en una sola fila.
+pub(crate) fn position_row(ui: &mut egui::Ui, e: &mut Edit, playhead: f64, clip: &Clip) {
+    use cupcraft_core::keyframes as kf;
+    let t = playhead.clamp(clip.start, clip.start + clip.duration);
+    let mut w = working_clip(e, clip);
+    let mut x = kf::value_at(&w, "x", t);
+    let mut y = kf::value_at(&w, "y", t);
+    let st = KfState {
+        animated: kf::has_keyframes(&w, "x") || kf::has_keyframes(&w, "y"),
+        on_key: kf::has_keyframe_at(&w, "x", t) && kf::has_keyframe_at(&w, "y", t),
+    };
+    let (mut cx, mut cy, mut diamond) = (false, false, false);
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(crate::i18n::tr("Posición")).size(11.5).color(theme::MUTED));
+        ui.add_space(10.0);
+        cx = num_field(ui, &mut x, "X  ", -5000.0, 5000.0, 0.5, 0, "").changed();
+        cy = num_field(ui, &mut y, "Y  ", -5000.0, 5000.0, 0.5, 0, "").changed();
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            diamond = crate::inspector_text::kf_diamond(ui, st);
+        });
+    });
+    if diamond {
+        // Un solo rombo para los dos ejes: si alguno falta en este instante, se crean ambos.
+        let both = st.on_key;
+        for p in ["x", "y"] {
+            if both == kf::has_keyframe_at(&w, p, t) {
+                kf::toggle_keyframe(&mut w, p, t);
+            }
+            cset(e, p, json!(kf::base_value(&w, p)));
+        }
+        commit_keyframes(e, &w);
+    } else {
+        if cx {
+            kf_apply(e, &mut w, "x", t, Some(x), false);
+        }
+        if cy {
+            kf_apply(e, &mut w, "y", t, Some(y), false);
+        }
+    }
+}
+
+/// «Girar  [0.00°]  (dial)  ◇».
+pub(crate) fn rotate_row(ui: &mut egui::Ui, e: &mut Edit, playhead: f64, clip: &Clip) {
+    use cupcraft_core::keyframes as kf;
+    let t = playhead.clamp(clip.start, clip.start + clip.duration);
+    let mut w = working_clip(e, clip);
+    let mut r = kf::value_at(&w, "rotate", t);
+    let st = KfState { animated: kf::has_keyframes(&w, "rotate"), on_key: kf::has_keyframe_at(&w, "rotate", t) };
+    let (mut changed, mut diamond) = (false, false);
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(crate::i18n::tr("Girar")).size(11.5).color(theme::MUTED));
+        ui.add_space(10.0);
+        changed = num_field(ui, &mut r, "", -360.0, 360.0, 0.5, 2, "°").changed();
+        // Dial: arrastra alrededor del centro para girar.
+        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click_and_drag());
+        let c = rect.center();
+        let p = ui.painter();
+        p.circle_filled(c, 10.0, theme::FIELD);
+        p.circle_stroke(c, 10.0, Stroke::new(1.0, theme::MUTED2));
+        let a = (r as f32 - 90.0).to_radians();
+        p.line_segment([c, c + Vec2::angled(a) * 7.0], Stroke::new(2.0, Color32::WHITE));
+        if resp.dragged() {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                let d = pos - c;
+                if d.length() > 2.0 {
+                    let mut deg = (d.y.atan2(d.x).to_degrees() + 90.0) as f64;
+                    if deg > 180.0 {
+                        deg -= 360.0;
+                    }
+                    r = deg.round();
+                    changed = true;
+                }
+            }
+        }
+        resp.on_hover_text(crate::i18n::tr("Arrastra para girar"));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            diamond = crate::inspector_text::kf_diamond(ui, st);
+        });
+    });
+    kf_apply(e, &mut w, "rotate", t, changed.then_some(r), diamond);
+}
+
 fn video_basic(ui: &mut egui::Ui, e: &mut Edit, app: &CupApp, clip: &Clip) -> bool {
     group(ui, "Transformación", true, |ui| {
         if secondary_button(ui, "↺ Restablecer transformación").clicked() {
@@ -521,10 +645,9 @@ fn video_basic(ui: &mut egui::Ui, e: &mut Edit, app: &CupApp, clip: &Clip) -> bo
             }
             commit_keyframes(e, &w);
         }
-        kf_range(ui, e, app, clip, "Escala", "scale", 10.0, 400.0, 0.01, "%");
-        kf_range(ui, e, app, clip, "Posición X", "x", -100.0, 100.0, 1.0, "%");
-        kf_range(ui, e, app, clip, "Posición Y", "y", -100.0, 100.0, 1.0, "%");
-        kf_range(ui, e, app, clip, "Rotación", "rotate", -180.0, 180.0, 1.0, "°");
+        kf_range(ui, e, app, clip, "Escala", "scale", 1.0, 2000.0, 0.01, "%");
+        position_row(ui, e, app.playhead, clip);
+        rotate_row(ui, e, app.playhead, clip);
         align_bar(ui, e, app, clip);
     });
     group(ui, "Mezcla", true, |ui| {

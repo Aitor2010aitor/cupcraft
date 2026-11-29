@@ -154,7 +154,7 @@ pub(crate) struct KfState {
 
 /// Rombo de fotogramas clave: relleno = hay uno aquí, contorno = animada,
 /// gris = fija. Devuelve `true` si se pulsó.
-fn kf_diamond(ui: &mut egui::Ui, st: KfState) -> bool {
+pub(crate) fn kf_diamond(ui: &mut egui::Ui, st: KfState) -> bool {
     let (rect, r) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
     let c = rect.center();
     let hot = r.hovered();
@@ -307,7 +307,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp, clip: &Clip) {
     match (tab, sub) {
         ("text", "bubble") => bubble_tab(ui, &mut e),
         ("text", "effects") => effects_tab(ui, &mut e),
-        ("text", _) => basic_tab(ui, &mut e, clip, &text),
+        ("text", _) => basic_tab(ui, &mut e, clip, &text, app.playhead),
         ("textanim", g) => anim_tab(ui, &mut e, &text, g),
         ("tracking", _) => tracking_tab(ui, &mut e, clip),
         ("tts", _) => {
@@ -322,7 +322,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp, clip: &Clip) {
 }
 
 // ---------------- Texto · Básico (`textControls`) ----------------
-fn basic_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, t: &Value) {
+fn basic_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, t: &Value, playhead: f64) {
     section(ui, "Contenido");
     let mut content = s(t, "content", "").to_string();
     let r = ui.add(egui::TextEdit::multiline(&mut content).desired_rows(3).desired_width(f32::INFINITY).char_limit(400));
@@ -336,14 +336,9 @@ fn basic_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, t: &Value) {
 
     group(ui, "Fuente", true, |ui| {
         let font = s(t, "font", "Inter").to_string();
-        egui::ComboBox::from_id_salt("tx-font").width(ui.available_width() - 8.0).selected_text(&font).show_ui(ui, |ui| {
-            for f in cat::text_fonts() {
-                let v = s(f, "value", "");
-                if ui.selectable_label(v == font, s(f, "label", v)).clicked() {
-                    e.set("font", json!(v));
-                }
-            }
-        });
+        if let Some(f) = crate::sysfonts::picker(ui, "tx-font", &font) {
+            e.set("font", json!(f));
+        }
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(crate::i18n::tr("Tamaño")).size(11.5).color(theme::MUTED));
             let mut size = n(t, "size").round();
@@ -435,11 +430,42 @@ fn basic_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, t: &Value) {
         if let Some(v) = range(ui, e, "Escala", clip.scale, 10.0, 400.0, 1.0, 0.01, "%") {
             e.clip.insert("scale".into(), json!(v));
         }
-        text_range(ui, e, t, "Posición X", "x", -100.0, 100.0, 1.0, 1.0, "%");
-        text_range(ui, e, t, "Posición Y", "y", -100.0, 100.0, 1.0, 1.0, "%");
-        if let Some(v) = range(ui, e, "Rotación", clip.rotate, -180.0, 180.0, 1.0, 1.0, "°") {
-            e.clip.insert("rotate".into(), json!(v));
-        }
+        crate::inspector_clip::position_row(ui, e, playhead, clip);
+        crate::inspector_clip::rotate_row(ui, e, playhead, clip);
+        // Alineación en el lienzo (el tamaño de la capa lo mide el visor).
+        let (w, h): (f64, f64) = ui.ctx().data(|d| d.get_temp(egui::Id::new(("layer-size-pct", clip.id.clone())))).unwrap_or((0.0, 0.0));
+        let modes: [(&str, &str, &str); 6] = [
+            ("alignLeft", "Alinear a la izquierda", "left"),
+            ("alignCenterH", "Alinear al medio", "center"),
+            ("alignRight", "Alinear a la derecha", "right"),
+            ("alignTop", "Alinear arriba", "top"),
+            ("alignCenterV", "Alinear al centro", "middle"),
+            ("alignBottom", "Alinear abajo", "bottom"),
+        ];
+        ui.add_space(4.0);
+        egui::Frame::NONE.fill(theme::PANEL3).corner_radius(CornerRadius::from(4)).inner_margin(egui::Margin::symmetric(4, 2)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for (i, (icon, tip, mode)) in modes.into_iter().enumerate() {
+                    if i == 3 {
+                        ui.add_space(4.0);
+                    }
+                    if crate::icons::icon_button(ui, icon, 14.0, theme::MUTED, &crate::i18n::tr(tip)).clicked() {
+                        // x/y del texto se suman a x/y del clip.
+                        let (cx, cy) = (clip.x, clip.y);
+                        match mode {
+                            "left" => e.set("x", json!((-50.0 + w / 2.0 - cx).round())),
+                            "center" => e.set("x", json!((-cx).round())),
+                            "right" => e.set("x", json!((50.0 - w / 2.0 - cx).round())),
+                            "top" => e.set("y", json!((-50.0 + h / 2.0 - cy).round())),
+                            "middle" => e.set("y", json!((-cy).round())),
+                            _ => e.set("y", json!((50.0 - h / 2.0 - cy).round())),
+                        }
+                    }
+                }
+            });
+        });
     });
 
     group(ui, "Mezcla", true, |ui| {

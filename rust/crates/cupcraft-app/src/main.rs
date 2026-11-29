@@ -37,6 +37,7 @@ mod voice_filters;
 mod panels;
 mod paint;
 mod services;
+mod sysfonts;
 mod text_styles;
 mod theme;
 mod timeline;

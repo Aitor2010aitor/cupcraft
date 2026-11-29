@@ -729,10 +729,16 @@ fn new_project(
     name: &mut String,
 ) -> bool {
     dialog(ctx, "new-project", "Elige el diseño de tu vídeo", 860.0, |ui| {
-        *cat = (*cat).min(DESIGN_CATS.len() - 1);
-        let designs = DESIGN_CATS[*cat].1;
-        *tpl = (*tpl).min(designs.len() - 1);
-        let mut create: Option<(String, &'static str, u32, u32, u32, Value)> = None;
+        // La última categoría («Personalizado») no tiene plantillas: el tamaño se escribe a mano.
+        let custom_cat = DESIGN_CATS.len();
+        *cat = (*cat).min(custom_cat);
+        let is_custom = *cat == custom_cat;
+        let size_id = egui::Id::new("np-custom-size");
+        let (mut cw, mut ch) = ui.ctx().data(|d| d.get_temp::<(u32, u32)>(size_id)).unwrap_or((1920, 1080));
+        if !is_custom {
+            *tpl = (*tpl).min(DESIGN_CATS[*cat].1.len() - 1);
+        }
+        let mut create: Option<(String, String, u32, u32, u32, Value)> = None;
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 18.0;
             // Categorías
@@ -740,7 +746,8 @@ fn new_project(
                 ui.set_width(150.0);
                 ui.label(RichText::new(crate::i18n::tr("Elegir diseño")).color(theme::MUTED).size(12.0));
                 ui.add_space(4.0);
-                for (i, (c, _)) in DESIGN_CATS.iter().enumerate() {
+                let names: Vec<&str> = DESIGN_CATS.iter().map(|(c, _)| *c).chain(std::iter::once("Personalizado")).collect();
+                for (i, c) in names.iter().enumerate() {
                     let active = *cat == i;
                     let (r, resp) = ui.allocate_exact_size(Vec2::new(150.0, 30.0), Sense::click());
                     if active || resp.hovered() {
@@ -754,17 +761,38 @@ fn new_project(
                         if active { theme::ACCENT } else { theme::TEXT },
                     );
                     if resp.clicked() {
-                        *cat = i;
-                        *tpl = 0;
+                        // Se aplica al terminar el fotograma: el resto de columnas ya usan la categoría anterior.
+                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("np-pick-cat"), i));
                     }
                 }
             });
             // Plantillas
             ui.vertical(|ui| {
                 ui.set_width(220.0);
-                ui.label(RichText::new(crate::i18n::tr("Plantilla")).color(theme::MUTED).size(12.0));
-                ui.add_space(4.0);
-                for (i, d) in DESIGN_CATS[*cat].1.iter().enumerate() {
+                if is_custom {
+                    ui.label(RichText::new(crate::i18n::tr("Tamaño personalizado")).color(theme::MUTED).size(12.0));
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(crate::i18n::tr("Ancho")).size(12.0).color(theme::TEXT));
+                        ui.add(egui::DragValue::new(&mut cw).range(16..=16384).suffix(" px"));
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(crate::i18n::tr("Alto")).size(12.0).color(theme::TEXT));
+                        ui.add(egui::DragValue::new(&mut ch).range(16..=16384).suffix(" px"));
+                    });
+                    ui.add_space(4.0);
+                    if secondary_button(ui, "Intercambiar").clicked() {
+                        std::mem::swap(&mut cw, &mut ch);
+                    }
+                    ui.add_space(4.0);
+                    ui.add(egui::Label::new(RichText::new(crate::i18n::tr("Escribe el ancho y el alto exactos del vídeo en píxeles.")).size(11.5).color(theme::MUTED)).wrap());
+                }
+                if !is_custom {
+                    ui.label(RichText::new(crate::i18n::tr("Plantilla")).color(theme::MUTED).size(12.0));
+                    ui.add_space(4.0);
+                }
+                let designs: &[Design] = if is_custom { &[] } else { DESIGN_CATS[*cat].1 };
+                for (i, d) in designs.iter().enumerate() {
                     let active = *tpl == i;
                     let (r, resp) = ui.allocate_exact_size(Vec2::new(220.0, 40.0), Sense::click());
                     let p = ui.painter();
@@ -789,23 +817,24 @@ fn new_project(
                     }
                     if resp.double_clicked() {
                         let (w, h) = scaled(d, QUALITIES[*quality].1);
-                        create = Some((name.clone(), d.ratio, w, h, FPS_OPTS[*fps], json!({ "id": d.id, "label": d.label })));
+                        create = Some((name.clone(), d.ratio.to_string(), w, h, FPS_OPTS[*fps], json!({ "id": d.id, "label": d.label })));
                     }
                     ui.add_space(4.0);
                 }
             });
             // Calidad, fps y vista previa
             ui.vertical(|ui| {
-                let d = &DESIGN_CATS[*cat].1[*tpl];
-                ui.label(RichText::new(crate::i18n::tr("Calidad")).color(theme::MUTED).size(12.0));
-                ui.horizontal(|ui| {
-                    for (i, (l, _)) in QUALITIES.iter().enumerate() {
-                        if chip(ui, l, *quality == i).clicked() {
-                            *quality = i;
+                if !is_custom {
+                    ui.label(RichText::new(crate::i18n::tr("Calidad")).color(theme::MUTED).size(12.0));
+                    ui.horizontal(|ui| {
+                        for (i, (l, _)) in QUALITIES.iter().enumerate() {
+                            if chip(ui, l, *quality == i).clicked() {
+                                *quality = i;
+                            }
                         }
-                    }
-                });
-                ui.add_space(8.0);
+                    });
+                    ui.add_space(8.0);
+                }
                 ui.label(RichText::new(crate::i18n::tr("Fotogramas por segundo")).color(theme::MUTED).size(12.0));
                 ui.horizontal(|ui| {
                     for (i, f) in FPS_OPTS.iter().enumerate() {
@@ -816,9 +845,15 @@ fn new_project(
                 });
                 ui.add_space(8.0);
                 ui.label(RichText::new(crate::i18n::tr("Vista previa")).color(theme::MUTED).size(12.0));
-                let (w, h) = scaled(d, QUALITIES[*quality].1);
-                ratio_preview(ui, w, h, d.ratio);
-                ui.label(RichText::new(format!("{w}×{h} · {}", d.ratio)).color(theme::TEXT).size(12.5));
+                let (w, h, ratio) = if is_custom {
+                    (cw, ch, simple_ratio(cw, ch))
+                } else {
+                    let d = &DESIGN_CATS[*cat].1[*tpl];
+                    let (w, h) = scaled(d, QUALITIES[*quality].1);
+                    (w, h, d.ratio.to_string())
+                };
+                ratio_preview(ui, w, h, &ratio);
+                ui.label(RichText::new(format!("{w}×{h} · {ratio}")).color(theme::TEXT).size(12.5));
                 hint(ui, "La vista previa muestra la relación de aspecto del lienzo");
                 ui.add_space(8.0);
                 ui.label(RichText::new(crate::i18n::tr("Nombre")).color(theme::MUTED).size(12.0));
@@ -833,22 +868,43 @@ fn new_project(
             later = secondary_button(ui, "Decidir más tarde").clicked();
             cancel = secondary_button(ui, "Cancelar").clicked();
         });
+        ui.ctx().data_mut(|d| d.insert_temp(size_id, (cw, ch)));
+        if let Some(i) = ui.ctx().data_mut(|d| d.remove_temp::<usize>(egui::Id::new("np-pick-cat"))) {
+            *cat = i;
+            *tpl = 0;
+        }
         if cont {
-            let d = &DESIGN_CATS[*cat].1[*tpl];
-            let (w, h) = scaled(d, QUALITIES[*quality].1);
-            create = Some((name.clone(), d.ratio, w, h, FPS_OPTS[*fps], json!({ "id": d.id, "label": d.label })));
+            if is_custom {
+                let (w, h) = (cw & !1, ch & !1);
+                create = Some((name.clone(), format!("{w}:{h}"), w, h, FPS_OPTS[*fps], json!({ "id": "custom", "label": "Personalizado", "w": w, "h": h })));
+            } else {
+                let d = &DESIGN_CATS[*cat].1[*tpl];
+                let (w, h) = scaled(d, QUALITIES[*quality].1);
+                create = Some((name.clone(), d.ratio.to_string(), w, h, FPS_OPTS[*fps], json!({ "id": d.id, "label": d.label })));
+            }
         }
         if later {
-            create = Some((name.clone(), "16:9", 1920, 1080, 30, json!({ "id": "later" })));
+            create = Some((name.clone(), "16:9".to_string(), 1920, 1080, 30, json!({ "id": "later" })));
         }
         let done = create.is_some();
         if let Some((n, ratio, w, h, f, design)) = create {
             app.save_current();
-            app.create_designed_project(&n, ratio, w, h, f, design);
+            app.create_designed_project(&n, &ratio, w, h, f, design);
             app.toast("Proyecto creado");
         }
         !(done || cancel)
     })
+}
+
+/// Relación reducida (p. ej. 1920×1080 → «16:9»).
+fn simple_ratio(w: u32, h: u32) -> String {
+    let (mut a, mut b) = (w, h);
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    let g = a.max(1);
+    let (rw, rh) = (w / g, h / g);
+    if rw > 99 || rh > 99 { format!("{w}:{h}") } else { format!("{rw}:{rh}") }
 }
 
 /// Escala el diseño para que su lado corto coincida con la calidad elegida.

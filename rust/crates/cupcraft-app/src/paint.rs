@@ -786,7 +786,10 @@ pub fn paint_text(p: &Painter, rect: Rect, text: &Value, scale: f32) {
     }
 
     let font_px = (num_of(text, "size", 72.0) as f32 * scale).max(6.0);
-    let font = theme::font_for(num_of(text, "weight", 800.0), font_px);
+    let mut font = theme::font_for(num_of(text, "weight", 800.0), font_px);
+    if let Some(fam) = crate::sysfonts::egui_family(p.ctx(), str_of(text, "font", "")) {
+        font = eframe::egui::FontId::new(font_px, fam);
+    }
     let color = hex(str_of(text, "color", "#ffffff"));
     let opacity = num_of(text, "opacity", 1.0) as f32;
     let fill = if opacity < 1.0 { with_alpha(color, opacity) } else { color };

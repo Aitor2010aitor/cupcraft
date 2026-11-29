@@ -31,8 +31,28 @@ fn load_font(candidates: &[&str]) -> Option<FontArc> {
     font
 }
 
+fn installed_font(family: &str) -> Option<FontArc> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Option<FontArc>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(f) = cache.lock().ok()?.get(family) {
+        return f.clone();
+    }
+    // Hasta que termine el escaneo no se cachea el fallo.
+    crate::sysfonts::list()?;
+    let font = crate::sysfonts::find(family).filter(|f| f.index == 0).and_then(|f| {
+        let bytes = std::fs::read(&f.path).ok()?;
+        FontArc::try_from_vec(bytes).ok()
+    });
+    cache.lock().ok()?.insert(family.to_string(), font.clone());
+    font
+}
+
 /// Fuente del sistema más parecida a la familia/peso del estilo original.
 pub fn font_for(family: &str, weight: f64) -> Option<FontArc> {
+    // Fuente instalada con ese nombre de familia (cara regular).
+    if let Some(f) = installed_font(family) {
+        return Some(f);
+    }
     let bold = weight >= 600.0;
     let f = family.to_lowercase();
     let list: &[&str] = if f.contains("serif") && !f.contains("sans") || f.contains("georgia") || f.contains("playfair") {
@@ -293,6 +313,22 @@ const DIRS: [(f32, f32); 12] = [
     (0.707, 0.707), (-0.707, 0.707), (0.707, -0.707), (-0.707, -0.707),
     (0.707, 0.0), (-0.707, 0.0), (0.0, 0.707), (0.0, -0.707),
 ];
+
+/// Factor extra de resolución para rasterizar texto/stickers cuando se pintan
+/// ampliados (escala del clip, animaciones). Se cuantiza en medias octavas para
+/// no re-rasterizar en cada fotograma. Sin tope de ampliación: solo lo limita
+/// que la textura resultante (`base_max` = lado mayor a escala 1) no pase de
+/// `limit` píxeles; entonces se usa la mayor resolución posible.
+pub fn quality_boost(mult: f32, base_max: f32, limit: f32) -> f32 {
+    if !mult.is_finite() || mult <= 1.0 {
+        return 1.0;
+    }
+    let mut b = 2f32.powf((mult.log2() * 2.0).ceil() / 2.0);
+    while b > 1.0 && base_max * b > limit {
+        b /= std::f32::consts::SQRT_2;
+    }
+    if b < 1.05 { 1.0 } else { b }
+}
 
 /// Rasteriza el bloque de texto de un clip. `scale` = alto del lienzo / 1080.
 /// Devuelve el pixmap y su desplazamiento relativo al centro (x, y en %).

@@ -4040,20 +4040,31 @@ impl Compositor {
                         Some(a) if a.reveal < 0.999 => raster::reveal_text(&val, a.reveal),
                         _ => val,
                     };
-                    let key = format!("{}:{}:{}", is_text, scale, val);
-                    if self.text_cache.len() > 256 && !self.text_cache.contains_key(&key) {
-                        self.text_cache.clear();
-                    }
-                    let pm = self
-                        .text_cache
-                        .entry(key)
-                        .or_insert_with(|| if is_text { raster::render_text(&val, scale) } else { raster::render_sticker(&val, scale) })
-                        .clone();
-                    let Some(pm) = pm else { return };
+                    let tf = transform_at(&clip, clip.start + local);
+                    let ca = crate::clip_anim::eval(&clip, local);
+                    let asc0 = anim.map(|a| a.scale).unwrap_or(1.0);
+                    // Se rasteriza a más resolución cuando el clip se amplía, para que no se pixele.
+                    let mut get_pm = |boost: f32| {
+                        let rs = scale * boost;
+                        let key = format!("{}:{}:{}", is_text, rs, val);
+                        if self.text_cache.len() > 256 && !self.text_cache.contains_key(&key) {
+                            self.text_cache.clear();
+                        }
+                        self.text_cache
+                            .entry(key)
+                            .or_insert_with(|| if is_text { raster::render_text(&val, rs) } else { raster::render_sticker(&val, rs) })
+                            .clone()
+                    };
+                    let Some(base_pm) = get_pm(1.0) else { return };
+                    let boost = raster::quality_boost(
+                        tf.scale_x.max(tf.scale_y) as f32 * asc0 * ca.scale,
+                        base_pm.width().max(base_pm.height()) as f32,
+                        12288.0,
+                    );
+                    let pm = if boost > 1.0 { match get_pm(boost) { Some(p) => p, None => return } } else { base_pm };
                     let vx = val.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
                     let vy = val.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
                     let vrot = if is_text { 0.0 } else { val.get("rotate").and_then(|v| v.as_f64()).unwrap_or(0.0) };
-                    let tf = transform_at(&clip, clip.start + local);
                     let cx = w / 2.0 + ((tf.x + vx) as f32 / 100.0) * w + offset.0;
                     let cy = h / 2.0 + ((tf.y + vy) as f32 / 100.0) * h + offset.1;
                     let (pw, ph) = (pm.width() as f32, pm.height() as f32);
@@ -4062,7 +4073,6 @@ impl Compositor {
                     // Transición de entrada (`applyEntrance`): entre la rotación y la escala.
                     let ent = tanim.as_ref().map(|a| entrance_transform(a, w, h)).unwrap_or(Transform::identity());
                     // Transformación hasta el espacio del barrido (`wipeClip`).
-                    let ca = crate::clip_anim::eval(&clip, local);
                     let alpha = alpha * ca.alpha;
                     let tr_wipe = Transform::from_translate(cx + ca.dx * w, cy + ca.dy * h)
                         .pre_rotate((tf.rotate + vrot + ca.rot as f64) as f32)
@@ -4070,7 +4080,7 @@ impl Compositor {
                         .pre_scale(tf.scale_x as f32 * asc * ca.scale, tf.scale_y as f32 * asc * ca.scale)
                         .pre_translate(adx * fpx, ady * fpx)
                         .pre_rotate(arot);
-                    let tr = tr_wipe.pre_translate(-pw / 2.0, -ph / 2.0);
+                    let tr = tr_wipe.pre_scale(1.0 / boost, 1.0 / boost).pre_translate(-pw / 2.0, -ph / 2.0);
                     // Máscara de barrido de la transición (el texto/sticker no define forma).
                     let mask = clip_mask(&clip, clip.start + local, tanim.as_ref(), self.w, self.h, tr_wipe);
                     let paint = PixmapPaint { opacity: alpha, quality: resvg::tiny_skia::FilterQuality::Bilinear, ..Default::default() };

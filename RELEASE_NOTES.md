@@ -1,3 +1,7 @@
+## What's new in v0.4.12.4
+
+- **Keyframes follow the clip**: moving a clip on the timeline now shifts its keyframes with it, fixing the duplicated/contaminated image (issue #3).
+
 ## What's new in v0.4.12.3
 
 - **Version in Settings**: Settings > Preferences now shows the installed version.

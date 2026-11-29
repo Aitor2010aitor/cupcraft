@@ -1141,7 +1141,16 @@ export function moveClip(clipId, { start, trackId }) {
       found.track.clips = found.track.clips.filter((clip) => clip.id !== clipId);
       destination.clips.push(found.clip);
     }
+    const shift = finalStart - (found.clip.start || 0);
     found.clip.start = finalStart;
+    // Los fotogramas clave guardan tiempo absoluto: se desplazan con el clip.
+    if (shift && found.clip.keyframes) {
+      const moved = {};
+      for (const [prop, list] of Object.entries(found.clip.keyframes)) {
+        moved[prop] = Array.isArray(list) ? list.map((point) => ({ ...point, t: point.t + shift })) : list;
+      }
+      found.clip.keyframes = moved;
+    }
   });
 }
 

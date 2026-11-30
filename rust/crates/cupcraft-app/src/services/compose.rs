@@ -21,6 +21,8 @@ use std::path::PathBuf;
 /// Rango de pintado de cada tipo de clip (igual que `activeLayers`).
 pub fn rank(kind: ClipKind) -> i32 {
     match kind {
+        // Las capas de efecto actúan sobre todo lo de debajo, texto incluido.
+        ClipKind::Effect => 4,
         ClipKind::Text => 3,
         ClipKind::Sticker => 2,
         ClipKind::Audio => -1,
@@ -2573,7 +2575,9 @@ fn transition_alpha(anim: &Anim) -> f32 {
         "flash" => (p * 1.8).clamp(0.0, 1.0),
         "fire-burst" | "lightning-flash" | "lens-flare" | "strobe" | "smoke-cloud" | "glitch-rgb"
         | "pixelate" | "rgb-pulse" | "drift-plasma" | "drift-liquid" | "drift-matrix" | "drift-ink"
-        | "drift-interference" | "drift-bubbles" => (0.25 + p * 0.9).clamp(0.0, 1.0),
+        | "drift-interference" | "drift-bubbles" | "light-leak" | "rainbow-sweep" | "bokeh-burst" | "prism-flash" => (0.25 + p * 0.9).clamp(0.0, 1.0),
+        // Obturador: el siguiente clip aparece cuando las láminas están cerradas.
+        "shutter" => if p < 0.5 { 0.0 } else { 1.0 },
         "zoom-in" | "zoom-out" | "spin" => (0.25 + p * 1.4).clamp(0.0, 1.0),
         "crosszoom" | "dolly" => (0.15 + p * 1.6).clamp(0.0, 1.0),
         "rotate-in" | "warp" | "pulse" => (p * 1.35).clamp(0.0, 1.0),
@@ -2585,7 +2589,10 @@ fn transition_alpha(anim: &Anim) -> f32 {
         | "wipe-down" | "iris" | "barn" | "blinds" | "clock" | "split" | "curtain" | "blocks"
         | "vignette" | "slam-hit" | "shake-punch" | "earthquake" | "whip-left" | "whip-right"
         | "zoom-snap" | "spin-slam" | "swirl-warp" | "heart-iris" | "star-iris" | "page-curl"
-        | "kaleido" | "drift-voronoi" | "drift-swirl" | "drift-honeycomb" | "drift-vhs" => 1.0,
+        | "kaleido" | "drift-voronoi" | "drift-swirl" | "drift-honeycomb" | "drift-vhs"
+        | "diamond-iris" | "box-in" | "barn-v" | "blinds-v" | "checker" | "wave-wipe" | "cross-iris"
+        | "zigzag" | "slash" | "pixel-wipe" | "flip-h" | "flip-v" | "bounce-drop" | "squeeze"
+        | "tilt-in" | "elastic-zoom" | "roll-in" | "circle-grid" | "spiral-in" => 1.0,
         _ => p,
     }
 }
@@ -2706,8 +2713,61 @@ fn entrance_transform(anim: &Anim, w: f32, h: f32) -> Transform {
             let jitter = (hash01((p * 20.0).floor() as f64) as f32 - 0.5) * gap * 10.0;
             t.pre_translate(shift, jitter)
         }
+        // Volteo de tarjeta: el clip se «abre» desde una línea.
+        "flip-h" => t.pre_scale(ease_out_cubic(p).max(0.01), 1.0),
+        "flip-v" => t.pre_scale(1.0, ease_out_cubic(p).max(0.01)),
+        "bounce-drop" => t.pre_translate(0.0, -h * (1.0 - ease_out_bounce(p))),
+        "squeeze" => {
+            let e = ease_out_cubic(p);
+            t.pre_scale(1.0 + (1.0 - e) * 0.8, 0.3 + e * 0.7)
+        }
+        "tilt-in" => {
+            let e = ease_out_cubic(p);
+            t.pre_translate(0.0, h * 0.35 * (1.0 - e)).pre_rotate((1.0 - e) * 14.0).pre_scale(0.85 + e * 0.15, 0.85 + e * 0.15)
+        }
+        "elastic-zoom" => {
+            let s = 0.2 + ease_out_elastic(p) * 0.8;
+            t.pre_scale(s, s)
+        }
+        "roll-in" => {
+            let e = ease_out_cubic(p);
+            t.pre_translate(-w * (1.0 - e), 0.0).pre_rotate(-(1.0 - e) * 180.0).pre_scale(0.5 + e * 0.5, 0.5 + e * 0.5)
+        }
+        "spiral-in" => {
+            let e = ease_out_cubic(p);
+            let a = (1.0 - e) * std::f32::consts::PI * 3.0;
+            let r = (1.0 - e) * w * 0.35;
+            t.pre_translate(a.cos() * r, a.sin() * r).pre_rotate((1.0 - e) * 120.0).pre_scale(0.15 + e * 0.85, 0.15 + e * 0.85)
+        }
         _ => t,
     }
+}
+
+fn ease_out_bounce(x: f32) -> f32 {
+    let (n1, d1) = (7.5625, 2.75);
+    if x < 1.0 / d1 {
+        n1 * x * x
+    } else if x < 2.0 / d1 {
+        let x = x - 1.5 / d1;
+        n1 * x * x + 0.75
+    } else if x < 2.5 / d1 {
+        let x = x - 2.25 / d1;
+        n1 * x * x + 0.9375
+    } else {
+        let x = x - 2.625 / d1;
+        n1 * x * x + 0.984375
+    }
+}
+
+fn ease_out_elastic(x: f32) -> f32 {
+    if x <= 0.0 {
+        return 0.0;
+    }
+    if x >= 1.0 {
+        return 1.0;
+    }
+    let c4 = (2.0 * std::f32::consts::PI) / 3.0;
+    2f32.powf(-10.0 * x) * ((x * 10.0 - 0.75) * c4).sin() + 1.0
 }
 
 fn rrect(pb: &mut PathBuilder, x: f32, y: f32, w: f32, h: f32) {
@@ -2851,6 +2911,105 @@ fn wipe_spec(anim: &Anim, w: f32, h: f32) -> Option<(Path, FillRule, f32)> {
                             pb.line_to(hx + ang.cos() * s, hy + ang.sin() * s);
                         }
                         pb.close();
+                    }
+                }
+            }
+        }
+        "diamond-iris" => {
+            let r = (diag * 0.75 * e).max(0.01);
+            pb.move_to(0.0, -r);
+            pb.line_to(r, 0.0);
+            pb.line_to(0.0, r);
+            pb.line_to(-r, 0.0);
+            pb.close();
+        }
+        "box-in" => rrect(&mut pb, -hw * e, -hh * e, w * e, h * e),
+        "barn-v" => {
+            let half = hh * e;
+            rrect(&mut pb, -hw, -hh, w, half);
+            rrect(&mut pb, -hw, hh - half, w, half);
+        }
+        "blinds-v" => {
+            let cols = 10;
+            let cw = w / cols as f32;
+            for i in 0..cols {
+                rrect(&mut pb, -hw + i as f32 * cw, -hh, cw * p + 0.5, h);
+            }
+        }
+        "checker" => {
+            let (cols, rows) = (8, 5);
+            let (cw, ch) = (w / cols as f32, h / rows as f32);
+            for row in 0..rows {
+                for col in 0..cols {
+                    let k = if (row + col) % 2 == 0 { (p * 2.0).min(1.0) } else { (p * 2.0 - 1.0).clamp(0.0, 1.0) };
+                    let (sw, sh) = (cw * k + 0.5, ch * k + 0.5);
+                    let (cx, cy) = (-hw + (col as f32 + 0.5) * cw, -hh + (row as f32 + 0.5) * ch);
+                    rrect(&mut pb, cx - sw / 2.0, cy - sh / 2.0, sw, sh);
+                }
+            }
+        }
+        "circle-grid" => {
+            let (cols, rows) = (9, 5);
+            let (cw, ch) = (w / cols as f32, h / rows as f32);
+            let rmax = cw.hypot(ch) * 0.75;
+            for row in 0..rows {
+                for col in 0..cols {
+                    let order = col as f32 / cols as f32 * 0.5;
+                    let k = ((p - order) / 0.5).clamp(0.0, 1.0);
+                    if k > 0.0 {
+                        pb.push_circle(-hw + (col as f32 + 0.5) * cw, -hh + (row as f32 + 0.5) * ch, (rmax * ease_out_cubic(k)).max(0.01));
+                    }
+                }
+            }
+        }
+        "wave-wipe" => {
+            let amp = h * 0.06;
+            let edge = -hw - amp + (w + amp * 2.0) * e;
+            pb.move_to(-hw, -hh);
+            let steps = 48;
+            for i in 0..=steps {
+                let y = -hh + h * i as f32 / steps as f32;
+                pb.line_to(edge + (y / h * PI * 4.0 + p * PI * 3.0).sin() * amp, y);
+            }
+            pb.line_to(-hw, hh);
+            pb.close();
+        }
+        "zigzag" => {
+            let amp = w * 0.05;
+            let edge = -hw - amp + (w + amp * 2.0) * e;
+            let teeth = 8;
+            pb.move_to(-hw, -hh);
+            for i in 0..=teeth * 2 {
+                let y = -hh + h * i as f32 / (teeth * 2) as f32;
+                pb.line_to(edge + if i % 2 == 0 { -amp } else { amp }, y);
+            }
+            pb.line_to(-hw, hh);
+            pb.close();
+        }
+        "cross-iris" => {
+            let (bw, bh) = (w * e, h * e);
+            rrect(&mut pb, -bw / 2.0, -hh, bw, h);
+            rrect(&mut pb, -hw, -bh / 2.0, w, bh);
+        }
+        "slash" => {
+            extra_rot = -30.0;
+            let reach = diag * 0.8;
+            let n = 7;
+            let sw = reach * 2.0 / n as f32;
+            for i in 0..n {
+                let delay = i as f32 / n as f32 * 0.4;
+                let k = ((p - delay) / 0.6).clamp(0.0, 1.0);
+                rrect(&mut pb, -reach + i as f32 * sw, -reach, sw + 0.5, reach * 2.0 * ease_out_cubic(k));
+            }
+        }
+        "pixel-wipe" => {
+            let (cols, rows) = (24, 14);
+            let (cw, ch) = (w / cols as f32, h / rows as f32);
+            for row in 0..rows {
+                for col in 0..cols {
+                    let th = hash01(col as f64 * 31.1 + row as f64 * 17.9) as f32 * 0.7 + col as f32 / cols as f32 * 0.3;
+                    if p >= th {
+                        rrect(&mut pb, -hw + col as f32 * cw, -hh + row as f32 * ch, cw + 0.5, ch + 0.5);
                     }
                 }
             }
@@ -3446,7 +3605,110 @@ fn ov_grain(canvas: &mut Pixmap, anim: &Anim, w: f32, h: f32) {
 /// Pasada de superposiciones de transición tras componer las capas (todas salvo
 /// `white`, que va antes de las capas en `frame`). Replica el orden de
 /// `renderFrame`.
+/// Fuga de luz: manchas cálidas que cruzan el fotograma (modo pantalla).
+fn ov_light_leak(canvas: &mut Pixmap, anim: &Anim, w: f32, h: f32) {
+    let p = anim.p;
+    let k = (p * std::f32::consts::PI).sin();
+    if k < 0.02 {
+        return;
+    }
+    let blobs = [(255u8, 150u8, 40u8, -0.2f32, 0.3f32, 0.8f32), (255, 70, 90, 0.1, 0.75, 0.6), (255, 220, 120, 0.4, 0.15, 0.5)];
+    for (r, g, b, ox, oy, sz) in blobs {
+        let cx = (ox + p * 1.2) * w;
+        let cy = oy * h;
+        let rad = w.max(h) * sz;
+        if let Some(sh) = radial_shader(cx, cy, 0.0, rad, &[(0.0, ov_col(r, g, b, k * 0.85)), (0.5, ov_col(r, g, b, k * 0.35)), (1.0, ov_col(r, g, b, 0.0))]) {
+            ov_fill_circle(canvas, cx, cy, rad, sh, Some(BlendMode::Screen));
+        }
+    }
+    ov_fill_rect(canvas, 0.0, 0.0, w, h, ov_col(255, 240, 220, k * 0.25), Some(BlendMode::Screen));
+}
+
+/// Obturador de cámara: láminas negras que se cierran y se abren.
+fn ov_shutter(canvas: &mut Pixmap, anim: &Anim, w: f32, h: f32) {
+    let p = anim.p;
+    let close = 1.0 - (p * 2.0 - 1.0).abs();
+    let bar = h * 0.5 * ease_out_cubic(close.clamp(0.0, 1.0));
+    ov_fill_rect(canvas, 0.0, 0.0, w, bar, ov_col(0, 0, 0, 1.0), None);
+    ov_fill_rect(canvas, 0.0, h - bar, w, bar, ov_col(0, 0, 0, 1.0), None);
+    if close > 0.85 {
+        ov_fill_rect(canvas, 0.0, 0.0, w, h, ov_col(255, 255, 255, (close - 0.85) * 2.0), None);
+    }
+}
+
+/// Barrido arcoíris en diagonal.
+fn ov_rainbow_sweep(canvas: &mut Pixmap, anim: &Anim, w: f32, h: f32) {
+    let p = anim.p;
+    let k = (p * std::f32::consts::PI).sin();
+    if k < 0.02 {
+        return;
+    }
+    let c = -0.4 + p * 1.8;
+    let stops = [
+        ((c - 0.3).clamp(0.0, 1.0), ov_col(255, 0, 80, 0.0)),
+        ((c - 0.2).clamp(0.0, 1.0), ov_col(255, 40, 60, k * 0.7)),
+        ((c - 0.1).clamp(0.0, 1.0), ov_col(255, 200, 0, k * 0.7)),
+        (c.clamp(0.0, 1.0), ov_col(60, 255, 120, k * 0.7)),
+        ((c + 0.1).clamp(0.0, 1.0), ov_col(0, 160, 255, k * 0.7)),
+        ((c + 0.2).clamp(0.0, 1.0), ov_col(170, 60, 255, k * 0.7)),
+        ((c + 0.3).clamp(0.0, 1.0), ov_col(170, 60, 255, 0.0)),
+    ];
+    if let (Some(sh), Some(r)) = (linear_shader(0.0, 0.0, w, h, &stops), Rect::from_xywh(0.0, 0.0, w, h)) {
+        fill_shader(canvas, r, sh, Some(BlendMode::Screen));
+    }
+}
+
+/// Estallido de bokeh: círculos de luz desenfocados que crecen y se apagan.
+fn ov_bokeh_burst(canvas: &mut Pixmap, anim: &Anim, w: f32, h: f32) {
+    let p = anim.p;
+    let k = (p * std::f32::consts::PI).sin();
+    if k < 0.02 {
+        return;
+    }
+    for i in 0..22 {
+        let fi = i as f64;
+        let cx = hash01(fi * 3.1 + 0.7) as f32 * w;
+        let cy = hash01(fi * 5.7 + 1.3) as f32 * h + (1.0 - p) * h * 0.08;
+        let rad = (0.03 + hash01(fi * 9.9) as f32 * 0.07) * w * (0.6 + p * 0.6);
+        let hue = hash01(fi * 2.3) as f32;
+        let (r, g, b) = if hue < 0.33 { (255, 210, 140) } else if hue < 0.66 { (255, 150, 200) } else { (160, 220, 255) };
+        if let Some(sh) = radial_shader(cx, cy, 0.0, rad, &[(0.0, ov_col(r, g, b, k * 0.55)), (0.8, ov_col(r, g, b, k * 0.4)), (1.0, ov_col(r, g, b, 0.0))]) {
+            ov_fill_circle(canvas, cx, cy, rad, sh, Some(BlendMode::Screen));
+        }
+    }
+}
+
+/// Destello prisma: fogonazo blanco con franjas de color separadas.
+fn ov_prism_flash(canvas: &mut Pixmap, anim: &Anim, w: f32, h: f32) {
+    let p = anim.p;
+    let k = (1.0 - p).powi(2);
+    if k < 0.01 {
+        return;
+    }
+    ov_fill_rect(canvas, 0.0, 0.0, w, h, ov_col(255, 255, 255, k * 0.6), Some(BlendMode::Screen));
+    let bw = w * 0.12;
+    let shift = p * w * 0.3;
+    ov_fill_rect(canvas, w * 0.2 - shift, 0.0, bw, h, ov_col(255, 0, 60, k * 0.5), Some(BlendMode::Screen));
+    ov_fill_rect(canvas, w * 0.45, 0.0, bw, h, ov_col(0, 255, 120, k * 0.5), Some(BlendMode::Screen));
+    ov_fill_rect(canvas, w * 0.7 + shift, 0.0, bw, h, ov_col(40, 90, 255, k * 0.5), Some(BlendMode::Screen));
+}
+
 fn draw_frame_overlays(canvas: &mut Pixmap, layers: &[(Clip, f64)], w: f32, h: f32) {
+    if let Some(a) = anim_for(layers, "light-leak") {
+        ov_light_leak(canvas, &a, w, h);
+    }
+    if let Some(a) = anim_for(layers, "shutter") {
+        ov_shutter(canvas, &a, w, h);
+    }
+    if let Some(a) = anim_for(layers, "rainbow-sweep") {
+        ov_rainbow_sweep(canvas, &a, w, h);
+    }
+    if let Some(a) = anim_for(layers, "bokeh-burst") {
+        ov_bokeh_burst(canvas, &a, w, h);
+    }
+    if let Some(a) = anim_for(layers, "prism-flash") {
+        ov_prism_flash(canvas, &a, w, h);
+    }
     if let Some(a) = anim_for(layers, "black") {
         ov_fill_rect(canvas, 0.0, 0.0, w, h, ov_col(0, 0, 0, (1.0 - a.p) * 0.55), None);
     }
@@ -3641,8 +3903,20 @@ fn apply_post_fx_clip(canvas: &mut Pixmap, clip: &Clip, local: f64, alpha: f32) 
         });
         return;
     }
-    let params = serde_json::json!({ "amount": (strength * 60.0).clamp(1.0, 100.0) });
-    for lib in post_fx_chain(id) {
+    // Efecto de la biblioteca completa (`fx_library`): sus propios parámetros,
+    // con la cantidad escalada por la intensidad de la capa.
+    let one = [id];
+    let (chain, params): (&[&str], Value) = if let Some(def) = crate::fx_library::by_id(id) {
+        let mut m = clip.extra.get("effectParams").and_then(Value::as_object).cloned().unwrap_or_default();
+        let base = m.get("amount").and_then(Value::as_f64).unwrap_or_else(|| {
+            def.params.iter().find(|p| p.key == "amount").map(|p| p.default).unwrap_or(60.0)
+        });
+        m.insert("amount".into(), serde_json::json!((base * strength as f64).clamp(0.0, 100.0)));
+        (&one, Value::Object(m))
+    } else {
+        (post_fx_chain(id), serde_json::json!({ "amount": (strength * 60.0).clamp(1.0, 100.0) }))
+    };
+    for lib in chain {
         if let Some(mut wp) = crate::paint::warp_for(lib, Some(&params)) {
             wp.time = local as f32;
             wp.dur = clip.duration as f32;
@@ -3650,15 +3924,50 @@ fn apply_post_fx_clip(canvas: &mut Pixmap, clip: &Clip, local: f64, alpha: f32) 
             canvas.data_mut().copy_from_slice(&out);
         }
         if let Some(css) = crate::fx_library::css_for(lib, Some(&params)) {
+            // El desenfoque CSS no es por píxel: se aplica aparte, escalado a la
+            // resolución del lienzo y a la intensidad de la capa.
+            for tok in css.split_whitespace() {
+                if let Some(rest) = tok.strip_prefix("blur(") {
+                    if let Ok(v) = rest.trim_end_matches(')').trim_end_matches("px").parse::<f32>() {
+                        let r = v * strength * w as f32 / 1920.0 * 2.0;
+                        if r > 0.05 {
+                            gaussian_blur(canvas.data_mut(), w, h, r.max(0.6));
+                        }
+                    }
+                }
+            }
             let fx = crate::paint::parse_css(&css);
             if !fx.is_identity() {
                 canvas.data_mut().par_chunks_mut(4).for_each(|o| {
                     let c = crate::paint::apply_fx(Color32::from_rgba_unmultiplied(o[0], o[1], o[2], 255), &fx).to_srgba_unmultiplied();
-                    o[..3].copy_from_slice(&c[..3]);
+                    for i in 0..3 {
+                        o[i] = (o[i] as f32 + (c[i] as f32 - o[i] as f32) * mix).round().clamp(0.0, 255.0) as u8;
+                    }
                 });
             }
         }
     }
+}
+
+/// Aplica una capa de efecto del panel a un búfer RGBA opaco (miniaturas del
+/// panel): misma ruta que el render real.
+pub fn preview_effect_layer(px: &mut [u8], w: usize, h: usize, id: &str, local: f64) {
+    let Some(size) = resvg::tiny_skia::IntSize::from_wh(w as u32, h as u32) else { return };
+    let Some(mut pm) = Pixmap::from_vec(px.to_vec(), size) else { return };
+    let mut clip: Clip = match serde_json::from_value(serde_json::json!({
+        "id": "thumb", "mediaId": "", "kind": "effect", "name": id, "start": 0.0, "duration": 4.0,
+        "inPoint": 0.0, "speed": 1.0, "volume": 1.0, "opacity": 1.0, "scale": 1.0,
+        "x": 0.0, "y": 0.0, "rotate": 0.0, "filter": "none",
+        "adjust": { "brightness": 100.0, "contrast": 100.0, "saturate": 100.0 },
+        "fadeIn": 0.0, "fadeOut": 0.0
+    })) {
+        Ok(c) => c,
+        Err(_) => return,
+    };
+    clip.extra.insert("effect".into(), serde_json::json!(id));
+    clip.extra.insert("effect_strength".into(), serde_json::json!(1.0));
+    apply_post_fx_clip(&mut pm, &clip, local, 1.0);
+    px.copy_from_slice(pm.data());
 }
 
 /// Reserva en CPU del shader de textura GL sobre el lienzo opaco ya compuesto

@@ -145,4 +145,61 @@ mod tests {
         assert_ne!(a, mid);
         assert_ne!(mid, end);
     }
+
+    #[test]
+    fn la_capa_de_efecto_cambia_el_video_y_va_encima_del_texto() {
+        use cupcraft_core::ClipKind;
+        let mut st = init().expect("mini proyecto");
+        let sin = st.comp.frame(&st.project, CUT + 1.0);
+        st.project.add_effect_clip("sty_crt", "Monitor CRT", Some(4.0), Some(0.0), Some(1.0)).expect("capa");
+        let con = st.comp.frame(&st.project, CUT + 1.0);
+        assert_ne!(sin, con, "la capa de efecto no cambia el vídeo");
+        let r = crate::services::compose::rank;
+        assert!(r(ClipKind::Effect) > r(ClipKind::Text) && r(ClipKind::Effect) > r(ClipKind::Sticker));
+    }
+
+    #[test]
+    fn todos_los_efectos_del_panel_cambian_su_miniatura() {
+        let (w, h) = (96usize, 60usize);
+        let mut base = vec![255u8; w * h * 4];
+        for (i, px) in base.chunks_exact_mut(4).enumerate() {
+            let (x, y) = (i % w, i / w);
+            px[0] = (x * 255 / w) as u8;
+            px[1] = (y * 255 / h) as u8;
+            px[2] = ((x / 8 + y / 8) % 2 * 200) as u8;
+        }
+        let mut ids: Vec<&str> = crate::panels::POST_FX.iter().chain(crate::panels::CAPCUT_FX).map(|r| r.0).collect();
+        for cat in crate::panels::LAYER_FX_CATS.iter().copied() {
+            ids.extend(crate::fx_library::in_category(cat).filter(|d| !d.approx && !crate::panels::CLIP_ONLY_FX.contains(&d.id)).map(|d| d.id));
+        }
+        let mut quietos = vec![];
+        for id in ids {
+            let mut px = base.clone();
+            crate::services::compose::preview_effect_layer(&mut px, w, h, id, 0.6);
+            if px == base {
+                quietos.push(id);
+            }
+        }
+        assert!(quietos.is_empty(), "sin cambio visible: {quietos:?}");
+        assert!(!crate::panels::LAYER_FX_CATS.contains(&"Movimiento"), "Movimiento va en Animación del clip");
+    }
+
+    #[test]
+    fn las_transiciones_nuevas_cambian_el_fotograma() {
+        let mut st = init().expect("mini proyecto");
+        let nuevas = [
+            "diamond-iris", "cross-iris", "circle-grid", "box-in", "barn-v", "blinds-v", "checker", "wave-wipe", "zigzag", "slash",
+            "pixel-wipe", "flip-h", "flip-v", "bounce-drop", "squeeze", "tilt-in", "roll-in", "elastic-zoom", "spiral-in",
+            "light-leak", "prism-flash", "bokeh-burst", "rainbow-sweep", "shutter",
+        ];
+        for kind in nuevas {
+            assert!(crate::panels::TRANSITIONS.iter().any(|(i, _, _)| *i == kind), "{kind} no está en el panel");
+            let b = st.project.find_clip_mut("B").unwrap();
+            b.extra.insert("transition".into(), json!(kind));
+            b.extra.insert("transitionDuration".into(), json!(1.0));
+            let mid = st.comp.frame(&st.project, CUT + 0.35);
+            let end = st.comp.frame(&st.project, CUT + 1.5);
+            assert_ne!(mid, end, "{kind} no cambia el fotograma a mitad");
+        }
+    }
 }

@@ -54,6 +54,9 @@ pub enum Op {
     StarPrism, StarPoly, Heart, Cross3, Fracture, RasterExtrude, Ring, Scatter3,
     // ---- Añadidos: color, opacidad animada, trazo ----
     HotColor, SpectralMap, StrokeColor, Fade, PulseOpacity, AdvChroma,
+    // ---- fx_more (tendencias) ----
+    NightVision, Thermal, Infrared, PopArt, CineGrade, LightLeak, Bokeh, Sparkle, Crt,
+    Sketch, Halation, Rain, Snow, FilmDust, Fisheye, Dreamy,
 }
 
 // ---------------------------------------------------------------------------
@@ -300,6 +303,7 @@ pub fn run_t(op: Op, src: &[u8], w: usize, h: usize, a: f32, d: f32, t: f32, dur
         | Op::Directional | Op::Motion | Op::Smear | Op::WarpBlur | Op::ZoomBlur | Op::ChromZoom
         | Op::ZoomStreak | Op::SpinStreak | Op::LinStreak | Op::StreakStrips | Op::SpinBlur
         | Op::VortexBlur | Op::TrueMotionBlur => blur_ops(op, &img, &p),
+        _ if crate::fx_more::handles(op) => crate::fx_more::run(op, &img, &p),
         _ if crate::fx_extra::handles(op) => crate::fx_extra::run(op, &img, &p),
         _ => crate::fx_style::run(op, &img, &p),
     }
@@ -316,7 +320,7 @@ pub fn animated(op: Op) -> bool {
             | Op::Iridescence | Op::Scanlines | Op::Turbulence | Op::Clouds | Op::FractalRidges
             | Op::BlockNoise | Op::Fade | Op::PulseOpacity | Op::Echo | Op::Feedback | Op::Vhs
             | Op::OminoDiff | Op::Flash
-    )
+    ) || crate::fx_more::animated(op)
 }
 
 /// Parámetros resueltos de una ejecución.

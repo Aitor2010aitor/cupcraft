@@ -16,6 +16,7 @@ mod mcp;
 mod fx_3d;
 mod fx_engine;
 mod fx_extra;
+mod fx_more;
 mod fx_text;
 mod trans_preview;
 mod fx_library;

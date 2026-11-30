@@ -125,6 +125,30 @@ pub const TRANSITIONS: &[(&str, &str, &str)] = &[
     ("drift-bubbles", "Bubbling Dissolve", "Drift"),
     ("drift-vhs", "VHS Scanline", "Drift"),
     ("drift-swirl", "Cross Zoom Swirl", "Drift"),
+    ("diamond-iris", "Iris Rombo", "Formas"),
+    ("cross-iris", "Cruz", "Formas"),
+    ("circle-grid", "Círculos", "Formas"),
+    ("box-in", "Caja central", "Cortinilla"),
+    ("barn-v", "Puertas vertical", "Cortinilla"),
+    ("blinds-v", "Persiana vertical", "Cortinilla"),
+    ("checker", "Tablero", "Cortinilla"),
+    ("wave-wipe", "Barrido ola", "Cortinilla"),
+    ("zigzag", "Zigzag", "Cortinilla"),
+    ("slash", "Cortes diagonales", "Estilizada"),
+    ("pixel-wipe", "Píxeles", "Estilizada"),
+    ("flip-h", "Voltear horizontal", "Movimiento"),
+    ("flip-v", "Voltear vertical", "Movimiento"),
+    ("bounce-drop", "Caída con rebote", "Movimiento"),
+    ("squeeze", "Aplastar", "Movimiento"),
+    ("tilt-in", "Inclinar", "Movimiento"),
+    ("roll-in", "Rodar", "Movimiento"),
+    ("elastic-zoom", "Zoom elástico", "Zoom"),
+    ("spiral-in", "Espiral", "Zoom"),
+    ("light-leak", "Fuga de luz", "Luz"),
+    ("prism-flash", "Destello prisma", "Luz"),
+    ("bokeh-burst", "Bokeh", "Luz"),
+    ("rainbow-sweep", "Arcoíris", "Tendencia"),
+    ("shutter", "Obturador", "Impacto"),
 ];
 
 /// Plantillas de `src/editor/templates.js`.
@@ -981,30 +1005,58 @@ fn stickers_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 // Efectos
 // ----------------------------------------------------------------------
 
+/// Categorías de la biblioteca que tienen sentido como capa sobre todo el
+/// fotograma (las de texto y croma se aplican desde el inspector del clip).
+/// Efectos que solo tienen sentido sobre un clip (no como capa).
+pub(crate) const CLIP_ONLY_FX: &[&str] = &["mov_scaleassist", "mov_framerate"];
+/// «Movimiento» no está: mueve el clip, así que vive en Animación → Movimiento
+/// del inspector del clip.
+pub(crate) const LAYER_FX_CATS: &[&str] = &["Color", "Desenfoque", "Distorsión", "Estilizar", "Ruido", "Repetir", "Ritmo", "3D"];
+
 fn effects_panel(ui: &mut egui::Ui, app: &mut CupApp) {
-    ui.horizontal(|ui| {
-        if chip(ui, "Efectos de video", app.effect_group == 0).clicked() {
-            app.effect_group = 0;
-        }
-        if chip(ui, "Estilo CapCut", app.effect_group == 1).clicked() {
-            app.effect_group = 1;
+    ui.horizontal_wrapped(|ui| {
+        let mut groups: Vec<&str> = vec!["Todo", "Populares", "Estilo CapCut"];
+        groups.extend(LAYER_FX_CATS.iter().copied());
+        for (i, g) in groups.iter().enumerate() {
+            if chip(ui, g, app.effect_group as usize == i).clicked() {
+                app.effect_group = i as u8;
+            }
         }
     });
     ui.add_space(6.0);
     search_box(ui, &mut app.effect_search, "Buscar efectos");
     ui.add_space(6.0);
-    hint(ui, "El efecto se añade como capa en el cursor y afecta a todo lo que hay debajo.");
+    hint(ui, "El efecto se añade como capa en el cursor y afecta a todo lo que hay debajo (vídeo, imágenes, texto y stickers).");
     ui.add_space(4.0);
     let q = app.effect_search.to_lowercase();
-    let src = if app.effect_group == 0 { POST_FX } else { CAPCUT_FX };
-    let list: Vec<&(&str, &str, &str)> = src.iter().filter(|(_, l, _)| q.is_empty() || l.to_lowercase().contains(&q)).collect();
+    let hit = |l: &str| q.is_empty() || l.to_lowercase().contains(&q);
+    // «Todo» o una búsqueda miran en todos los grupos; si no, solo en el elegido.
+    let mut list: Vec<(&'static str, &'static str)> = Vec::new();
+    let g = app.effect_group as usize;
+    let all = g == 0 || !q.is_empty();
+    if g == 1 || all {
+        list.extend(POST_FX.iter().filter(|(_, l, _)| hit(l)).map(|(i, l, _)| (*i, *l)));
+    }
+    if g == 2 || all {
+        list.extend(CAPCUT_FX.iter().filter(|(_, l, _)| hit(l)).map(|(i, l, _)| (*i, *l)));
+    }
+    for (n, cat) in LAYER_FX_CATS.iter().enumerate() {
+        if g == n + 3 || all {
+            list.extend(crate::fx_library::in_category(cat).filter(|d| !d.approx && !CLIP_ONLY_FX.contains(&d.id) && hit(d.label)).map(|d| (d.id, d.label)));
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    list.retain(|(id, _)| seen.insert(*id));
+    if list.is_empty() {
+        hint(ui, "No hay efectos que coincidan.");
+    }
     let mut pick = None;
-    grid(ui, &list, 92.0, |ui, (id, label, icon), w| {
+    grid(ui, &list, 92.0, |ui, (id, label), w| {
         let (img, resp) = card(ui, w, w * 0.62, label, false);
         let p = ui.painter_at(img);
-        paint::rounded_gradient(&p, img, 6, Color32::from_rgb(0x1f, 0x2b, 0x2e), Color32::from_rgb(0x14, 0x18, 0x1a));
-        p.text(img.center(), egui::Align2::CENTER_CENTER, *icon, egui::FontId::proportional(24.0), Color32::WHITE);
-        if resp.clicked() {
+        let tex = crate::inspector_clip::layer_thumb(ui.ctx(), id);
+        p.image(tex.id(), img, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+        if resp.on_hover_text(*label).clicked() {
             pick = Some((id.to_string(), label.to_string()));
         }
     });
@@ -1202,6 +1254,16 @@ fn caption_patch(style: &Value) -> Value {
     if !hl.is_empty() {
         patch["highlight"] = json!(hl);
     }
+    // Claves de estilo opcionales (contorno, brillo, sombra, caja, fuente…).
+    const EXTRA: &[&str] = &[
+        "font", "textCase", "italic", "letterSpacing", "strokeColor", "strokeWidth", "strokeAlpha", "glow", "glowColor", "glowBlur",
+        "shadowColor", "shadowAlpha", "shadowDistance", "shadowAngle", "shadowBlur", "backgroundRadius", "backgroundPadding", "backgroundAlpha",
+    ];
+    for k in EXTRA {
+        if let Some(v) = style.get(*k) {
+            patch[*k] = v.clone();
+        }
+    }
     patch
 }
 
@@ -1291,13 +1353,15 @@ fn paint_fx_preview(ui: &mut egui::Ui, rect: egui::Rect, kara: bool, color: &str
             let on = kara && i == idx;
             let size = match (on, mode) {
                 (true, "pop") | (true, "boxpop") => base * 1.15,
-                (true, "big") => base * 1.35,
+                (true, "big") | (true, "punch") => base * 1.35,
                 _ => base,
             };
             let c = if on {
-                if boxed { on_box } else { hot }
-            } else if kara && mode == "dim" && i > idx {
+                if boxed { on_box } else if mode == "marker" || mode == "glow" { Color32::WHITE } else { hot }
+            } else if kara && ((mode == "dim" && i > idx) || mode == "punch") {
                 Color32::from_white_alpha(95)
+            } else if kara && mode == "reveal" && i > idx {
+                Color32::TRANSPARENT
             } else {
                 Color32::WHITE
             };
@@ -1313,6 +1377,16 @@ fn paint_fx_preview(ui: &mut egui::Ui, rect: egui::Rect, kara: bool, color: &str
         let pos = egui::pos2(x, rect.center().y - h / 2.0 - lift);
         if on && boxed {
             p.rect_filled(egui::Rect::from_min_size(pos - Vec2::new(4.0, 1.0), Vec2::new(w + 8.0, h + 2.0)), 4.0, hot);
+        }
+        if on && mode == "marker" {
+            let top = pos.y + h * 0.5;
+            p.rect_filled(egui::Rect::from_min_max(egui::pos2(x - 2.0, top), egui::pos2(x + w + 2.0, pos.y + h - 1.0)), 2.0, hot.gamma_multiply(0.6));
+        }
+        if on && mode == "glow" {
+            for k in 1..=3 {
+                let r = k as f32 * 2.5;
+                p.rect_filled(egui::Rect::from_min_size(pos - Vec2::splat(r), Vec2::new(w + r * 2.0, h + r * 2.0)), 6.0 + r, hot.gamma_multiply(0.16));
+            }
         }
         if on && mode == "underline" {
             let y = pos.y + h - 1.0;

@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 pub const COLORS: &[(&str, &str)] = &[("#ffe600", "Amarillo"), ("#00e5d0", "Turquesa"), ("#ff4d6d", "Rosa"), ("#7CFF6B", "Verde"), ("#ff9f1c", "Naranja")];
 
 /// Modos de resaltado: id y etiqueta.
-pub const MODES: &[(&str, &str)] = &[("color", "Color"), ("pop", "Color + salto"), ("big", "Palabra grande"), ("box", "Caja de color"), ("boxpop", "Caja + salto"), ("underline", "Subrayado"), ("dim", "Progresivo")];
+pub const MODES: &[(&str, &str)] = &[("color", "Color"), ("pop", "Color + salto"), ("big", "Palabra grande"), ("box", "Caja de color"), ("boxpop", "Caja + salto"), ("underline", "Subrayado"), ("dim", "Progresivo"), ("reveal", "Aparición"), ("glow", "Brillo"), ("marker", "Rotulador"), ("punch", "Golpe")];
 
 /// Efectos que ofrece el menú de transcribir: id, etiqueta, ¿karaoke? y modo.
 /// El color de resalte se elige aparte.
@@ -28,6 +28,10 @@ pub const PRESETS: &[(&str, &str, bool, &str)] = &[
     ("boxpop", "Caja + salto", true, "boxpop"),
     ("underline", "Subrayado", true, "underline"),
     ("dim", "Progresivo", true, "dim"),
+    ("reveal", "Aparición", true, "reveal"),
+    ("glow", "Brillo", true, "glow"),
+    ("marker", "Rotulador", true, "marker"),
+    ("punch", "Golpe", true, "punch"),
 ];
 
 /// Índice de la palabra activa en `local` (segundos del clip): la última que

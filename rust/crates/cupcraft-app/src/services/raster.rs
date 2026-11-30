@@ -433,6 +433,18 @@ pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
         None => 0.0,
     };
 
+    // Karaoke «aparición»: las palabras que aún no se han dicho no se pintan
+    // (ni contorno ni sombra), pero el bloque conserva su tamaño final.
+    if let Some(k) = text.get("_karaoke").filter(|_| text.get("_glyphFx").is_none()) {
+        if k.get("mode").and_then(Value::as_str) == Some("reveal") {
+            let active = k.get("idx").and_then(Value::as_u64).unwrap_or(0) as usize;
+            if let Some(wo) = word_indices(&body, g.items.len()) {
+                let items = std::mem::take(&mut g.items);
+                g.items = items.into_iter().zip(wo).filter(|(_, w)| *w == usize::MAX || *w <= active).map(|(it, _)| it).collect();
+            }
+        }
+    }
+
     let stroke_w = num(text, "strokeWidth", 0.0) as f32 * px * 0.6;
     let glow = text.get("glow").and_then(Value::as_bool).unwrap_or(false);
     let glow_r = if glow { (num(text, "glowBlur", 0.35) as f32 * px).max(1.0) } else { 0.0 };
@@ -489,7 +501,7 @@ pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
             let hot = parse_color(hot_s, opacity);
             let dim = parse_color(st(text, "color", "#ffffff"), opacity * 0.38);
             // Caja detrás de la palabra activa (y subrayado): límites de sus glifos.
-            if mode == "box" || mode == "boxpop" || mode == "underline" {
+            if mode == "box" || mode == "boxpop" || mode == "underline" || mode == "marker" {
                 let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
                 for ((font, gl, _), w) in g.items.iter().zip(&word_of) {
                     if *w == active {
@@ -502,9 +514,14 @@ pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
                 }
                 if x1 > x0 {
                     let mut paint = Paint::default();
-                    paint.set_color(hot);
+                    paint.set_color(if mode == "marker" { parse_color(hot_s, opacity * 0.6) } else { hot });
                     paint.anti_alias = true;
-                    let path = if mode != "underline" {
+                    let path = if mode == "marker" {
+                        // Rotulador: franja inclinada sobre la mitad baja de la palabra.
+                        let pad = px * 0.08;
+                        let top = y0 + (y1 - y0) * 0.45;
+                        rounded_rect(ox + x0 - pad, oy + top, x1 - x0 + pad * 2.0, y1 - top, px * 0.06)
+                    } else if mode != "underline" {
                         let pad = px * 0.12;
                         rounded_rect(ox + x0 - pad, oy + y0 - pad * 0.5, x1 - x0 + pad * 2.0, y1 - y0 + pad, px * 0.2)
                     } else {
@@ -530,14 +547,14 @@ pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
                             it.1.scale = PxScale { x: it.1.scale.x * 1.12, y: it.1.scale.y * 1.12 };
                             it.1.position.y -= px * 0.05;
                         }
-                        "big" => {
+                        "big" | "punch" => {
                             it.1.scale = PxScale { x: it.1.scale.x * 1.3, y: it.1.scale.y * 1.3 };
                             it.1.position.y -= px * 0.08;
                         }
                         _ => {}
                     }
                     lit.push(it);
-                } else if mode == "dim" && *w != usize::MAX && *w > active {
+                } else if (mode == "dim" && *w != usize::MAX && *w > active) || (mode == "punch" && *w != usize::MAX) {
                     spoken.push(item.clone());
                 } else {
                     rest.push(item.clone());
@@ -546,8 +563,25 @@ pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
             let mk = |items| Glyphs { items, width: g.width, height: g.height };
             draw_glyphs_color(&mut pm, &mk(rest), ox, oy, fill);
             draw_glyphs_color(&mut pm, &mk(spoken), ox, oy, dim);
-            let lit_color = if mode == "box" || mode == "boxpop" { on_box } else { hot };
-            draw_glyphs_color(&mut pm, &mk(lit), ox, oy, lit_color);
+            let lit_g = mk(lit);
+            if mode == "glow" {
+                // Halo del color de resalte alrededor de la palabra activa.
+                let halo = parse_color(hot_s, opacity * 0.35);
+                let r = (px * 0.09).max(1.5);
+                for (dx, dy) in DIRS.iter() {
+                    draw_glyphs_color(&mut pm, &lit_g, ox + dx * r, oy + dy * r, halo);
+                }
+                for (dx, dy) in DIRS.iter() {
+                    draw_glyphs_color(&mut pm, &lit_g, ox + dx * r * 2.0, oy + dy * r * 2.0, parse_color(hot_s, opacity * 0.15));
+                }
+            }
+            let lit_color = match mode {
+                "box" | "boxpop" => on_box,
+                "marker" => fill,
+                "glow" => parse_color("#ffffff", opacity),
+                _ => hot,
+            };
+            draw_glyphs_color(&mut pm, &lit_g, ox, oy, lit_color);
         }
         _ => draw_glyphs_color(&mut pm, &g, ox, oy, fill),
     }

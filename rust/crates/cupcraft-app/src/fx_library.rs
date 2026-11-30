@@ -243,6 +243,11 @@ pub const LIBRARY: &[FxDef] = &[
     fx("col_colortune", "Ajuste fino de color", "Color", P_GRADE, false),
     fx("col_hotcolor", "Color caliente", "Color", P_WARP, false),
     fx("col_spectral", "Mapa espectral", "Color", P_WARP_DETAIL, false),
+    fx("col_nightvision", "Visión nocturna", "Color", P_WARP, false),
+    fx("col_thermal", "Cámara térmica", "Color", P_WARP, false),
+    fx("col_infrared", "Infrarrojo", "Color", P_WARP, false),
+    fx("col_popart", "Pop art", "Color", P_WARP_DETAIL, false),
+    fx("col_cinegrade", "Look de cine", "Color", P_WARP, false),
     // ===================== Desenfoque (17) =====================
     fx("blr_blur", "Desenfoque", "Desenfoque", P_BLUR, false),
     fx("blr_inner", "Desenfoque interior", "Desenfoque", P_WARP, false),
@@ -296,6 +301,7 @@ pub const LIBRARY: &[FxDef] = &[
     fx("dst_polardispmap", "Mapa de desplazamiento polar", "Distorsión", P_WARP, false),
     fx("dst_ominoglass", "Cristal Omino", "Distorsión", P_WARP_DETAIL, false),
     fx("dst_liquidglass", "Cristal líquido", "Distorsión", P_WARP_DETAIL, false),
+    fx("dst_fisheye", "Ojo de pez", "Distorsión", P_WARP, false),
     // ===================== Estilizar (59) =====================
     fx("sty_cartoon", "Dibujos animados", "Estilizar", P_WARP_DETAIL, false),
     fx("sty_ominodiff", "Difusión Omino+", "Estilizar", P_WARP_DETAIL, false),
@@ -357,6 +363,13 @@ pub const LIBRARY: &[FxDef] = &[
     fx("sty_datamosh", "Datamosh", "Estilizar", P_WARP_DETAIL, false),
     fx("sty_drawprogress", "Progreso de dibujo", "Estilizar", P_WARP, false),
     fx("sty_stroketaper", "Afilado de trazo", "Estilizar", P_WARP, false),
+    fx("sty_lightleak", "Fuga de luz", "Estilizar", P_WARP, false),
+    fx("sty_bokeh", "Bokeh", "Estilizar", P_WARP_DETAIL, false),
+    fx("sty_sparkle", "Purpurina", "Estilizar", P_WARP, false),
+    fx("sty_crt", "Monitor CRT", "Estilizar", P_WARP, false),
+    fx("sty_sketch", "Boceto a lápiz", "Estilizar", P_WARP, false),
+    fx("sty_halation", "Halación de película", "Estilizar", P_WARP, false),
+    fx("sty_dreamy", "Soñador", "Estilizar", P_WARP, false),
     // ===================== Ruido (9) =====================
     fx("noi_filmgrain", "Grano de película", "Ruido", P_WARP_DETAIL, false),
     fx("noi_turbulence", "Turbulencia", "Ruido", P_WARP_DETAIL, false),
@@ -367,6 +380,9 @@ pub const LIBRARY: &[FxDef] = &[
     fx("noi_blocknoise", "Ruido de bloques", "Ruido", P_WARP_DETAIL, false),
     fx("noi_noise", "Ruido", "Ruido", P_WARP_DETAIL, false),
     fx("noi_static", "Estática", "Ruido", P_WARP_DETAIL, false),
+    fx("noi_rain", "Lluvia", "Ruido", P_WARP, false),
+    fx("noi_snow", "Nieve", "Ruido", P_WARP, false),
+    fx("noi_filmdust", "Polvo de película", "Ruido", P_WARP, false),
     // ===================== Repetir (11) =====================
     fx("rep_kaleidoscope", "Caleidoscopio", "Repetir", P_WARP_DETAIL, false),
     fx("rep_mirror", "Espejo", "Repetir", P_WARP, false),

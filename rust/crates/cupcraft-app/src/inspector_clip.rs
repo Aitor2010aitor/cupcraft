@@ -28,7 +28,7 @@ const TABS: &[(&str, &str, &[(&str, &str)])] = &[
     ("video", "Video", &[("basic", "Básico"), ("cutout", "Eliminar fondo"), ("mask", "Máscara"), ("retouch", "Retoque")]),
     ("audio", "Audio", &[("basic", "Básico"), ("voice", "Modificador de voz")]),
     ("speed", "Velocidad", &[("standard", "Estándar"), ("curve", "Curva"), ("fx", "Efectos de velocidad")]),
-    ("animation", "Animación", &[("in", "Entrada"), ("out", "Salida"), ("combo", "Combinado")]),
+    ("animation", "Animación", &[("in", "Entrada"), ("out", "Salida"), ("combo", "Combinado"), ("motion", "Movimiento")]),
     (
         "adjust",
         "Ajustar",
@@ -47,7 +47,6 @@ const EFFECT_SUBS: &[(&str, &str)] = &[
     ("Ruido", "Ruido"),
     ("Repetir", "Repetir"),
     ("Croma", "Croma"),
-    ("Movimiento", "Movimiento"),
     ("Ritmo", "Ritmo"),
     ("3D", "3D"),
     ("Texto", "Texto"),
@@ -323,7 +322,50 @@ fn tiles(ui: &mut egui::Ui, items: &[(&str, &str)], active: &str, glyph: impl Fn
 
 // ---------------- entrada ----------------
 
+/// Inspector de una capa de efecto (panel «Efectos»): intensidad y las
+/// propiedades del efecto de la biblioteca.
+fn effect_layer_inspector(ui: &mut egui::Ui, app: &mut CupApp, clip: &Clip) {
+    let id = clip.id.clone();
+    let fx = exs(clip, "effect", "").to_string();
+    ui.horizontal(|ui| {
+        let tex = layer_thumb(ui.ctx(), &fx);
+        ui.add(egui::Image::new((tex.id(), Vec2::new(64.0, 40.0))).corner_radius(4.0));
+        ui.vertical(|ui| {
+            ui.label(egui::RichText::new(crate::i18n::tr(&clip.name)).color(theme::TEXT).strong());
+            ui.label(egui::RichText::new(crate::i18n::tr("Capa de efecto")).size(10.5).color(theme::MUTED));
+        });
+    });
+    ui.separator();
+    let mut e = Edit::default();
+    section(ui, "Efecto");
+    let cur = exn(clip, "effect_strength", 1.0) * 100.0;
+    if let Some(v) = range(ui, &mut e, "Intensidad", cur, 0.0, 200.0, 1.0, 1.0, "%") {
+        cset(&mut e, "effect_strength", json!(v / 100.0));
+    }
+    if let Some(def) = crate::fx_library::by_id(&fx) {
+        let mut m = obj(clip, "effectParams");
+        let mut dirty = false;
+        for prm in def.params.iter().filter(|p| p.choices.is_empty()) {
+            nested_range(ui, &mut e, &mut m, &mut dirty, prm.label, prm.key, prm.default, prm.min, prm.max, 1.0, prm.unit);
+        }
+        if dirty {
+            cset(&mut e, "effectParams", Value::Object(m));
+        }
+        if secondary_button(ui, "↺ Restablecer propiedades").clicked() {
+            cset(&mut e, "effectParams", Value::Null);
+            cset(&mut e, "effect_strength", json!(1.0));
+        }
+    }
+    ui.add_space(4.0);
+    hint(ui, "Afecta a todo lo que hay debajo mientras dure la capa. Alárgala o recórtala en la línea de tiempo.");
+    apply(app, &id, e);
+}
+
 pub fn show(ui: &mut egui::Ui, app: &mut CupApp, clip: &Clip, track_name: &str) {
+    if clip.kind == ClipKind::Effect {
+        effect_layer_inspector(ui, app, clip);
+        return;
+    }
     let id = clip.id.clone();
     let kind_label = match clip.kind {
         ClipKind::Video => "Video",
@@ -381,6 +423,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp, clip: &Clip, track_name: &str) 
             }
         }
         ("speed", s) => speed_tab(ui, &mut e, clip, s),
+        ("animation", "motion") => {
+            hint(ui, "Movimiento continuo del clip (sacudida, oscilar, girar…). Pasa el cursor por una tarjeta para verlo.");
+            effects_tab(ui, &mut e, clip, "Movimiento");
+        }
         ("animation", s) => animation_tab(ui, &mut e, clip, s),
         ("adjust", "hsl") => hsl_tab(ui, &mut e, clip),
         ("adjust", "curves") => curves_tab(ui, &mut e, clip),
@@ -1128,8 +1174,44 @@ fn sample_scene(w: usize, h: usize) -> Vec<u8> {
     v
 }
 
+/// Vista previa en vivo del efecto al pasar el cursor (los de movimiento y los
+/// animados se ven moverse). Una sola textura compartida.
+fn fx_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
+    let (w, h) = (96usize, 60usize);
+    let mut px = sample_scene(w, h);
+    let demo = (id == "mov_scaleassist").then(|| json!({ "scale": 150.0 }));
+    if let Some(mut wp) = paint::warp_for(id, demo.as_ref()) {
+        wp.dur = 3.0;
+        wp.time = (t % 3.0) as f32;
+        px = paint::warp_rgba(&px, w, h, &wp);
+    }
+    if let Some(css) = crate::fx_library::css_for(id, None) {
+        let fx = paint::parse_css(&css);
+        if !fx.is_identity() {
+            for c in px.chunks_exact_mut(4) {
+                let o = paint::apply_fx(Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]), &fx).to_srgba_unmultiplied();
+                c.copy_from_slice(&o);
+            }
+        }
+    }
+    let img = egui::ColorImage::from_rgba_unmultiplied([w, h], &px);
+    let key = egui::Id::new("fxlive");
+    ctx.request_repaint();
+    match ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
+        Some(mut tex) => {
+            tex.set(img, egui::TextureOptions::LINEAR);
+            tex
+        }
+        None => {
+            let tex = ctx.load_texture("fxlive", img, egui::TextureOptions::LINEAR);
+            ctx.data_mut(|d| d.insert_temp(key, tex.clone()));
+            tex
+        }
+    }
+}
+
 /// Miniatura del efecto: motor geométrico + cadena de color sobre la escena.
-fn fx_thumb(ctx: &egui::Context, id: &str) -> egui::TextureHandle {
+pub(crate) fn fx_thumb(ctx: &egui::Context, id: &str) -> egui::TextureHandle {
     let key = egui::Id::new(("fxthumb", id));
     if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
         return t;
@@ -1156,6 +1238,21 @@ fn fx_thumb(ctx: &egui::Context, id: &str) -> egui::TextureHandle {
     t
 }
 
+/// Miniatura de una capa de efecto del panel «Efectos»: el mismo render que
+/// la capa real (`compose::preview_effect_layer`) sobre la escena de muestra.
+pub(crate) fn layer_thumb(ctx: &egui::Context, id: &str) -> egui::TextureHandle {
+    let key = egui::Id::new(("fxlayerthumb", id));
+    if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
+        return t;
+    }
+    let (w, h) = (96usize, 60usize);
+    let mut px = sample_scene(w, h);
+    crate::services::compose::preview_effect_layer(&mut px, w, h, id, 0.6);
+    let t = ctx.load_texture(format!("fxlayerthumb_{id}"), egui::ColorImage::from_rgba_unmultiplied([w, h], &px), egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(key, t.clone()));
+    t
+}
+
 fn effects_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, cat: &str) {
     let active = exs(clip, "effect", "").to_string();
     section(ui, "Biblioteca de efectos");
@@ -1173,7 +1270,7 @@ fn effects_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, cat: &str) {
         if id.is_empty() {
             p.text(img.center(), egui::Align2::CENTER_CENTER, "⊘", egui::FontId::proportional(18.0), theme::TEXT);
         } else {
-            let tex = fx_thumb(ui.ctx(), id);
+            let tex = if r.hovered() { fx_live(ui.ctx(), id, ui.input(|i| i.time)) } else { fx_thumb(ui.ctx(), id) };
             p.image(tex.id(), img.shrink(1.0), Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
         }
         if r.on_hover_text(label).clicked() {

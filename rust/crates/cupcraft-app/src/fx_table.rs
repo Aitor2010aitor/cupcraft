@@ -93,6 +93,12 @@ pub const TABLE: &[(&str, Op, Second)] = &[
     ("d3_scatter", Scatter3, De), ("d3_fracture", Fracture, De), ("d3_hollowbox", HollowBox, De),
     ("d3_starprism", StarPrism, De), ("d3_starpoly", StarPoly, De), ("d3_heart", Heart, De),
     ("d3_cross", Cross3, De), ("d3_ring", Ring, De), ("d3_rasterextrude", RasterExtrude, No),
+    ("col_nightvision", NightVision, No), ("col_thermal", Thermal, No), ("col_infrared", Infrared, No),
+    ("col_popart", PopArt, De), ("col_cinegrade", CineGrade, No), ("sty_lightleak", LightLeak, No),
+    ("sty_bokeh", Bokeh, De), ("sty_sparkle", Sparkle, No), ("sty_crt", Crt, No),
+    ("sty_sketch", Sketch, No), ("sty_halation", Halation, No), ("sty_dreamy", Dreamy, No),
+    ("noi_rain", Rain, No), ("noi_snow", Snow, No), ("noi_filmdust", FilmDust, No),
+    ("dst_fisheye", Fisheye, No),
 ];
 
 pub fn index_of(id: &str) -> Option<u16> {

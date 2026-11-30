@@ -1009,7 +1009,22 @@ pub fn effect_id(name: &str) -> Option<&'static str> {
         (&["zoom cromático", "chromatic zoom"], "blr_chromzoom"),
         (&["desenfoque de zoom", "zoom blur", "radial blur"], "blr_zoom"),
         (&["desenfoque de movimiento", "motion blur"], "blr_motion"),
+        (&["desenfoque de giro", "spin blur", "radial spin"], "blr_spin"),
+        (&["vórtice", "vortex"], "blr_vortex"),
+        (&["desenfoque de lente", "lens blur"], "blr_lens"),
+        (&["gaussiano", "gaussian"], "blr_gaussian"),
         (&["desenfoque", "blur", "borroso"], "blr_blur"),
+        (&["pellizc", "pinch", "abultar", "bulge"], "dst_pinch"),
+        (&["onda circular", "circular ripple", "shockwave", "onda expansiva"], "dst_circripple"),
+        (&["hexagon", "hexágon"], "dst_hextile"),
+        (&["estrujar", "squeeze"], "dst_squeeze"),
+        (&["doblar", "bend"], "dst_bend"),
+        (&["rizar", "curl"], "dst_curl"),
+        (&["temperatura", "temperature"], "col_temp"),
+        (&["exposición", "exposure"], "col_exposure"),
+        (&["tinte", "tint"], "col_tint"),
+        (&["cambio de tono", "hue shift", "hue"], "col_hueshift"),
+        (&["umbral", "threshold"], "col_threshold"),
         (&["resplandor", "glow", "brillo suave", "bloom"], "sty_glow"),
         (&["fallo", "glitch", "interferencia"], "dst_glitch"),
         (&["remolino", "swirl", "torbellino"], "dst_swirl"),
@@ -1498,6 +1513,17 @@ pub fn read_draft(id: &str, allowed: &AllowedMedia) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn effect_id_extended_mappings() {
+        assert_eq!(effect_id("Desenfoque de giro"), Some("blr_spin"));
+        assert_eq!(effect_id("Desenfoque"), Some("blr_blur"));
+        assert_eq!(effect_id("Onda circular"), Some("dst_circripple"));
+        assert_eq!(effect_id("Onda"), Some("dst_ripple"));
+        assert_eq!(effect_id("Pinch"), Some("dst_pinch"));
+        assert_eq!(effect_id("Temperatura"), Some("col_temp"));
+        assert_eq!(effect_id("Disolución de corazón"), None);
+    }
 
     #[test]
     fn animaciones_y_transiciones_del_borrador() {

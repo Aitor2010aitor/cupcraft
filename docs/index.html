@@ -553,7 +553,7 @@
         <div class="span-2 footer__col"><h3>Editor</h3><ul><li><a href="#editor">La ventana</a></li><li><a href="#exportar">Exportar</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Funciones</h3><ul><li><a href="#herramientas">Herramientas</a></li><li><a href="#cifras">Cifras</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Historia</h3><ul><li><a href="#historia">Cómo nació</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Preguntas</h3><ul><li><a href="#faq">Dudas</a></li><li><a href="https://discord.gg/N2kfVGjeZ7" rel="noopener">Discord</a></li><li><a href="https://github.com/Aitor2010aitor/cupcraft" rel="noopener">GitHub</a></li><li><a class="js-bug" href="https://github.com/Aitor2010aitor/cupcraft/issues/new?labels=bug" rel="noopener">Reportar un bug</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Preguntas</h3><ul><li><a href="#faq">Dudas</a></li><li><a href="https://discord.gg/N2kfVGjeZ7" rel="noopener">Discord</a></li><li><a href="https://github.com/Aitor2010aitor/cupcraft" rel="noopener">GitHub</a></li><li><a class="js-bug" href="https://github.com/Aitor2010aitor/cupcraft/issues/new?labels=bug" rel="noopener">Reportar un bug o sugerencia</a></li></ul></div>
       </div>
       <div class="footer__legal">
         <span>&copy; 2026 AITOR2010 · Licencia MIT · Programado con Claude (Anthropic)</span>
@@ -763,9 +763,9 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
 .bug-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (max-width: 560px) { .bug-fab { right: 14px; bottom: 14px; padding: 12px; } .bug-fab span { display: none; } }
 </style>
-<a class="bug-fab js-bug" href="#" role="button" title="Reportar un bug en GitHub">
+<a class="bug-fab js-bug" href="#" role="button" title="Reportar un bug o sugerencia en GitHub">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7a4 4 0 0 1 8 0"/><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 11v9M3 12h4M17 12h4M4 19l3-2M20 19l-3-2M4 5l3 2M20 5l-3 2"/></svg>
-  <span>Reportar un bug</span>
+  <span>Bug o sugerencia</span>
 </a>
 <style>
 .bug-dlg { border: 1px solid color-mix(in oklab, var(--ink) 16%, transparent); border-radius: 18px; padding: 0; width: min(560px, calc(100vw - 28px)); max-height: calc(100vh - 28px); background: var(--card, var(--surface, var(--bg))); color: var(--ink); box-shadow: 0 30px 80px -20px rgb(0 0 0 / .6); }
@@ -795,15 +795,16 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
   <form method="dialog" id="bugForm" novalidate>
     <h2 id="bugTitle"></h2>
     <p class="bug-sub" id="bugSub"></p>
+    <label><span data-k="fType"></span><select id="bgK"></select></label>
     <label><span data-k="fTitle"></span><input id="bgT" type="text" maxlength="120" required></label>
     <div class="bug-row">
       <label><span data-k="fCat"></span><select id="bgC"></select></label>
-      <label><span data-k="fOs"></span><select id="bgO"></select></label>
+      <label id="bgOL"><span data-k="fOs"></span><select id="bgO"></select></label>
     </div>
-    <label><span data-k="fVer"></span><input id="bgV" type="text" maxlength="30" placeholder="0.4.12"></label>
+    <label id="bgVL"><span data-k="fVer"></span><input id="bgV" type="text" maxlength="30" placeholder="0.4.12"></label>
     <label><span data-k="fWhat"></span><textarea id="bgW" maxlength="1500" required></textarea></label>
-    <label><span data-k="fSteps"></span><textarea id="bgS" maxlength="1500" placeholder="1. &#10;2. &#10;3. "></textarea></label>
-    <label><span data-k="fExp"></span><textarea id="bgE" maxlength="800"></textarea></label>
+    <label id="bgSL"><span data-k="fSteps"></span><textarea id="bgS" maxlength="1500" placeholder="1. &#10;2. &#10;3. "></textarea></label>
+    <label id="bgEL"><span data-k="fExp"></span><textarea id="bgE" maxlength="800"></textarea></label>
     <p class="bug-note" data-k="note"></p>
     <div class="bug-actions">
       <button type="button" id="bgX" data-k="cancel"></button>
@@ -815,15 +816,15 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
 (function () {
   var REPO = 'https://github.com/Aitor2010aitor/cupcraft/issues/new';
   var L = {
-    es: { h: 'Reportar un bug', sub: 'Rellena esto y te abrimos GitHub con el ticket ya preparado. Solo tienes que pulsar «Submit new issue» (necesitas una cuenta gratis de GitHub).',
+    es: { h: 'Reportar un bug o sugerencia', types: ['Bug (algo falla)', 'Sugerencia (una idea)'], fType: 'Tipo', sWhat: 'Describe tu sugerencia', sExp: '¿Por qué sería útil?', sub: 'Rellena esto y te abrimos GitHub con el ticket ya preparado. Solo tienes que pulsar «Submit new issue» (necesitas una cuenta gratis de GitHub).',
       fTitle: 'Título', fCat: 'Categoría', fOs: 'Sistema', fVer: 'Versión de cupcraft', fWhat: '¿Qué pasó?', fSteps: '¿Cómo se reproduce?', fExp: '¿Qué esperabas que pasara?',
       note: 'Al enviar se abre GitHub en otra pestaña con todo rellenado.', cancel: 'Cancelar', send: 'Abrir en GitHub', err: 'Escribe un título y cuenta qué pasó.',
       cats: ['Editor y línea de tiempo', 'Exportar vídeo', 'Subtítulos y voz (IA)', 'Efectos, filtros y transiciones', 'Instalación y actualización', 'Rendimiento o se cuelga', 'Página web', 'Otro'], env: 'Entorno' },
-    en: { h: 'Report a bug', sub: 'Fill this in and we will open GitHub with the ticket ready. You only need to press “Submit new issue” (a free GitHub account is required).',
+    en: { h: 'Report a bug or suggestion', types: ['Bug (something is broken)', 'Suggestion (an idea)'], fType: 'Type', sWhat: 'Describe your suggestion', sExp: 'Why would it be useful?', sub: 'Fill this in and we will open GitHub with the ticket ready. You only need to press “Submit new issue” (a free GitHub account is required).',
       fTitle: 'Title', fCat: 'Category', fOs: 'System', fVer: 'cupcraft version', fWhat: 'What happened?', fSteps: 'How to reproduce it?', fExp: 'What did you expect?',
       note: 'GitHub opens in a new tab with everything filled in.', cancel: 'Cancel', send: 'Open on GitHub', err: 'Write a title and describe what happened.',
       cats: ['Editor and timeline', 'Video export', 'Subtitles and voice (AI)', 'Effects, filters and transitions', 'Install and update', 'Slow or freezes', 'Website', 'Other'], env: 'Environment' },
-    fr: { h: 'Signaler un bug', sub: 'Remplis ceci et nous ouvrons GitHub avec le ticket déjà prêt. Il te reste à cliquer sur « Submit new issue » (compte GitHub gratuit requis).',
+    fr: { h: 'Signaler un bug ou une suggestion', types: ['Bug (quelque chose ne marche pas)', 'Suggestion (une idée)'], fType: 'Type', sWhat: 'Décris ta suggestion', sExp: 'Pourquoi serait-ce utile ?', sub: 'Remplis ceci et nous ouvrons GitHub avec le ticket déjà prêt. Il te reste à cliquer sur « Submit new issue » (compte GitHub gratuit requis).',
       fTitle: 'Titre', fCat: 'Catégorie', fOs: 'Système', fVer: 'Version de cupcraft', fWhat: 'Que s’est-il passé ?', fSteps: 'Comment le reproduire ?', fExp: 'Qu’attendais-tu ?',
       note: 'GitHub s’ouvre dans un nouvel onglet, tout est déjà rempli.', cancel: 'Annuler', send: 'Ouvrir sur GitHub', err: 'Écris un titre et décris ce qui s’est passé.',
       cats: ['Éditeur et timeline', 'Export vidéo', 'Sous-titres et voix (IA)', 'Effets, filtres et transitions', 'Installation et mise à jour', 'Lenteur ou plantage', 'Site web', 'Autre'], env: 'Environnement' }
@@ -837,6 +838,16 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
     var t = L[lang()];
     $('bugTitle').textContent = t.h; $('bugSub').textContent = t.sub;
     dlg.querySelectorAll('[data-k]').forEach(function (n) { n.textContent = t[n.getAttribute('data-k')]; });
+    var k = $('bgK'), kk = k.selectedIndex;
+    k.innerHTML = '';
+    t.types.forEach(function (x) { var o = document.createElement('option'); o.textContent = x; k.appendChild(o); });
+    k.selectedIndex = kk > 0 ? kk : 0;
+    var sg = k.selectedIndex === 1;
+    $('bgSL').style.display = sg ? 'none' : '';
+    $('bgOL').style.display = sg ? 'none' : '';
+    $('bgVL').style.display = sg ? 'none' : '';
+    dlg.querySelector('[data-k="fWhat"]').textContent = sg ? t.sWhat : t.fWhat;
+    dlg.querySelector('[data-k="fExp"]').textContent = sg ? t.sExp : t.fExp;
     var c = $('bgC'), keep = c.selectedIndex;
     c.innerHTML = '';
     t.cats.forEach(function (x) { var o = document.createElement('option'); o.textContent = x; c.appendChild(o); });
@@ -857,8 +868,13 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
   function send() {
     var t = L[lang()], title = $('bgT').value.trim(), what = $('bgW').value.trim();
     if (!title || !what) { $('bgT').style.borderColor = title ? '' : '#e5484d'; $('bgW').style.borderColor = what ? '' : '#e5484d'; alert(t.err); return; }
-    var cat = $('bgC').value, nl = String.fromCharCode(10);
-    var body = '**' + t.fCat + ':** ' + cat + nl + nl
+    var cat = $('bgC').value, nl = String.fromCharCode(10), sg = $('bgK').selectedIndex === 1;
+    var body = sg
+      ? '**' + t.fCat + ':** ' + cat + nl + nl
+      + '## ' + t.sWhat + nl + what + nl + nl
+      + '## ' + t.sExp + nl + ($('bgE').value.trim() || '-') + nl + nl
+      + '- Web: ' + location.href.split('#')[0] + nl
+      : '**' + t.fCat + ':** ' + cat + nl + nl
       + '## ' + t.fWhat + nl + what + nl + nl
       + '## ' + t.fSteps + nl + ($('bgS').value.trim() || '-') + nl + nl
       + '## ' + t.fExp + nl + ($('bgE').value.trim() || '-') + nl + nl
@@ -867,11 +883,12 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
       + '- ' + t.fOs + ': ' + $('bgO').value + nl
       + '- Web: ' + location.href.split('#')[0] + nl
       + '- Browser: ' + navigator.userAgent + nl;
-    var url = REPO + '?labels=bug&title=' + encodeURIComponent('[Bug] [' + cat + '] ' + title) + '&body=' + encodeURIComponent(body);
+    var url = REPO + '?labels=' + (sg ? 'suggestion' : 'bug') + '&title=' + encodeURIComponent((sg ? '[Suggestion] [' : '[Bug] [') + cat + '] ' + title) + '&body=' + encodeURIComponent(body);
     window.open(url, '_blank', 'noopener');
     dlg.close();
   }
   document.querySelectorAll('.js-bug').forEach(function (a) { a.addEventListener('click', open); });
+  $('bgK').addEventListener('change', render);
   $('bgGo').addEventListener('click', send);
   $('bgX').addEventListener('click', function () { dlg.close(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });

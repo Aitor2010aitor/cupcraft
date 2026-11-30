@@ -1,3 +1,3 @@
-## What's new in v0.4.12.8
+## What's new in v0.4.12.9
 
-- **Text and emoji now render on Linux and macOS**: the preview and export no longer need Windows fonts. They use the system fonts (DejaVu, Liberation, Noto, Arial…) and a bundled colour emoji font (Twemoji by Mozilla, CC-BY 4.0), so stickers, emoji and text show up instead of a black preview.
+- **Fixed "the download is corrupt (SHA256 does not match)" when updating**: the updater now downloads the binary from the exact release it announced instead of `latest`, so publishing a new version while the app is open no longer breaks the update.

@@ -220,8 +220,12 @@ fn download_and_install(u: &Update, progress: &dyn Fn(f32)) -> Result<(), String
     new_s.push(".new");
     let mut new = PathBuf::from(new_s);
 
+    // Se descarga de la release exacta que anunció version.json (por su tag), no
+    // de `latest`: si se publica otra versión mientras la app está abierta,
+    // `latest` ya apunta a un binario distinto y el SHA256 no coincidiría.
+    let tag = format!("v{}", u.version.trim_start_matches('v'));
     let resp = agent()
-        .get(&format!("{}/{}", base_url(), u.file))
+        .get(&format!("https://github.com/{REPO}/releases/download/{tag}/{}", u.file))
         .call()
         .map_err(|e| format!("descarga fallida: {e}"))?;
     let total = resp.header("Content-Length").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);

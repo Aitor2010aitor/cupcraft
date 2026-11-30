@@ -1,3 +1,3 @@
-## What's new in v0.4.12.9
+## What's new in v0.4.12.10
 
-- **Fixed "the download is corrupt (SHA256 does not match)" when updating**: the updater now downloads the binary from the exact release it announced instead of `latest`, so publishing a new version while the app is open no longer breaks the update.
+- **Fixed: you couldn't drag text (or other layers) in the preview**: on small text the resize/rotate handles covered almost the whole box, so a drag became a resize and a click did nothing. Handle grab areas now shrink on small boxes, side handles only appear on boxes big enough, and layers can be selected and moved even with effects, transitions, masks or chroma key active.

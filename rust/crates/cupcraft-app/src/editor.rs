@@ -809,7 +809,8 @@ fn contains(h: &Hit, pt: Pos2) -> bool {
 
 /// Posiciones de las 4 asas de los lados (izq, der, arriba, abajo) y su eje.
 fn side_handles(h: &Hit, area: Rect) -> Option<[(Pos2, u8); 4]> {
-    if h.half.x < 12.0 || h.half.y < 12.0 {
+    // En cajas pequeñas las asas laterales taparían el cuerpo y no se podría mover.
+    if h.half.x < 28.0 || h.half.y < 28.0 {
         return None;
     }
     let vis = area.shrink(12.0);
@@ -820,6 +821,12 @@ fn side_handles(h: &Hit, area: Rect) -> Option<[(Pos2, u8); 4]> {
         (pin(from_local(h, Vec2::new(0.0, -h.half.y))), 1),
         (pin(from_local(h, Vec2::new(0.0, h.half.y))), 1),
     ])
+}
+
+/// Radio de agarre de las asas de esquina y de lado: en cajas pequeñas se reduce
+/// para que quede cuerpo libre donde arrastrar y mover el objeto.
+fn grab_r(h: &Hit, base: f32) -> f32 {
+    (h.half.x.min(h.half.y) * 0.4).clamp(4.0, base)
 }
 
 fn angle_of(center: Pos2, pt: Pos2) -> f32 {
@@ -856,9 +863,9 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
         if let Some((corner, rotp)) = handles {
             if pt.distance(rotp) < 10.0 {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Alias);
-            } else if pt.distance(corner) < 10.0 {
+            } else if sel_hit.map(|h| pt.distance(corner) < grab_r(h, 10.0)).unwrap_or(false) {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeNwSe);
-            } else if let Some((_, ax)) = sel_hit.and_then(|h| side_handles(h, area)).and_then(|sh| sh.into_iter().find(|(q, _)| pt.distance(*q) < 10.0)) {
+            } else if let Some((_, ax)) = sel_hit.and_then(|h| side_handles(h, area)).and_then(|sh| sh.into_iter().find(|(q, _)| pt.distance(*q) < grab_r(sel_hit.unwrap(), 10.0))) {
                 ui.ctx().set_cursor_icon(if ax == 0 { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical });
             } else if hits.iter().any(|h| contains(h, pt)) {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
@@ -878,7 +885,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                 let (cx, cy) = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| (kf::value_at(c, "scale", ph_t), kf::value_at(c, "rotate", ph_t)))).unwrap_or((1.0, 0.0));
                 if pt.distance(rotp) < 12.0 {
                     state = Some(DragState { id: h.id.clone(), kind: DragKind::Rotate { a0: angle_of(h.center, pt), r0: cy }, t: 0.0 });
-                } else if pt.distance(corner) < 12.0 {
+                } else if pt.distance(corner) < grab_r(h, 12.0) {
                     let d0 = pt.distance(h.center).max(4.0);
                     let non_uniform = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| c.extra.get("uniform").and_then(|v| v.as_bool()) == Some(false))).unwrap_or(false);
                     let kind = if non_uniform {
@@ -889,7 +896,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                         DragKind::Scale { d0, s0: cx }
                     };
                     state = Some(DragState { id: h.id.clone(), kind, t: 0.0 });
-                } else if let Some((_, axis)) = side_handles(h, area).and_then(|sh| sh.into_iter().find(|(q, _)| pt.distance(*q) < 12.0)) {
+                } else if let Some((_, axis)) = side_handles(h, area).and_then(|sh| sh.into_iter().find(|(q, _)| pt.distance(*q) < grab_r(h, 12.0))) {
                     // Pasa el clip a escala por ejes conservando lo que se ve ahora.
                     let (sx0, sy0) = app.editor.project().and_then(|pj| pj.find_clip(&h.id).map(|(_, c)| {
                         let t = crate::services::compose::transform_at(c, ph_t);
@@ -1020,8 +1027,8 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
     // Clic simple: seleccionar el objeto bajo el puntero; en vacío, reproducir/pausar.
     if resp.clicked() {
         let pt = resp.interact_pointer_pos();
-        let side_hit = pt.zip(sel_hit.and_then(|h| side_handles(h, area))).map(|(pt, sh)| sh.iter().any(|(q, _)| pt.distance(*q) < 12.0)).unwrap_or(false);
-        let handle_hit = side_hit || pt.zip(handles).map(|(pt, (c, r))| pt.distance(c) < 12.0 || pt.distance(r) < 12.0).unwrap_or(false);
+        let side_hit = pt.zip(sel_hit.and_then(|h| side_handles(h, area))).map(|(pt, sh)| sh.iter().any(|(q, _)| pt.distance(*q) < sel_hit.map(|h| grab_r(h, 12.0)).unwrap_or(12.0))).unwrap_or(false);
+        let handle_hit = side_hit || pt.zip(handles).map(|(pt, (c, r))| pt.distance(c) < sel_hit.map(|h| grab_r(h, 12.0)).unwrap_or(12.0) || pt.distance(r) < 12.0).unwrap_or(false);
         if !handle_hit {
             match pt.and_then(|pt| hits.iter().rev().find(|h| contains(h, pt))) {
                 Some(h) => app.editor.select(Some(h.id.clone())),
@@ -1171,9 +1178,22 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
     let painter = p.with_clip_rect(stage.intersect(area));
     // Cajas de cada capa visual (de abajo a arriba) para seleccionar y editar en pantalla.
     let mut hits: Vec<Hit> = Vec::new();
-    for layer in layers.iter().filter(|_| !composed) {
+    // Con el compositor completo (`composed`) la imagen ya viene pintada, pero las
+    // cajas de selección se calculan igual: si no, no se podría mover nada.
+    for layer in layers.iter() {
         match layer {
             Layer::Media { key, path, image, src_t, dims, clip, alpha, local } => {
+                if composed {
+                    if let Some((mw, mh)) = dims.map(|(w, h)| (w as f32, h as f32)) {
+                        let fit = (pw as f32 / mw).min(ph as f32 / mh);
+                        let tr = crate::services::compose::transform_at(clip, clip.start + *local);
+                        let ca = crate::clip_anim::eval(clip, *local);
+                        let center = stage.center() + Vec2::new(tr.x as f32 / 100.0 * sw + ca.dx * sw, tr.y as f32 / 100.0 * sh + ca.dy * sh);
+                        let sz = Vec2::new(mw * fit * k * tr.scale_x as f32, mh * fit * k * tr.scale_y as f32) * ca.scale;
+                        hits.push(Hit { id: clip.id.clone(), center, half: sz.abs() / 2.0, rot: tr.rotate as f32 });
+                    }
+                    continue;
+                }
                 if let Some(path) = path {
                     if *image {
                         if let Some(anim) = crate::services::gif_anim::load(path) {
@@ -1276,7 +1296,9 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
                 sz *= ca.scale;
                 rot += ca.rot;
                 let tint = Color32::from_white_alpha((alpha * ca.alpha * 255.0) as u8);
-                draw_quad(&painter, tex.id(), center, sz, rot, tint);
+                if !composed {
+                    draw_quad(&painter, tex.id(), center, sz, rot, tint);
+                }
             }
         }
     }

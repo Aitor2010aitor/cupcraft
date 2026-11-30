@@ -40,7 +40,11 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.7
+## 🆕 What's new in v0.4.12.8
+
+- **Text and emoji now render on Linux and macOS**: the preview and export no longer need Windows fonts. They use the system fonts (DejaVu, Liberation, Noto, Arial…) and a bundled colour emoji font (Twemoji by Mozilla, CC-BY 4.0), so stickers, emoji and text show up instead of a black preview.
+
+## What's new in v0.4.12.7
 
 - **FFmpeg bundled in the installers** — the Windows `.exe`, macOS `.dmg` and Linux `.deb` now include FFmpeg and FFprobe, so exporting works without installing anything else (fixes "FFmpeg not found" on Mac and Linux).
 
@@ -168,3 +172,7 @@ A Rust workspace split into small crates (`cupcraft-core`, `-persist`, `-render`
 ## 📄 License
 
 [MIT](LICENSE) © 2026 AITOR2010
+
+## Credits
+
+Colour emoji: [Twemoji Mozilla](https://github.com/mozilla/twemoji-colr) (graphics © Twitter, Inc. and other contributors, licensed CC-BY 4.0).

@@ -37,7 +37,29 @@ fn font_dirs() -> Vec<PathBuf> {
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
         dirs.push(PathBuf::from(local).join("Microsoft").join("Windows").join("Fonts"));
     }
+    for d in ["/System/Library/Fonts", "/System/Library/Fonts/Supplemental", "/Library/Fonts", "/usr/share/fonts", "/usr/local/share/fonts"] {
+        dirs.push(PathBuf::from(d));
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let home = PathBuf::from(home);
+        dirs.extend([home.join("Library/Fonts"), home.join(".local/share/fonts"), home.join(".fonts")]);
+    }
     dirs
+}
+
+/// Archivos de una carpeta de fuentes y sus subcarpetas (Linux las anida).
+fn collect_files(dir: &std::path::Path, depth: u32, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if depth < 5 {
+                collect_files(&p, depth + 1, out);
+            }
+        } else if p.is_file() {
+            out.push(p);
+        }
+    }
 }
 
 fn pick_name(face: &Face, id: u16) -> Option<String> {
@@ -71,8 +93,8 @@ fn scan() -> Vec<SysFont> {
     // familia en minúsculas -> (fuente, ¿es la cara regular?)
     let mut found: BTreeMap<String, (SysFont, bool)> = BTreeMap::new();
     for dir in font_dirs() {
-        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
-        let mut paths: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+        let mut paths: Vec<PathBuf> = Vec::new();
+        collect_files(&dir, 0, &mut paths);
         paths.sort();
         for path in paths {
             let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();

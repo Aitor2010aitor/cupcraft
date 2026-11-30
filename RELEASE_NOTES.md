@@ -1,3 +1,3 @@
-## What's new in v0.4.12.7
+## What's new in v0.4.12.8
 
-- **FFmpeg bundled in the installers**: the Windows `.exe`, macOS `.dmg` and Linux `.deb` now include FFmpeg and FFprobe, so exporting works without installing anything else (fixes "FFmpeg not found" on Mac and Linux).
+- **Text and emoji now render on Linux and macOS**: the preview and export no longer need Windows fonts. They use the system fonts (DejaVu, Liberation, Noto, Arial…) and a bundled colour emoji font (Twemoji by Mozilla, CC-BY 4.0), so stickers, emoji and text show up instead of a black preview.

@@ -8,11 +8,55 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-fn fonts_dir() -> std::path::PathBuf {
-    std::env::var("WINDIR")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| std::path::PathBuf::from("C:\\Windows"))
-        .join("Fonts")
+/// Carpetas de fuentes del sistema (Windows, macOS y Linux).
+fn font_roots() -> Vec<std::path::PathBuf> {
+    let mut v = Vec::new();
+    let windir = std::env::var("SystemRoot").or_else(|_| std::env::var("WINDIR"));
+    if let Ok(w) = windir {
+        v.push(std::path::PathBuf::from(w).join("Fonts"));
+    } else if cfg!(windows) {
+        v.push(std::path::PathBuf::from(r"C:\Windows\Fonts"));
+    }
+    for d in ["/System/Library/Fonts", "/System/Library/Fonts/Supplemental", "/Library/Fonts", "/usr/share/fonts", "/usr/local/share/fonts"] {
+        v.push(std::path::PathBuf::from(d));
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let home = std::path::PathBuf::from(home);
+        v.push(home.join("Library/Fonts"));
+        v.push(home.join(".local/share/fonts"));
+        v.push(home.join(".fonts"));
+    }
+    v
+}
+
+/// Índice nombre de archivo (en minúsculas) → ruta, recorriendo las carpetas de
+/// fuentes (en Linux están en subcarpetas: /usr/share/fonts/truetype/dejavu/…).
+fn font_index() -> &'static HashMap<String, std::path::PathBuf> {
+    static IDX: OnceLock<HashMap<String, std::path::PathBuf>> = OnceLock::new();
+    IDX.get_or_init(|| {
+        fn walk(dir: &std::path::Path, depth: u32, out: &mut HashMap<String, std::path::PathBuf>) {
+            let Ok(rd) = std::fs::read_dir(dir) else { return };
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    if depth < 5 {
+                        walk(&p, depth + 1, out);
+                    }
+                } else if let Some(n) = p.file_name().and_then(|n| n.to_str()) {
+                    out.entry(n.to_lowercase()).or_insert(p);
+                }
+            }
+        }
+        let mut out = HashMap::new();
+        for r in font_roots() {
+            walk(&r, 0, &mut out);
+        }
+        out
+    })
+}
+
+fn font_bytes(name: &str) -> Option<Vec<u8>> {
+    std::fs::read(font_index().get(&name.to_lowercase())?).ok()
 }
 
 fn load_font(candidates: &[&str]) -> Option<FontArc> {
@@ -22,11 +66,7 @@ fn load_font(candidates: &[&str]) -> Option<FontArc> {
     if let Some(f) = cache.lock().ok()?.get(&key) {
         return f.clone();
     }
-    let dir = fonts_dir();
-    let font = candidates.iter().find_map(|c| {
-        let bytes = std::fs::read(dir.join(c)).ok()?;
-        FontArc::try_from_vec(bytes).ok()
-    });
+    let font = candidates.iter().find_map(|c| FontArc::try_from_vec(font_bytes(c)?).ok());
     cache.lock().ok()?.insert(key, font.clone());
     font
 }
@@ -56,21 +96,46 @@ pub fn font_for(family: &str, weight: f64) -> Option<FontArc> {
     let bold = weight >= 600.0;
     let f = family.to_lowercase();
     let list: &[&str] = if f.contains("serif") && !f.contains("sans") || f.contains("georgia") || f.contains("playfair") {
-        if bold { &["georgiab.ttf", "timesbd.ttf"] } else { &["georgia.ttf", "times.ttf"] }
+        if bold { &["georgiab.ttf", "timesbd.ttf", "LiberationSerif-Bold.ttf", "DejaVuSerif-Bold.ttf", "NotoSerif-Bold.ttf"] } else { &["georgia.ttf", "times.ttf", "LiberationSerif-Regular.ttf", "DejaVuSerif.ttf", "NotoSerif-Regular.ttf"] }
     } else if f.contains("mono") || f.contains("consol") || f.contains("courier") {
-        if bold { &["consolab.ttf", "courbd.ttf"] } else { &["consola.ttf", "cour.ttf"] }
+        if bold { &["consolab.ttf", "courbd.ttf", "LiberationMono-Bold.ttf", "DejaVuSansMono-Bold.ttf"] } else { &["consola.ttf", "cour.ttf", "LiberationMono-Regular.ttf", "DejaVuSansMono.ttf"] }
     } else if weight >= 850.0 {
-        &["seguibl.ttf", "ariblk.ttf", "segoeuib.ttf", "arialbd.ttf"]
+        &["seguibl.ttf", "ariblk.ttf", "segoeuib.ttf", "arialbd.ttf", "Arial Bold.ttf", "LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf", "NotoSans-Bold.ttf"]
     } else if bold {
-        &["segoeuib.ttf", "arialbd.ttf", "segoeui.ttf", "arial.ttf"]
+        &["segoeuib.ttf", "arialbd.ttf", "Arial Bold.ttf", "LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf", "NotoSans-Bold.ttf", "segoeui.ttf", "arial.ttf"]
     } else {
-        &["segoeui.ttf", "arial.ttf"]
+        &["segoeui.ttf", "arial.ttf", "Arial.ttf", "LiberationSans-Regular.ttf", "DejaVuSans.ttf", "NotoSans-Regular.ttf", "Ubuntu-R.ttf"]
     };
-    load_font(list).or_else(|| load_font(&["arial.ttf", "segoeui.ttf"]))
+    load_font(list)
+        .or_else(|| load_font(&["arial.ttf", "segoeui.ttf", "Arial.ttf", "LiberationSans-Regular.ttf", "DejaVuSans.ttf", "NotoSans-Regular.ttf"]))
+        .or_else(any_system_font)
 }
 
+/// Último recurso: la primera fuente instalada que se pueda cargar (así nunca
+/// se queda el texto sin dibujar por no tener Arial/Segoe).
+fn any_system_font() -> Option<FontArc> {
+    static F: OnceLock<Option<FontArc>> = OnceLock::new();
+    F.get_or_init(|| {
+        let list = crate::sysfonts::list()?;
+        list.iter().find_map(|f| FontArc::try_from_vec(std::fs::read(&f.path).ok()?).ok())
+    })
+    .clone()
+}
+
+/// Twemoji (Mozilla, COLR v0, CC-BY 4.0) incluida en la app: da emoji a color en
+/// Linux y macOS, donde las fuentes del sistema son de mapa de bits.
+static BUNDLED_EMOJI: &[u8] = include_bytes!("../../assets/fonts/Twemoji.Mozilla.ttf");
+
+/// Bytes de la fuente de emoji: Segoe UI Emoji en Windows, Twemoji en el resto.
+fn emoji_bytes() -> &'static [u8] {
+    static B: OnceLock<Vec<u8>> = OnceLock::new();
+    B.get_or_init(|| font_bytes("seguiemj.ttf").unwrap_or_else(|| BUNDLED_EMOJI.to_vec()))
+}
+
+/// Fuente de emoji a color (capas COLR v0).
 pub fn emoji_font() -> Option<FontArc> {
-    load_font(&["seguiemj.ttf", "seguisym.ttf"])
+    static F: OnceLock<Option<FontArc>> = OnceLock::new();
+    F.get_or_init(|| FontArc::try_from_vec(emoji_bytes().to_vec()).ok()).clone()
 }
 
 pub fn parse_color(s: &str, alpha: f32) -> Color {
@@ -220,8 +285,7 @@ fn parse_color_font(font: &[u8]) -> Option<ColorFont> {
 fn emoji_colors() -> Option<&'static ColorFont> {
     static CF: OnceLock<Option<ColorFont>> = OnceLock::new();
     CF.get_or_init(|| {
-        let bytes = std::fs::read(fonts_dir().join("seguiemj.ttf")).ok()?;
-        parse_color_font(&bytes)
+        parse_color_font(emoji_bytes())
     })
     .as_ref()
 }
@@ -686,4 +750,19 @@ pub fn reveal_text(text: &Value, reveal: f32) -> Value {
 /// Tamaño de fuente del texto en píxeles para `scale`.
 pub fn text_font_px(text: &Value, scale: f32) -> f32 {
     (num(text, "size", 72.0) as f32 * scale).max(6.0)
+}
+
+#[cfg(test)]
+mod emoji_tests {
+    use super::*;
+
+    /// La Twemoji incluida debe leerse con capas de color y tener el 🙂.
+    #[test]
+    fn bundled_twemoji_has_color_layers() {
+        let cf = parse_color_font(BUNDLED_EMOJI).expect("COLR/CPAL");
+        let font = FontArc::try_from_vec(BUNDLED_EMOJI.to_vec()).unwrap();
+        let id = font.glyph_id('🙂');
+        assert_ne!(id.0, 0, "falta el glifo 🙂");
+        assert!(cf.bases.contains_key(&id.0), "el 🙂 no tiene capas de color");
+    }
 }

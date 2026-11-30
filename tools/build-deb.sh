@@ -18,6 +18,14 @@ root="$(mktemp -d)"
 trap 'rm -rf "$root"' EXIT
 
 install -Dm755 "$bin" "$root/usr/bin/cupcraft"
+
+# Bundled static FFmpeg: cupcraft looks for it in /usr/lib/cupcraft first, so
+# the package works even when ffmpeg is not installed on the system.
+ffdir="$(mktemp -d)"
+bash tools/fetch-ffmpeg.sh linux-x86_64 "$ffdir"
+install -Dm755 "$ffdir/ffmpeg" "$root/usr/lib/cupcraft/ffmpeg"
+install -Dm755 "$ffdir/ffprobe" "$root/usr/lib/cupcraft/ffprobe"
+rm -rf "$ffdir"
 install -Dm644 tools/linux/cupcraft.desktop "$root/usr/share/applications/cupcraft.desktop"
 install -Dm644 rust/crates/cupcraft-app/src/logo.png "$root/usr/share/icons/hicolor/256x256/apps/cupcraft.png"
 
@@ -31,13 +39,13 @@ Priority: optional
 Architecture: amd64
 Installed-Size: $size
 Depends: libc6, libgtk-3-0 | libgtk-3-0t64, libasound2 | libasound2t64, libxkbcommon0
-Recommends: ffmpeg, pkexec | policykit-1
+Recommends: pkexec | policykit-1
 Maintainer: cupcraft <cupcraft@users.noreply.github.com>
 Homepage: https://github.com/Aitor2010aitor/cupcraft
 Description: cupcraft video editor
  Video editor. The in-app updater asks for administrator permission
  (through pkexec) to replace /usr/bin/cupcraft with the new version.
- FFmpeg is needed to export.
+ A static FFmpeg is bundled in /usr/lib/cupcraft (used to export).
 EOF
 
 # Refresh the icon cache and the application menu after install/remove.

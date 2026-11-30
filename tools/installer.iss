@@ -4,6 +4,9 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+#ifndef FfmpegDir
+  #define FfmpegDir "..\dist\ffmpeg"
+#endif
 #ifndef SourceExe
   #define SourceExe "..\dist\cupcraft.exe"
 #endif
@@ -41,6 +44,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "cupcraft.exe"; Flags: ignoreversion
+; Bundled FFmpeg (cupcraft looks for it next to cupcraft.exe first).
+Source: "{#FfmpegDir}\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#FfmpegDir}\ffprobe.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\cupcraft"; Filename: "{app}\cupcraft.exe"
@@ -50,5 +56,7 @@ Name: "{autodesktop}\cupcraft"; Filename: "{app}\cupcraft.exe"; Tasks: desktopic
 Filename: "{app}\cupcraft.exe"; Description: "{cm:LaunchProgram,cupcraft}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
+Type: files; Name: "{app}\ffmpeg.exe"
+Type: files; Name: "{app}\ffprobe.exe"
 Type: files; Name: "{app}\cupcraft.exe.old"
 Type: files; Name: "{app}\cupcraft.exe.new"

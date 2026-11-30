@@ -126,7 +126,20 @@ fn cache() -> &'static std::sync::Mutex<Option<Option<FfmpegLocation>>> {
 /// Linux/macOS: busca `ffmpeg` en el PATH y en las rutas habituales.
 #[cfg(unix)]
 fn find_unix() -> Option<FfmpegLocation> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    // FFmpeg incluido en el instalador: junto al ejecutable (.app de macOS:
+    // Contents/MacOS, o Contents/Resources) o en /usr/lib/cupcraft (.deb).
+    // Va primero para no depender de que el usuario lo tenga instalado.
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(d) = exe.parent() {
+            dirs.push(d.to_path_buf());
+            if let Some(p) = d.parent() {
+                dirs.push(p.join("Resources"));
+            }
+        }
+    }
+    dirs.push(PathBuf::from("/usr/lib/cupcraft"));
+    dirs.extend(std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect::<Vec<_>>()).unwrap_or_default());
     for extra in ["/usr/bin", "/usr/local/bin", "/opt/homebrew/bin", "/snap/bin"] {
         dirs.push(PathBuf::from(extra));
     }

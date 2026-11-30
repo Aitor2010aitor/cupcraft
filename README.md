@@ -40,7 +40,11 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.6
+## 🆕 What's new in v0.4.12.7
+
+- **FFmpeg bundled in the installers** — the Windows `.exe`, macOS `.dmg` and Linux `.deb` now include FFmpeg and FFprobe, so exporting works without installing anything else (fixes "FFmpeg not found" on Mac and Linux).
+
+## What's new in v0.4.12.6
 
 - **Better CapCut import** — validated against a real CapCut draft: entry/exit animations (with their duration), transitions between clips, position/scale/rotation/opacity keyframes, masks (shape, size, rounded corners, feather, invert), filters, video effects and text now come through.
 - **Transitions** — CapCut transition names map to the types cupcraft already renders (push, slide, wipe, iris, barn, clock, split, blinds, glitch, pixelate, spin…).
@@ -120,7 +124,7 @@ Get the latest build from the [**Releases page**](https://github.com/Aitor2010ai
 
 ### FFmpeg
 
-Exporting needs [FFmpeg](https://ffmpeg.org/download.html) available on your `PATH` (or in the cupcraft data folder).
+The installers (Windows `.exe`, macOS `.dmg`, Linux `.deb`) already **bundle FFmpeg**, so nothing else needs installing. If you use the raw executable or the `.tar.gz`, cupcraft looks for [FFmpeg](https://ffmpeg.org/download.html) next to itself and then on your `PATH`.
 
 ## 🔄 Updates
 

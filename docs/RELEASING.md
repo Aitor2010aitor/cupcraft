@@ -25,8 +25,11 @@ GitHub Actions builds Windows, macOS (Apple Silicon and Intel) and Linux, create
 | `cupcraft-setup-windows-x86_64.exe` | Windows installer (per-user, no admin) |
 | `cupcraft-windows-x86_64.exe`, `cupcraft-linux-x86_64`, `cupcraft-macos-aarch64`, `cupcraft-macos-x86_64` | Raw executables downloaded by the updater |
 | `cupcraft-*.tar.gz` | First manual install on macOS / Linux (keeps the executable bit) |
+| `cupcraft-macos-aarch64.dmg`, `cupcraft-macos-x86_64.dmg` | macOS installer (open it and drag `cupcraft.app` to Applications), built by `tools/build-dmg.sh`. Ad-hoc signed, not notarized: the first time, right-click the app → Open |
 | `cupcraft-linux-x86_64.deb` | Linux installer (Debian / Ubuntu / Mint), built by `tools/build-deb.sh`. Installs to `/usr/bin`, so the updater asks for administrator permission through `pkexec` when it replaces the binary |
 | `version.json` | Update manifest |
+
+The three installers bundle a static FFmpeg + FFprobe (`tools/fetch-ffmpeg.sh` for Linux/macOS, `tools/fetch-ffmpeg.ps1` for Windows): next to `cupcraft.exe`, in `cupcraft.app/Contents/MacOS`, and in `/usr/lib/cupcraft`.
 
 ## How the updater works
 

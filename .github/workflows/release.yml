@@ -103,10 +103,16 @@ jobs:
         shell: bash
         run: bash tools/build-deb.sh "${{ needs.check-version.outputs.version }}" "out/${{ matrix.asset }}" "out/${{ matrix.asset }}.deb"
 
+      - name: macOS .dmg installer
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash tools/build-dmg.sh "${{ needs.check-version.outputs.version }}" "out/${{ matrix.asset }}" "out/${{ matrix.asset }}.dmg"
+
       - name: Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          & tools\fetch-ffmpeg.ps1 -TargetDir "$PWD\dist\ffmpeg"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ needs.check-version.outputs.version }}" tools\installer.iss
           Move-Item dist\cupcraft-setup-windows-x86_64.exe out\
 

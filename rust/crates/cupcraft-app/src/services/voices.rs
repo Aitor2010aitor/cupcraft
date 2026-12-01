@@ -34,32 +34,66 @@ pub const CATALOG: &[CatalogVoice] = &[
     CatalogVoice { id: "en_GB-alan-medium", path: "en/en_GB/alan/medium", label: "Alan · Inglés (Reino Unido)", size: "~60 MB" },
 ];
 
-const PIPER_URL: &str = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip";
+const PIPER_BASE: &str = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2";
 
-/// Carpeta `tools` junto al ejecutable, donde Piper la busca siempre.
-fn tools_dir() -> std::path::PathBuf {
-    std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("tools"))).unwrap_or_else(|| std::path::PathBuf::from("tools"))
+/// Paquete de Piper para este sistema.
+fn piper_package() -> Result<&'static str, String> {
+    if cfg!(windows) {
+        Ok("piper_windows_amd64.zip")
+    } else if cfg!(target_os = "macos") {
+        Ok(if cfg!(target_arch = "aarch64") { "piper_macos_aarch64.tar.gz" } else { "piper_macos_x64.tar.gz" })
+    } else if cfg!(target_arch = "aarch64") {
+        Ok("piper_linux_aarch64.tar.gz")
+    } else if cfg!(target_arch = "x86_64") {
+        Ok("piper_linux_x86_64.tar.gz")
+    } else {
+        Err("no hay motor Piper para este procesador".into())
+    }
 }
 
-/// Descarga el motor Piper (zip de GitHub) y una primera voz en español.
+/// Carpeta que contendrá `piper`. En Windows, `tools` junto al ejecutable; en
+/// macOS/Linux, los datos del usuario (el ejecutable puede estar en solo lectura).
+fn tools_dir() -> std::path::PathBuf {
+    if cfg!(windows) {
+        std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("tools"))).unwrap_or_else(|| std::path::PathBuf::from("tools"))
+    } else {
+        cupcraft_tts::user_piper_dir().parent().map(|p| p.to_path_buf()).unwrap_or_else(|| std::path::PathBuf::from("."))
+    }
+}
+
+/// Descarga el motor Piper (zip/tar.gz de GitHub) y una primera voz en español.
 pub fn install_piper(progress: &dyn Fn(String, f32)) -> Result<(), String> {
     let tools = tools_dir();
     let piper = tools.join("piper");
-    fs::create_dir_all(&tools).map_err(|e| e.to_string())?;
-    if !piper.join("piper.exe").is_file() {
-        let zip = tools.join("piper-engine.zip");
-        super::whisper::download(PIPER_URL, &zip, "motor de voz Piper", 0.0, 0.25, progress)?;
+    fs::create_dir_all(&tools).map_err(|e| format!("no se pudo crear {}: {e}", tools.display()))?;
+    if !piper.join(cupcraft_tts::PIPER_BIN).is_file() {
+        let pkg = piper_package()?;
+        let archive = tools.join(pkg);
+        super::whisper::download(&format!("{PIPER_BASE}/{pkg}"), &archive, "motor de voz Piper", 0.0, 0.25, progress)?;
         progress("Instalando motor…".into(), 0.25);
-        let st = cupcraft_media::ffmpeg::command("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command"])
-            .arg(format!("Expand-Archive -LiteralPath '{}' -DestinationPath '{}' -Force", zip.display(), tools.display()))
+        let mut cmd = if cfg!(windows) {
+            let mut c = cupcraft_media::ffmpeg::command("powershell");
+            c.args(["-NoProfile", "-NonInteractive", "-Command"])
+                .arg(format!("Expand-Archive -LiteralPath '{}' -DestinationPath '{}' -Force", archive.display(), tools.display()));
+            c
+        } else {
+            let mut c = cupcraft_media::ffmpeg::command("tar");
+            c.arg("-xzf").arg(&archive).arg("-C").arg(&tools);
+            c
+        };
+        let st = cmd
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status()
             .map_err(|e| format!("no se pudo descomprimir: {e}"))?;
-        let _ = fs::remove_file(&zip);
-        if !st.success() || !piper.join("piper.exe").is_file() {
-            return Err("el paquete descargado no contiene piper.exe".into());
+        let _ = fs::remove_file(&archive);
+        if !st.success() || !piper.join(cupcraft_tts::PIPER_BIN).is_file() {
+            return Err(format!("el paquete descargado no contiene {}", cupcraft_tts::PIPER_BIN));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(piper.join(cupcraft_tts::PIPER_BIN), fs::Permissions::from_mode(0o755));
         }
     }
     let first = CATALOG.iter().find(|v| v.id == "es_MX-ald-medium").unwrap_or(&CATALOG[0]);

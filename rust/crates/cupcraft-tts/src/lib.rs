@@ -7,25 +7,47 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// Nombre del ejecutable de Piper según el sistema.
+pub const PIPER_BIN: &str = if cfg!(windows) { "piper.exe" } else { "piper" };
+
+/// Carpeta de Piper en los datos del usuario (siempre escribible; en macOS el
+/// ejecutable vive en un volumen de solo lectura y `tools` no se puede crear).
+pub fn user_piper_dir() -> PathBuf {
+    let base = if let Ok(p) = std::env::var("LOCALAPPDATA") {
+        PathBuf::from(p)
+    } else if cfg!(target_os = "macos") {
+        std::env::var("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support")).unwrap_or_else(|_| std::env::temp_dir())
+    } else if let Ok(x) = std::env::var("XDG_DATA_HOME") {
+        PathBuf::from(x)
+    } else {
+        std::env::var("HOME").map(|h| PathBuf::from(h).join(".local").join("share")).unwrap_or_else(|_| std::env::temp_dir())
+    };
+    base.join("openCUP").join("piper")
+}
+
 fn find_piper_dir(root: &Path) -> Option<PathBuf> {
     let candidate = root.join("tools").join("piper");
-    if candidate.join("piper.exe").is_file() {
+    if candidate.join(PIPER_BIN).is_file() {
         return Some(candidate);
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(parent) = exe.parent() {
             let candidate2 = parent.join("tools").join("piper");
-            if candidate2.join("piper.exe").is_file() {
+            if candidate2.join(PIPER_BIN).is_file() {
                 return Some(candidate2);
             }
             // In case of workspace target/debug
             if let Some(up) = parent.parent().and_then(|p| p.parent()) {
                 let candidate3 = up.join("tools").join("piper");
-                if candidate3.join("piper.exe").is_file() {
+                if candidate3.join(PIPER_BIN).is_file() {
                     return Some(candidate3);
                 }
             }
         }
+    }
+    let user = user_piper_dir();
+    if user.join(PIPER_BIN).is_file() {
+        return Some(user);
     }
     None
 }
@@ -119,9 +141,9 @@ pub fn generate(root: &Path, text: &str, voice_id: &str, speed: f32) -> Result<V
     let piper_dir = find_piper_dir(root)
         .ok_or_else(|| "No se encontró el motor Piper TTS en tools/piper".to_string())?;
 
-    let piper_exe = piper_dir.join("piper.exe");
+    let piper_exe = piper_dir.join(PIPER_BIN);
     if !piper_exe.is_file() {
-        return Err("No se encontró el ejecutable piper.exe".to_string());
+        return Err(format!("No se encontró el ejecutable {PIPER_BIN}"));
     }
 
     let clean_voice = voice_id

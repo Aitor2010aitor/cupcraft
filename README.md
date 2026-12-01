@@ -40,7 +40,12 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.12
+## 🆕 What's new in v0.4.12.13
+
+- **Fixed: text to speech on macOS** — the Piper installer only supported Windows (it downloaded the Windows zip and tried to write next to the app, which is read-only on macOS, giving "Read-only file system"). Now it downloads the right Piper package for macOS (Intel/Apple Silicon) and Linux, and installs it in the user data folder (`~/Library/Application Support/openCUP/piper` on macOS).
+- **Bold / italic / underline in text export and preview**: the B / I / U style buttons now render in the preview and in exported video with any font (synthetic bold and italic), and the capitalize case works in export.
+
+## What's new in v0.4.12.12
 
 - **Fixed: no admin prompt when installing the captions engine on Linux** ([#7](https://github.com/Aitor2010aitor/cupcraft/issues/7)): the build only asked for administrator rights when cmake, make or g++ were missing, so a missing C compiler made cmake fail with no prompt. Now the C compiler is checked too, and if cmake still fails cupcraft asks for administrator rights, installs/repairs the build tools and retries. Fedora (dnf), Arch (pacman) and openSUSE (zypper) are supported besides Debian/Ubuntu, and the error message now shows cmake's real error.
 - **Fixed: an image "duplicated" when moved on a clip with a single keyframe**: moving it at another moment created a second keyframe, so it slid from one place to the other. With only one keyframe, moving the layer now edits that keyframe.

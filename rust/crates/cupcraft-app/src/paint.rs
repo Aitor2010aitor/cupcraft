@@ -786,7 +786,9 @@ pub fn paint_text(p: &Painter, rect: Rect, text: &Value, scale: f32) {
     }
 
     let font_px = (num_of(text, "size", 72.0) as f32 * scale).max(6.0);
-    let mut font = theme::font_for(num_of(text, "weight", 800.0), font_px);
+    let weight = num_of(text, "weight", 800.0);
+    let bold = text.get("bold").and_then(Value::as_bool).unwrap_or(false);
+    let mut font = theme::font_for(if bold { weight.max(700.0) } else { weight }, font_px);
     if let Some(fam) = crate::sysfonts::egui_family(p.ctx(), str_of(text, "font", "")) {
         font = eframe::egui::FontId::new(font_px, fam);
     }
@@ -875,7 +877,7 @@ pub fn paint_text(p: &Painter, rect: Rect, text: &Value, scale: f32) {
     draw(pos, fill);
 }
 
-fn capitalize(s: &str) -> String {
+pub(crate) fn capitalize(s: &str) -> String {
     s.split(' ')
         .map(|word| {
             let mut chars = word.chars();

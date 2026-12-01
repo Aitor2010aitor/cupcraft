@@ -115,34 +115,71 @@ fn have(cmd: &str) -> bool {
         || ["/usr/bin", "/usr/local/bin", "/bin"].iter().any(|d| Path::new(d).join(cmd).is_file())
 }
 
-/// Instala con permiso de administrador (`pkexec`, ventana de contraseña del
-/// sistema) los paquetes que falten: compilador, cmake y FFmpeg.
+/// Gestores de paquetes conocidos: (comando, orden de instalación, paquetes de
+/// compilación, paquete de FFmpeg).
 #[cfg(unix)]
-pub fn install_system_deps(need_build: bool, progress: &dyn Fn(String, f32)) -> Result<(), String> {
+struct PkgManager {
+    name: &'static str,
+    install: &'static [&'static str],
+    build: &'static [&'static str],
+    ffmpeg: &'static str,
+}
+
+#[cfg(unix)]
+fn pkg_manager() -> Option<PkgManager> {
+    if have("apt-get") {
+        Some(PkgManager {
+            name: "apt-get",
+            install: &["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y"],
+            build: &["cmake", "build-essential", "pkg-config"],
+            ffmpeg: "ffmpeg",
+        })
+    } else if have("dnf") {
+        Some(PkgManager { name: "dnf", install: &["dnf", "install", "-y"], build: &["cmake", "gcc", "gcc-c++", "make", "pkgconf-pkg-config"], ffmpeg: "ffmpeg-free" })
+    } else if have("pacman") {
+        Some(PkgManager { name: "pacman", install: &["pacman", "-S", "--needed", "--noconfirm"], build: &["cmake", "base-devel"], ffmpeg: "ffmpeg" })
+    } else if have("zypper") {
+        Some(PkgManager { name: "zypper", install: &["zypper", "--non-interactive", "install"], build: &["cmake", "gcc", "gcc-c++", "make", "pkg-config"], ffmpeg: "ffmpeg" })
+    } else {
+        None
+    }
+}
+
+/// ¿Están todas las herramientas para compilar whisper.cpp (C y C++)?
+#[cfg(unix)]
+fn have_build_tools() -> bool {
+    have("cmake") && have("make") && (have("cc") || have("gcc")) && (have("c++") || have("g++"))
+}
+
+/// Instala con permiso de administrador (`pkexec`, ventana de contraseña del
+/// sistema) los paquetes que falten: compilador, cmake y FFmpeg. Con `force`
+/// instala (o repara) siempre las herramientas de compilación, aunque parezca
+/// que ya están: se usa cuando cmake falla con lo que hay en el sistema.
+#[cfg(unix)]
+pub fn install_system_deps(need_build: bool, force: bool, progress: &dyn Fn(String, f32)) -> Result<(), String> {
+    let pm = pkg_manager();
     let mut pkgs: Vec<&str> = Vec::new();
-    if need_build {
-        if !have("cmake") {
-            pkgs.push("cmake");
-        }
-        if !have("make") || !(have("g++") || have("c++")) {
-            pkgs.push("build-essential");
+    if need_build && (force || !have_build_tools()) {
+        match &pm {
+            Some(pm) => pkgs.extend_from_slice(pm.build),
+            None => pkgs.extend_from_slice(&["cmake", "make", "gcc", "g++"]),
         }
     }
     if cupcraft_media::FfmpegLocation::refresh().is_none() {
-        pkgs.push("ffmpeg");
+        pkgs.push(pm.as_ref().map(|p| p.ffmpeg).unwrap_or("ffmpeg"));
     }
     if pkgs.is_empty() {
         return Ok(());
     }
-    if !have("apt-get") {
+    let Some(pm) = pm else {
         return Err(format!("instala estos paquetes con tu gestor de paquetes y vuelve a intentarlo: {}", pkgs.join(", ")));
-    }
+    };
     if !have("pkexec") {
-        return Err(format!("falta pkexec; ejecuta en una terminal: sudo apt-get install {}", pkgs.join(" ")));
+        return Err(format!("falta pkexec; ejecuta en una terminal: sudo {} {}", pm.install.join(" "), pkgs.join(" ")));
     }
     progress(format!("Pidiendo permiso de administrador para instalar {}…", pkgs.join(", ")), 0.02);
     let st = command("pkexec")
-        .args(["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y"])
+        .args(pm.install)
         .args(&pkgs)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -151,10 +188,33 @@ pub fn install_system_deps(need_build: bool, progress: &dyn Fn(String, f32)) -> 
     match st.code() {
         Some(0) => {}
         Some(126) | Some(127) => return Err("permiso de administrador denegado o cancelado".into()),
-        _ => return Err(format!("apt-get no pudo instalar {} (¿hay conexión a internet?)", pkgs.join(", "))),
+        _ => return Err(format!("{} no pudo instalar {} (¿hay conexión a internet?)", pm.name, pkgs.join(", "))),
     }
     cupcraft_media::FfmpegLocation::refresh();
     Ok(())
+}
+
+/// Ejecuta la configuración de cmake; si falla devuelve las últimas líneas de error.
+#[cfg(unix)]
+fn cmake_configure(src: &Path, build: &Path) -> Result<(), String> {
+    let _ = fs::remove_dir_all(build);
+    let out = command("cmake")
+        .arg("-S")
+        .arg(src)
+        .arg("-B")
+        .arg(build)
+        .args(["-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=OFF", "-DWHISPER_BUILD_TESTS=OFF", "-DWHISPER_BUILD_EXAMPLES=ON", "-DGGML_NATIVE=OFF"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| format!("cmake: {e}"))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let err = String::from_utf8_lossy(&out.stderr);
+    let tail: Vec<&str> = err.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let tail = tail[tail.len().saturating_sub(3)..].join(" | ");
+    Err(if tail.is_empty() { "cmake no pudo preparar la compilación".into() } else { format!("cmake no pudo preparar la compilación: {tail}") })
 }
 
 /// Linux: instala dependencias (pkexec) y compila whisper.cpp desde su código.
@@ -162,7 +222,7 @@ pub fn install_system_deps(need_build: bool, progress: &dyn Fn(String, f32)) -> 
 fn install_engine(d: &Path, progress: &dyn Fn(String, f32)) -> Result<(), String> {
     use std::io::{BufRead, BufReader};
     use std::os::unix::fs::PermissionsExt;
-    install_system_deps(true, progress)?;
+    install_system_deps(true, false, progress)?;
     let tgz = d.join("whisper-src.tar.gz");
     download(SOURCE_URL, &tgz, "código del motor Whisper", 0.05, 0.05, progress)?;
     let src = d.join("src");
@@ -182,19 +242,19 @@ fn install_engine(d: &Path, progress: &dyn Fn(String, f32)) -> Result<(), String
     }
     progress("Compilando el motor Whisper (puede tardar varios minutos)…".into(), 0.1);
     let build = src.join("build");
-    let st = command("cmake")
-        .arg("-S")
-        .arg(&src)
-        .arg("-B")
-        .arg(&build)
-        .args(["-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=OFF", "-DWHISPER_BUILD_TESTS=OFF", "-DGGML_NATIVE=OFF"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|e| format!("cmake: {e}"))?;
-    if !st.success() {
-        let _ = fs::remove_dir_all(&src);
-        return Err("cmake no pudo preparar la compilación".into());
+    if let Err(first) = cmake_configure(&src, &build) {
+        // Lo que hay en el sistema no basta (compilador de C ausente, cmake roto…):
+        // se piden permisos de administrador para instalar/reparar las
+        // herramientas de compilación y se reintenta una vez.
+        if let Err(e) = install_system_deps(true, true, progress) {
+            let _ = fs::remove_dir_all(&src);
+            return Err(format!("{first} — {e}"));
+        }
+        progress("Compilando el motor Whisper (puede tardar varios minutos)…".into(), 0.1);
+        if let Err(e) = cmake_configure(&src, &build) {
+            let _ = fs::remove_dir_all(&src);
+            return Err(e);
+        }
     }
     let jobs = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).to_string();
     let mut child = command("cmake")

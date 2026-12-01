@@ -40,7 +40,12 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.11
+## 🆕 What's new in v0.4.12.12
+
+- **Fixed: no admin prompt when installing the captions engine on Linux** ([#7](https://github.com/Aitor2010aitor/cupcraft/issues/7)): the build only asked for administrator rights when cmake, make or g++ were missing, so a missing C compiler made cmake fail with no prompt. Now the C compiler is checked too, and if cmake still fails cupcraft asks for administrator rights, installs/repairs the build tools and retries. Fedora (dnf), Arch (pacman) and openSUSE (zypper) are supported besides Debian/Ubuntu, and the error message now shows cmake's real error.
+- **Fixed: an image "duplicated" when moved on a clip with a single keyframe**: moving it at another moment created a second keyframe, so it slid from one place to the other. With only one keyframe, moving the layer now edits that keyframe.
+
+## What's new in v0.4.12.11
 
 - **16 new caption styles**: Viral (Hormozi), Yellow stroke, Impact, Bubble, Pink pill, Dark glass, Cinema, Documentary, Lime, Fire, Neon pink, Hard 3D, Comic, Handwritten, Typewriter and Gamer. Applying a style now also copies its font, case, italics, spacing, stroke, glow, shadow and background.
 - **4 new karaoke modes**: Reveal (words appear one by one), Glow, Marker (highlighter under the active word) and Punch (the active word pops).

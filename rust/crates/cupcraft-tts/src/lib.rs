@@ -58,16 +58,81 @@ pub fn models_dir(root: &Path) -> Option<PathBuf> {
 }
 
 pub fn is_available(root: &Path) -> bool {
-    find_piper_dir(root).is_some()
+    find_piper_dir(root).is_some() || !system_voices().is_empty()
+}
+
+/// Prefijo del id de las voces del sistema (macOS `say`): `say:Jorge`.
+const SAY_PREFIX: &str = "say:";
+
+/// Voces en español e inglés que trae macOS (`say -v ?`). Vacío en otros sistemas.
+/// Cada elemento: (nombre, idioma `es_ES`).
+fn system_voices() -> Vec<(String, String)> {
+    if !cfg!(target_os = "macos") {
+        return Vec::new();
+    }
+    let Ok(out) = Command::new("say").args(["-v", "?"]).output() else { return Vec::new() };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut v: Vec<(String, String)> = Vec::new();
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or("").trim_end();
+        // «Eddy (Español (España))   es_ES» → el idioma es la última palabra.
+        let Some((name, loc)) = line.rsplit_once(char::is_whitespace) else { continue };
+        let name = name.trim();
+        let ok_loc = loc.len() == 5 && loc.as_bytes()[2] == b'_' && (loc.starts_with("es") || loc.starts_with("en"));
+        if !ok_loc || name.is_empty() || v.iter().any(|(n, _)| n == name) {
+            continue;
+        }
+        v.push((name.to_string(), loc.to_string()));
+    }
+    // Español primero, y Jorge (el más parecido a las voces de vídeo) el primero.
+    v.sort_by_key(|(n, l)| (!l.starts_with("es"), n != "Jorge"));
+    v
+}
+
+fn system_voice_json() -> Vec<Value> {
+    system_voices()
+        .into_iter()
+        .map(|(name, loc)| {
+            json!({
+                "id": format!("{SAY_PREFIX}{name}"),
+                "name": format!("{name} (macOS)"),
+                "description": "Voz del sistema, sin descargas",
+                "gender": "Voz",
+                "lang": &loc[..2]
+            })
+        })
+        .collect()
+}
+
+fn generate_system(text: &str, voice: &str, speed: f32) -> Result<Vec<u8>, String> {
+    if !system_voices().iter().any(|(n, _)| n == voice) {
+        return Err(format!("La voz del sistema «{voice}» no está disponible"));
+    }
+    let temp_id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let wav = std::env::temp_dir().join(format!("cupcraft_say_{temp_id}.wav"));
+    let rate = (175.0 * speed.clamp(0.5, 2.5)).round().to_string();
+    let out = Command::new("say")
+        .args(["-v", voice, "-r", &rate, "-o"])
+        .arg(&wav)
+        .args(["--file-format=WAVE", "--data-format=LEI16@22050", "--", text])
+        .output()
+        .map_err(|e| format!("No se pudo ejecutar «say»: {e}"))?;
+    if !out.status.success() || !wav.is_file() {
+        let _ = fs::remove_file(&wav);
+        return Err(format!("«say» falló: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    let bytes = fs::read(&wav).map_err(|e| format!("Error leyendo audio generado: {e}"))?;
+    let _ = fs::remove_file(&wav);
+    Ok(bytes)
 }
 
 pub fn list_voices(root: &Path) -> Value {
+    let mut voices = system_voice_json();
     let Some(piper_dir) = find_piper_dir(root) else {
-        return json!({ "available": false, "voices": [] });
+        return json!({ "available": !voices.is_empty(), "voices": voices });
     };
 
     let models_dir = piper_dir.join("models");
-    let mut voices = Vec::new();
 
     if let Ok(entries) = fs::read_dir(&models_dir) {
         for entry in entries.flatten() {
@@ -136,6 +201,10 @@ pub fn generate(root: &Path, text: &str, voice_id: &str, speed: f32) -> Result<V
     let text = text.trim();
     if text.is_empty() {
         return Err("El texto no puede estar vacío".to_string());
+    }
+
+    if let Some(name) = voice_id.strip_prefix(SAY_PREFIX) {
+        return generate_system(text, name, speed);
     }
 
     let piper_dir = find_piper_dir(root)

@@ -40,7 +40,12 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.13
+## 🆕 What's new in v0.4.12.14
+
+- **Text to speech works out of the box on macOS**: the voices built into macOS (Jorge, Mónica, Paulina, Diego…) now appear in the voice list with no download and no internet. Piper stays available as an optional download for more voices.
+- **New voice styles**: "Viral announcer (TikTok)" and "Classic robot", next to the existing Loquendo-like styles.
+
+## What's new in v0.4.12.13
 
 - **Fixed: text to speech on macOS** — the Piper installer only supported Windows (it downloaded the Windows zip and tried to write next to the app, which is read-only on macOS, giving "Read-only file system"). Now it downloads the right Piper package for macOS (Intel/Apple Silicon) and Linux, and installs it in the user data folder (`~/Library/Application Support/openCUP/piper` on macOS).
 - **Bold / italic / underline in text export and preview**: the B / I / U style buttons now render in the preview and in exported video with any font (synthetic bold and italic), and the capitalize case works in export.

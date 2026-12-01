@@ -140,6 +140,8 @@ pub const STYLES: &[Style] = &[
     Style { id: "loq-clasico", label: "Loquendo clásico", pitch: 0.92, extra: "acrusher=bits=10:mode=lin:aa=0,equalizer=f=2600:t=q:w=1:g=5,highpass=f=150" },
     Style { id: "loq-jorge", label: "Loquendo grave (tipo Jorge)", pitch: 0.78, extra: "acrusher=bits=10:mode=lin:aa=0,equalizer=f=1800:t=q:w=1:g=4,acompressor=threshold=0.15:ratio=4" },
     Style { id: "loq-susana", label: "Loquendo agudo (tipo Susana)", pitch: 1.12, extra: "acrusher=bits=10:mode=lin:aa=0,equalizer=f=3200:t=q:w=1:g=4" },
+    Style { id: "tiktok", label: "Locutor viral (TikTok)", pitch: 1.08, extra: "highpass=f=120,equalizer=f=3000:t=q:w=1:g=3,acompressor=threshold=0.12:ratio=5" },
+    Style { id: "robot-clasico", label: "Robot clásico", pitch: 0.95, extra: "acrusher=bits=8:mode=lin:aa=0,aecho=0.8:0.7:12:0.5,highpass=f=200" },
     Style { id: "eco", label: "Eco de cueva", pitch: 1.0, extra: "aecho=0.8:0.88:70|140:0.5|0.3" },
 ];
 

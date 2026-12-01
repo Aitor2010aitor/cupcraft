@@ -933,10 +933,21 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         ui.spinner();
     }
 
-    if available {
+    let piper_models = cupcraft_tts::models_dir(&CupApp::tts_root());
+    if available && piper_models.is_none() {
+        section(ui, "Más voces");
+        hint(ui, "Opcional: motor Piper (~25 MB + una voz) para más voces. No se envía nada a internet.");
+        if ui.add_enabled(app.voice_busy.is_none(), egui::Button::new(crate::i18n::tr("Descargar motor y voz"))).clicked() {
+            do_install_piper = true;
+        }
+        if let Some((msg, p)) = &app.voice_busy {
+            ui.add(egui::ProgressBar::new(*p).text(msg.clone()));
+        }
+    }
+    if available && piper_models.is_some() {
         section(ui, "Más voces");
         hint(ui, "Voces de la colección pública de Piper (Hugging Face). Solo se descargan cuando pulsas el botón.");
-        let models = cupcraft_tts::models_dir(&CupApp::tts_root());
+        let models = piper_models;
         let mut to_install = None;
         for cv in crate::services::voices::CATALOG {
             let have = models.as_deref().map(|m| crate::services::voices::installed(m, cv.id)).unwrap_or(false);

@@ -34,6 +34,7 @@ import {
   keyframeCount,
   keyframeIndexAt,
   keyframeValue,
+  keyframeWriteTime,
   nextKeyframeStore,
   withoutKeyframe,
   neighborKeyframe,
@@ -2869,7 +2870,7 @@ function alignPatch(clip, mode) {
 /* Patch para escribir una propiedad respetando los fotogramas clave:
    si la prop ya tiene keyframes, se inserta/actualiza uno en el cabezal. */
 function writeClipProp(clip, prop, value) {
-  if (hasKeyframes(clip, prop)) return { keyframes: nextKeyframeStore(clip, prop, state.playhead, value) };
+  if (hasKeyframes(clip, prop)) return { keyframes: nextKeyframeStore(clip, prop, keyframeWriteTime(clip, prop, state.playhead), value) };
   if (prop === 'text.opacity') return { text: { opacity: value } };
   return { [prop]: value };
 }

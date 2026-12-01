@@ -56,6 +56,14 @@ export function keyframeIndexAt(clip, prop, time) {
   return list.findIndex((point) => Math.abs(point.t - time) <= EPSILON);
 }
 
+/* Con UN solo fotograma clave no hay animación: mover la imagen en otro
+   instante debe editar ese fotograma (no crear un segundo punto, que haría
+   que la imagen "se duplicara" deslizándose de un sitio a otro). */
+export function keyframeWriteTime(clip, prop, time) {
+  const list = keyframesOf(clip, prop);
+  return list && list.length === 1 ? list[0].t : time;
+}
+
 /* Devuelve una NUEVA tienda de fotogramas con el punto insertado/actualizado.
    No muta el clip: así el historial de deshacer ve el antes y el después. */
 export function nextKeyframeStore(clip, prop, time, value) {
@@ -131,7 +139,7 @@ export function transformAt(clip, time) {
    si la propiedad ya tiene keyframes, se crea/actualiza uno en el cabezal. */
 export function writeProp(clip, prop, value, time) {
   if (hasKeyframes(clip, prop)) {
-    setKeyframe(clip, prop, time, value);
+    setKeyframe(clip, prop, keyframeWriteTime(clip, prop, time), value);
     return true;
   }
   const path = prop.split('.');

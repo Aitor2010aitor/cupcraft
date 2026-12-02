@@ -13,6 +13,12 @@ pub const PIPER_BIN: &str = if cfg!(windows) { "piper.exe" } else { "piper" };
 /// Carpeta de Piper en los datos del usuario (siempre escribible; en macOS el
 /// ejecutable vive en un volumen de solo lectura y `tools` no se puede crear).
 pub fn user_piper_dir() -> PathBuf {
+    data_dir().join("piper")
+}
+
+/// Carpeta de datos de cupcraft (`%LOCALAPPDATA%\cupcraft` en Windows). Antes
+/// se llamaba `openCUP`: la primera vez se mueve su contenido a la nueva.
+pub fn data_dir() -> PathBuf {
     let base = if let Ok(p) = std::env::var("LOCALAPPDATA") {
         PathBuf::from(p)
     } else if cfg!(target_os = "macos") {
@@ -22,7 +28,30 @@ pub fn user_piper_dir() -> PathBuf {
     } else {
         std::env::var("HOME").map(|h| PathBuf::from(h).join(".local").join("share")).unwrap_or_else(|_| std::env::temp_dir())
     };
-    base.join("openCUP").join("piper")
+    let dir = base.join("cupcraft");
+    static MIGRATE: std::sync::Once = std::sync::Once::new();
+    MIGRATE.call_once(|| migrate_legacy(&base.join("openCUP"), &dir));
+    dir
+}
+
+/// Mueve lo que haya en la carpeta antigua a la nueva sin pisar nada que ya
+/// exista, y borra la antigua si queda vacía.
+fn migrate_legacy(old: &Path, new: &Path) {
+    if !old.is_dir() {
+        return;
+    }
+    if !new.exists() && fs::rename(old, new).is_ok() {
+        return;
+    }
+    let _ = fs::create_dir_all(new);
+    let Ok(rd) = fs::read_dir(old) else { return };
+    for e in rd.flatten() {
+        let to = new.join(e.file_name());
+        if !to.exists() {
+            let _ = fs::rename(e.path(), to);
+        }
+    }
+    let _ = fs::remove_dir(old);
 }
 
 fn find_piper_dir(root: &Path) -> Option<PathBuf> {

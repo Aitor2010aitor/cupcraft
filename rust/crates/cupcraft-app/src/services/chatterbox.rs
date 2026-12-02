@@ -1,7 +1,7 @@
 //! Voz con IA y clonación de voz mediante Chatterbox (MIT, 100 % local).
 //!
 //! Chatterbox es un modelo de PyTorch, así que se instala en un entorno virtual
-//! de Python propio (`<datos>/openCUP/chatterbox/venv`), sin tocar el Python del
+//! de Python propio (`<datos>/cupcraft/chatterbox/venv`), sin tocar el Python del
 //! sistema ni pedir administrador. Cada generación lanza un script pequeño
 //! (`tts.py`) que carga el modelo multilingüe y escribe un WAV.
 //!
@@ -76,6 +76,15 @@ fn venv_python(d: &Path) -> PathBuf {
 pub fn ready() -> bool {
     let d = dir();
     d.join(MARKER).is_file() && venv_python(&d).is_file() && d.join("tts.py").is_file()
+}
+
+/// Borra el entorno de Python y todo lo instalado (libera varios GB).
+pub fn uninstall() -> Result<(), String> {
+    let d = dir();
+    if !d.exists() {
+        return Ok(());
+    }
+    fs::remove_dir_all(&d).map_err(|e| format!("no se pudo eliminar {}: {e}", d.display()))
 }
 
 /// Busca un Python 3.10–3.12 (los que admite Chatterbox): (programa, argumentos previos).

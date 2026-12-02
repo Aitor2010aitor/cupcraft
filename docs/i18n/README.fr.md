@@ -107,9 +107,9 @@ Le binaire est créé dans `rust/target/release/cupcraft-app`. Sous Windows, vou
 
 | OS | |
 |---|---|
-| Windows | `%LOCALAPPDATA%\openCUP` |
-| macOS | `~/Library/Application Support/openCUP` |
-| Linux | `~/.local/share/openCUP` |
+| Windows | `%LOCALAPPDATA%\cupcraft` |
+| macOS | `~/Library/Application Support/cupcraft` |
+| Linux | `~/.local/share/cupcraft` |
 
 ## 🧱 Architecture
 

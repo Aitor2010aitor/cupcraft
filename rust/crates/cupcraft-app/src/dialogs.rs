@@ -161,7 +161,7 @@ pub fn show(ctx: &egui::Context, app: &mut CupApp) {
             ui.add_space(8.0);
             para(ui, "Editor de video de escritorio, nativo para Windows (Rust + egui). Funciona sin conexión, sin cuentas y sin privilegios de administrador.");
             ui.add_space(6.0);
-            note(ui, "Los proyectos y medios se guardan en %LOCALAPPDATA%\\openCUP. La exportación usa FFmpeg si está disponible en el equipo.");
+            note(ui, "Los proyectos y medios se guardan en %LOCALAPPDATA%\\cupcraft. La exportación usa FFmpeg si está disponible en el equipo.");
             let mut close = false;
             footer(ui, |ui| close = primary_button(ui, "Cerrar").clicked());
             !close
@@ -550,7 +550,7 @@ fn settings(ctx: &egui::Context, app: &mut CupApp) -> bool {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| bridge = secondary_button(ui, "Ver").clicked());
         });
         ui.add_space(8.0);
-        note(ui, "Los proyectos, medios y ajustes se guardan en %LOCALAPPDATA%\\openCUP. No se necesitan permisos de administrador.");
+        note(ui, "Los proyectos, medios y ajustes se guardan en %LOCALAPPDATA%\\cupcraft. No se necesitan permisos de administrador.");
         let mut keys = false;
         let mut done = false;
         let mut folder = false;

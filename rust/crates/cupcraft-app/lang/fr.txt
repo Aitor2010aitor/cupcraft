@@ -96,8 +96,8 @@ Terminé
 Local · sans compte
 Les réglages de couleur s'appliquent aux clips vidéo ou image.
 Les effets s'appliquent aux clips vidéo, image, texte ou sticker.
-Les projets et médias sont enregistrés dans %LOCALAPPDATA%\openCUP. L'export utilise FFmpeg s'il est disponible sur l'ordinateur.
-Les projets, médias et réglages sont enregistrés dans %LOCALAPPDATA%\openCUP. Aucun droit d'administrateur n'est nécessaire.
+Les projets et médias sont enregistrés dans %LOCALAPPDATA%\cupcraft. L'export utilise FFmpeg s'il est disponible sur l'ordinateur.
+Les projets, médias et réglages sont enregistrés dans %LOCALAPPDATA%\cupcraft. Aucun droit d'administrateur n'est nécessaire.
 Améliorer la voix
 Mode
 Plus de voix
@@ -171,3 +171,48 @@ Votre langue manque ? Exportez le modèle, traduisez-le (à la main ou avec une 
 Modèle enregistré
 Langue importée
 Le fichier n'est pas un modèle de langue valide
+Animés
+Visages
+Gestes
+Amour
+Animaux
+Nourriture
+Fête
+Musique et cinéma
+Nature et météo
+Signes
+Objets
+Emojis
+Rechercher des stickers
+Aucun sticker correspondant
+Stickers : Microsoft Fluent Emoji 3D (MIT) et Google Noto Emoji Animation (CC BY 4.0).
+Sticker animé
+Mèmes
+Personnages
+Sports et jeux
+Voyages et lieux
+Textes
+Bulles
+Flèches et marques
+Mèmes texte, flèches et bulles : créés pour cupcraft (polices Anton et Bangers, SIL OFL).
+Pixel art
+Mes stickers
+Importer mes stickers
+Stickers importés :
+Impossible d'importer les stickers
+Vos propres stickers et mèmes (PNG, GIF animé, WebP ou JPG). Ils sont enregistrés sur votre ordinateur et disponibles dans tous vos projets.
+Vous n'avez pas encore de stickers à vous : cliquez sur « Importer mes stickers » ou copiez des images dans le dossier.
+Plus de stickers : OpenMoji (CC BY-SA 4.0), Kenney Emotes Pack et Tiny RPG Emoji Pack de tiopalada (CC0).
+Utiliser Chatterbox (IA, clone les voix)
+Non
+Supprimer
+Oui, supprimer
+Supprimer le modèle
+Tout supprimer
+le modèle Whisper
+le moteur et les voix
+Moteur Piper et toutes ses voix
+Chatterbox supprimé
+Voix supprimée
+Moteur de voix supprimé
+Modèle Whisper supprimé

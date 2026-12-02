@@ -1253,6 +1253,28 @@ pub(crate) fn layer_thumb(ctx: &egui::Context, id: &str) -> egui::TextureHandle 
     t
 }
 
+/// Vista previa animada de una capa de efecto (al pasar el cursor): el mismo
+/// render que la capa real, avanzando con el tiempo. Una textura compartida.
+pub(crate) fn layer_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
+    let (w, h) = (96usize, 60usize);
+    let mut px = sample_scene(w, h);
+    crate::services::compose::preview_effect_layer(&mut px, w, h, id, t % 4.0);
+    let img = egui::ColorImage::from_rgba_unmultiplied([w, h], &px);
+    let key = egui::Id::new("fxlayerlive");
+    ctx.request_repaint();
+    match ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
+        Some(mut tex) => {
+            tex.set(img, egui::TextureOptions::LINEAR);
+            tex
+        }
+        None => {
+            let tex = ctx.load_texture("fxlayerlive", img, egui::TextureOptions::LINEAR);
+            ctx.data_mut(|d| d.insert_temp(key, tex.clone()));
+            tex
+        }
+    }
+}
+
 fn effects_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, cat: &str) {
     let active = exs(clip, "effect", "").to_string();
     section(ui, "Biblioteca de efectos");

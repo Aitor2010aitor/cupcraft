@@ -96,8 +96,8 @@ Done
 Local · no account
 Color adjustments apply to video or image clips.
 Effects apply to video, image, text or sticker clips.
-Projects and media are stored in %LOCALAPPDATA%\openCUP. Export uses FFmpeg if it is available on this computer.
-Projects, media and settings are stored in %LOCALAPPDATA%\openCUP. No administrator permissions are needed.
+Projects and media are stored in %LOCALAPPDATA%\cupcraft. Export uses FFmpeg if it is available on this computer.
+Projects, media and settings are stored in %LOCALAPPDATA%\cupcraft. No administrator permissions are needed.
 Enhance voice
 Mode
 More voices
@@ -171,3 +171,48 @@ Is your language missing? Export the template, translate it (by hand or with an 
 Template saved
 Language imported
 The file is not a valid language template
+Animated
+Faces
+Gestures
+Love
+Animals
+Food
+Party
+Music & film
+Nature & weather
+Signs
+Objects
+Emojis
+Search stickers
+No matching stickers
+Stickers: Microsoft Fluent Emoji 3D (MIT) and Google Noto Emoji Animation (CC BY 4.0).
+Animated sticker
+Memes
+Characters
+Sports and games
+Travel and places
+Text
+Speech bubbles
+Arrows and marks
+Text memes, arrows and speech bubbles: made for cupcraft (Anton and Bangers fonts, SIL OFL).
+Pixel art
+My stickers
+Import my stickers
+Stickers imported:
+Couldn't import the stickers
+Your own stickers and memes (PNG, animated GIF, WebP or JPG). They're stored on your computer and available in all your projects.
+You don't have any stickers of your own yet: click “Import my stickers” or copy images into the folder.
+More stickers: OpenMoji (CC BY-SA 4.0), Kenney Emotes Pack and Tiny RPG Emoji Pack by tiopalada (CC0).
+Use Chatterbox (AI, clones voices)
+No
+Delete
+Yes, delete
+Delete model
+Delete all
+the Whisper model
+the engine and voices
+Piper engine and all its voices
+Chatterbox deleted
+Voice deleted
+Voice engine deleted
+Whisper model deleted

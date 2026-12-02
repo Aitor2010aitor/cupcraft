@@ -96,8 +96,8 @@ Concluído
 Local · sem conta
 Os ajustes de cor se aplicam a clipes de vídeo ou imagem.
 Os efeitos se aplicam a clipes de vídeo, imagem, texto ou sticker.
-Os projetos e mídias são salvos em %LOCALAPPDATA%\openCUP. A exportação usa FFmpeg se estiver disponível no computador.
-Os projetos, mídias e configurações são salvos em %LOCALAPPDATA%\openCUP. Não são necessárias permissões de administrador.
+Os projetos e mídias são salvos em %LOCALAPPDATA%\cupcraft. A exportação usa FFmpeg se estiver disponível no computador.
+Os projetos, mídias e configurações são salvos em %LOCALAPPDATA%\cupcraft. Não são necessárias permissões de administrador.
 Melhorar voz
 Modo
 Mais vozes
@@ -171,3 +171,48 @@ Seu idioma não está aqui? Exporte o modelo, traduza-o (à mão ou com uma IA) 
 Modelo salvo
 Idioma importado
 O arquivo não é um modelo de idioma válido
+Animados
+Rostos
+Gestos
+Amor
+Animais
+Comida
+Festa
+Música e cinema
+Natureza e clima
+Sinais
+Objetos
+Emojis
+Buscar figurinhas
+Nenhuma figurinha encontrada
+Figurinhas: Microsoft Fluent Emoji 3D (MIT) e Google Noto Emoji Animation (CC BY 4.0).
+Figurinha animada
+Memes
+Personagens
+Esportes e jogos
+Viagens e lugares
+Textos
+Balões
+Setas e marcações
+Memes de texto, setas e balões: criados para o cupcraft (fontes Anton e Bangers, SIL OFL).
+Pixel art
+Meus stickers
+Importar meus stickers
+Stickers importados:
+Não foi possível importar os stickers
+Seus próprios stickers e memes (PNG, GIF animado, WebP ou JPG). Ficam salvos no seu computador e aparecem em todos os seus projetos.
+Você ainda não tem stickers próprios: clique em “Importar meus stickers” ou copie imagens para a pasta.
+Mais stickers: OpenMoji (CC BY-SA 4.0), Kenney Emotes Pack e Tiny RPG Emoji Pack de tiopalada (CC0).
+Usar Chatterbox (IA, clona vozes)
+Não
+Excluir
+Sim, excluir
+Excluir modelo
+Excluir tudo
+o modelo Whisper
+o motor e as vozes
+Motor Piper e todas as suas vozes
+Chatterbox excluído
+Voz excluída
+Motor de voz excluído
+Modelo Whisper excluído

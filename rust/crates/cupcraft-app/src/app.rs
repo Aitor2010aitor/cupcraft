@@ -97,7 +97,7 @@ impl PanelTab {
     /// Textos de ayuda (`PANEL_HELP`), adaptados al almacenamiento local nativo.
     pub fn help(self) -> &'static str {
         match self {
-            PanelTab::Media => "Importa videos, imágenes y audio desde tu equipo. También puedes arrastrarlos directamente a la ventana. Los archivos se copian al almacenamiento local de cupcraft (%LOCALAPPDATA%\\openCUP).",
+            PanelTab::Media => "Importa videos, imágenes y audio desde tu equipo. También puedes arrastrarlos directamente a la ventana. Los archivos se copian al almacenamiento local de cupcraft (%LOCALAPPDATA%\\cupcraft).",
             PanelTab::Audio => "Añade música y efectos de sonido, o graba tu voz con el micrófono. El volumen y los fundidos se ajustan desde el panel Detalles.",
             PanelTab::Text => "Añade títulos y subtítulos. Haz clic en un estilo para insertarlo en el cursor y edítalo desde el panel Detalles.",
             PanelTab::Stickers => "Stickers organizados por categorías. Se insertan como capas independientes que puedes escalar, mover, rotar y animar con fundidos.",
@@ -1520,17 +1520,9 @@ impl eframe::App for CupApp {
 // Utilidades
 // ----------------------------------------------------------------------
 
+/// Carpeta de datos (`%LOCALAPPDATA%\cupcraft`); migra la antigua `openCUP`.
 pub fn app_dir() -> PathBuf {
-    let base = if let Ok(p) = std::env::var("LOCALAPPDATA") {
-        PathBuf::from(p)
-    } else if cfg!(target_os = "macos") {
-        std::env::var("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support")).unwrap_or_else(|_| std::env::temp_dir())
-    } else if let Ok(x) = std::env::var("XDG_DATA_HOME") {
-        PathBuf::from(x)
-    } else {
-        std::env::var("HOME").map(|h| PathBuf::from(h).join(".local").join("share")).unwrap_or_else(|_| std::env::temp_dir())
-    };
-    base.join("openCUP")
+    cupcraft_tts::data_dir()
 }
 
 fn store_path() -> PathBuf {

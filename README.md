@@ -40,7 +40,15 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.15
+## 🆕 What's new in v0.4.12.16
+
+- **Sticker library with 2,000+ stickers**: the Stickers panel now has image stickers (3D, animated GIFs, memes, text, arrows, speech bubbles and pixel art) in 18 ordered categories, plus the classic text emojis. Click one and it's added at the playhead on a free overlay track. Sources, all free licenses: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT), [Google Noto Emoji Animation](https://googlefonts.github.io/noto-emoji-animation/) (CC BY 4.0), [OpenMoji](https://openmoji.org) (CC BY-SA 4.0), [Kenney Emotes Pack](https://kenney.nl/assets/emotes-pack) and [Tiny RPG Emoji Pack](https://opengameart.org/content/tiny-rpg-emoji-pack-i) (CC0), plus text memes, arrows and bubbles made for cupcraft. See `rust/crates/cupcraft-app/assets/stickers/LICENSES.md`.
+- **My stickers**: import your own stickers and memes (PNG, animated GIF, WebP or JPG) with "Import my stickers", or drop them in the `stickers` folder inside the data folder. They show up in every project and in the search.
+- **Animated effect preview**: hovering an effect layer in the Effects panel plays it live on the thumbnail.
+- **Delete AI engines and voices**: Chatterbox, single Piper voices, the whole Piper engine and the Whisper captions model can now be deleted from the app (with a confirmation) to free disk space.
+- **Data folder renamed to `cupcraft`**: the old `openCUP` folder is moved automatically the first time you open this version; nothing is lost. The captions engine is now installed in the data folder on every OS.
+
+## What's new in v0.4.12.15
 
 - **Chatterbox AI voice with voice cloning (optional)**: in Text → Text to speech you can now install [Chatterbox](https://github.com/resemble-ai/chatterbox) (MIT, runs 100% locally). It speaks Spanish, English, French, Portuguese, Italian and German, and can clone a voice from a ~10 s reference clip (only use voices you have the right to use). It needs Python 3.10–3.12 and downloads several GB (PyTorch + model) into its own environment; nothing is installed in your system Python. Voice styles still apply on top.
 
@@ -51,7 +59,7 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 
 ## What's new in v0.4.12.13
 
-- **Fixed: text to speech on macOS** — the Piper installer only supported Windows (it downloaded the Windows zip and tried to write next to the app, which is read-only on macOS, giving "Read-only file system"). Now it downloads the right Piper package for macOS (Intel/Apple Silicon) and Linux, and installs it in the user data folder (`~/Library/Application Support/openCUP/piper` on macOS).
+- **Fixed: text to speech on macOS** — the Piper installer only supported Windows (it downloaded the Windows zip and tried to write next to the app, which is read-only on macOS, giving "Read-only file system"). Now it downloads the right Piper package for macOS (Intel/Apple Silicon) and Linux, and installs it in the user data folder (`~/Library/Application Support/cupcraft/piper` on macOS).
 - **Bold / italic / underline in text export and preview**: the B / I / U style buttons now render in the preview and in exported video with any font (synthetic bold and italic), and the capitalize case works in export.
 
 ## What's new in v0.4.12.12
@@ -191,9 +199,9 @@ The binary is created at `rust/target/release/cupcraft-app`. On Windows you can 
 
 | OS | Folder |
 |---|---|
-| Windows | `%LOCALAPPDATA%\openCUP` |
-| macOS | `~/Library/Application Support/openCUP` |
-| Linux | `~/.local/share/openCUP` |
+| Windows | `%LOCALAPPDATA%\cupcraft` |
+| macOS | `~/Library/Application Support/cupcraft` |
+| Linux | `~/.local/share/cupcraft` |
 
 ## 🧱 Architecture
 

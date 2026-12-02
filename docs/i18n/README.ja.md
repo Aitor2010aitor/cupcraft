@@ -107,9 +107,9 @@ cargo build --release -p cupcraft-app
 
 | OS | |
 |---|---|
-| Windows | `%LOCALAPPDATA%\openCUP` |
-| macOS | `~/Library/Application Support/openCUP` |
-| Linux | `~/.local/share/openCUP` |
+| Windows | `%LOCALAPPDATA%\cupcraft` |
+| macOS | `~/Library/Application Support/cupcraft` |
+| Linux | `~/.local/share/cupcraft` |
 
 ## 🧱 アーキテクチャ
 

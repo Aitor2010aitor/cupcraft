@@ -54,11 +54,7 @@ fn piper_package() -> Result<&'static str, String> {
 /// Carpeta que contendrá `piper`. En Windows, `tools` junto al ejecutable; en
 /// macOS/Linux, los datos del usuario (el ejecutable puede estar en solo lectura).
 fn tools_dir() -> std::path::PathBuf {
-    if cfg!(windows) {
-        std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("tools"))).unwrap_or_else(|| std::path::PathBuf::from("tools"))
-    } else {
-        cupcraft_tts::user_piper_dir().parent().map(|p| p.to_path_buf()).unwrap_or_else(|| std::path::PathBuf::from("."))
-    }
+    cupcraft_tts::user_piper_dir().parent().map(|p| p.to_path_buf()).unwrap_or_else(|| std::path::PathBuf::from("."))
 }
 
 /// Descarga el motor Piper (zip/tar.gz de GitHub) y una primera voz en español.
@@ -103,6 +99,23 @@ pub fn install_piper(progress: &dyn Fn(String, f32)) -> Result<(), String> {
 /// ¿Está ya instalada esa voz de [`CATALOG`]?
 pub fn installed(models: &Path, id: &str) -> bool {
     models.join(format!("{id}.onnx")).is_file() && models.join(format!("{id}.onnx.json")).is_file()
+}
+
+/// Borra una voz descargada (`.onnx` y `.onnx.json`).
+pub fn remove_voice(models: &Path, id: &str) -> Result<(), String> {
+    for f in [format!("{id}.onnx"), format!("{id}.onnx.json")] {
+        let p = models.join(f);
+        if p.is_file() {
+            fs::remove_file(&p).map_err(|e| format!("no se pudo eliminar {}: {e}", p.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Borra el motor Piper con todas sus voces (la carpeta que contiene `models`).
+pub fn uninstall_piper(models: &Path) -> Result<(), String> {
+    let Some(piper) = models.parent() else { return Ok(()) };
+    fs::remove_dir_all(piper).map_err(|e| format!("no se pudo eliminar {}: {e}", piper.display()))
 }
 
 /// Descarga el modelo `.onnx` y su `.onnx.json` a `models`.

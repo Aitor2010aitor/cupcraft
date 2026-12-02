@@ -37,12 +37,8 @@ pub fn dir() -> PathBuf {
             d = cur.parent().map(Path::to_path_buf);
         }
     }
-    #[cfg(not(windows))]
-    {
-        return crate::app::app_dir().join("whisper");
-    }
-    #[cfg(windows)]
-    cwd
+    // Instalación nueva: en la carpeta de datos de cupcraft (siempre escribible).
+    crate::app::app_dir().join("whisper")
 }
 
 fn find_cli(root: &Path) -> Option<PathBuf> {
@@ -58,6 +54,15 @@ fn find_cli(root: &Path) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// Borra el motor y el modelo de subtítulos (`tools\whisper`).
+pub fn uninstall() -> Result<(), String> {
+    let d = dir();
+    if !d.exists() {
+        return Ok(());
+    }
+    fs::remove_dir_all(&d).map_err(|e| format!("no se pudo eliminar {}: {e}", d.display()))
 }
 
 pub fn ready() -> bool {

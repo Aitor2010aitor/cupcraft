@@ -695,6 +695,32 @@ impl Project {
         Some(cid)
     }
 
+    /// Añade un clip de medio (imagen de sticker…) en `start` sobre una pista
+    /// de superposición que tenga ese tramo libre; si no hay ninguna, crea otra.
+    pub fn add_overlay_media_clip(
+        &mut self,
+        kind: ClipKind,
+        name: impl Into<String>,
+        duration: f64,
+        start: f64,
+        media_id: Option<String>,
+    ) -> Option<String> {
+        let dur = duration.max(0.1);
+        let start = start.max(0.0);
+        let free = |t: &Track| {
+            t.kind == TrackType::Overlay && t.clips.iter().all(|c| c.end() <= start + 1e-6 || c.start >= start + dur - 1e-6)
+        };
+        let track_id = match self.tracks.iter().find(|t| free(t)) {
+            Some(t) => t.id.clone(),
+            None => self.add_track(TrackType::Overlay),
+        };
+        let mut clip = make_clip(kind, name, start, dur);
+        clip.media_id = media_id;
+        let cid = clip.id.clone();
+        self.track_mut(&track_id)?.clips.push(clip);
+        Some(cid)
+    }
+
     /// Limpia todos los clips de texto de subtítulos en las pistas de texto.
     pub fn clear_subtitle_clips(&mut self) -> usize {
         let mut count = 0;

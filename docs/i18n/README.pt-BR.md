@@ -107,9 +107,9 @@ O binário é criado em `rust/target/release/cupcraft-app`. No Windows, você ta
 
 | OS | |
 |---|---|
-| Windows | `%LOCALAPPDATA%\openCUP` |
-| macOS | `~/Library/Application Support/openCUP` |
-| Linux | `~/.local/share/openCUP` |
+| Windows | `%LOCALAPPDATA%\cupcraft` |
+| macOS | `~/Library/Application Support/cupcraft` |
+| Linux | `~/.local/share/cupcraft` |
 
 ## 🧱 Arquitetura
 

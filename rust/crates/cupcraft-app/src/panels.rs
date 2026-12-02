@@ -238,6 +238,27 @@ pub fn primary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
     )
 }
 
+/// Botón «Eliminar» que pide confirmación en el sitio: al pulsarlo pregunta
+/// «¿Eliminar …?» con «Sí» / «No». Devuelve `true` solo al confirmar con «Sí».
+pub fn confirm_delete(ui: &mut egui::Ui, key: &str, label: &str, what: &str) -> bool {
+    let id = egui::Id::new(("confirm-delete", key));
+    if !ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
+        if secondary_button(ui, label).clicked() {
+            ui.data_mut(|d| d.insert_temp(id, true));
+        }
+        return false;
+    }
+    let mut yes = false;
+    ui.label(egui::RichText::new(format!("{} {what}?", crate::i18n::tr("¿Eliminar"))).color(theme::TEXT).strong());
+    if ui.add(egui::Button::new(crate::i18n::tr("Sí, eliminar")).fill(theme::DANGER)).clicked() {
+        yes = true;
+    }
+    if secondary_button(ui, "No").clicked() || yes {
+        ui.data_mut(|d| d.insert_temp(id, false));
+    }
+    yes
+}
+
 pub fn secondary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
     ui.add(
         egui::Button::new(egui::RichText::new(crate::i18n::tr(label)).color(theme::TEXT).size(12.5))
@@ -909,7 +930,18 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     }
     section(ui, "Voz con IA (Chatterbox)");
     if crate::services::chatterbox::ready() {
-        ui.checkbox(&mut app.tts_chatterbox, crate::i18n::tr("Usar Chatterbox (IA, clona voces)"));
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut app.tts_chatterbox, crate::i18n::tr("Usar Chatterbox (IA, clona voces)"));
+            if confirm_delete(ui, "chatterbox", "Eliminar", "Chatterbox") {
+                match crate::services::chatterbox::uninstall() {
+                    Ok(()) => {
+                        app.tts_chatterbox = false;
+                        app.toast("Chatterbox eliminado");
+                    }
+                    Err(e) => app.toast_error(e),
+                }
+            }
+        });
         if app.tts_chatterbox {
             ui.horizontal_wrapped(|ui| {
                 for (code, label) in crate::services::chatterbox::LANGS {
@@ -985,6 +1017,7 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         hint(ui, "Voces de la colección pública de Piper (Hugging Face). Solo se descargan cuando pulsas el botón.");
         let models = piper_models;
         let mut to_install = None;
+        let mut to_remove: Option<(std::path::PathBuf, &str)> = None;
         for cv in crate::services::voices::CATALOG {
             let have = models.as_deref().map(|m| crate::services::voices::installed(m, cv.id)).unwrap_or(false);
             ui.horizontal(|ui| {
@@ -992,6 +1025,9 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
                 ui.label(egui::RichText::new(crate::i18n::tr(&cv.size)).color(theme::MUTED));
                 if have {
                     ui.label(egui::RichText::new(crate::i18n::tr("Instalada")).color(theme::MUTED));
+                    if confirm_delete(ui, cv.id, "Eliminar", cv.label) {
+                        to_remove = models.as_deref().map(|m| (m.to_path_buf(), cv.id));
+                    }
                 } else if ui.add_enabled(app.voice_busy.is_none(), egui::Button::new(crate::i18n::tr("Descargar"))).clicked() {
                     to_install = Some(cv.id);
                 }
@@ -1003,6 +1039,26 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         if let Some(id) = to_install {
             app.install_voice(id);
         }
+        if let Some((m, id)) = to_remove {
+            match crate::services::voices::remove_voice(&m, id) {
+                Ok(()) => app.toast("Voz eliminada"),
+                Err(e) => app.toast_error(e),
+            }
+            voices(true);
+        }
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(crate::i18n::tr("Motor Piper y todas sus voces")).color(theme::MUTED));
+            if confirm_delete(ui, "piper-all", "Eliminar todo", "el motor y las voces") {
+                if let Some(m) = cupcraft_tts::models_dir(&CupApp::tts_root()) {
+                    match crate::services::voices::uninstall_piper(&m) {
+                        Ok(()) => app.toast("Motor de voz eliminado"),
+                        Err(e) => app.toast_error(e),
+                    }
+                    voices(true);
+                }
+            }
+        });
     }
     if do_install_piper {
         app.install_piper();
@@ -1016,24 +1072,111 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 // Stickers
 // ----------------------------------------------------------------------
 
+/// Pestañas del panel de stickers: «Animados», «Mis stickers» (los del
+/// usuario), las categorías del catálogo de imágenes (`sticker_data`) y, al
+/// final, «Emojis» (los de texto de siempre).
+fn sticker_tabs() -> Vec<&'static str> {
+    let mut tabs = vec!["Animados", "Mis stickers"];
+    tabs.extend(crate::sticker_data::STICKER_CATS.iter().map(|(_, n)| *n));
+    tabs.push("Emojis");
+    tabs
+}
+
 fn stickers_panel(ui: &mut egui::Ui, app: &mut CupApp) {
-    search_box(ui, &mut app.sticker_search, "Buscar categorías de stickers");
+    use crate::sticker_data::{StickerAsset, STICKERS, STICKER_CATS};
+    use crate::sticker_lib;
+    search_box(ui, &mut app.sticker_search, "Buscar stickers");
     ui.add_space(6.0);
-    let q = app.sticker_search.to_lowercase();
-    ui.horizontal_wrapped(|ui| {
-        for (i, (name, _)) in STICKER_GROUPS.iter().enumerate() {
-            if !q.is_empty() && !name.to_lowercase().contains(&q) {
-                continue;
+    let q = app.sticker_search.trim().to_lowercase();
+    let tabs = sticker_tabs();
+    let emoji_tab = tabs.len() - 1;
+    if q.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            for (i, name) in tabs.iter().enumerate() {
+                if chip(ui, name, app.sticker_group.min(emoji_tab) == i).clicked() {
+                    app.sticker_group = i;
+                    if i == 1 {
+                        // Recoge lo que el usuario haya copiado a mano en la carpeta.
+                        sticker_lib::reload_user_stickers();
+                    }
+                }
             }
-            if chip(ui, name, app.sticker_group == i).clicked() {
-                app.sticker_group = i;
+        });
+        ui.add_space(8.0);
+    }
+    let tab = app.sticker_group.min(emoji_tab);
+    if q.is_empty() && tab == 1 {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(crate::i18n::tr("Importar mis stickers")).clicked() {
+                if let Some(files) = rfd::FileDialog::new().add_filter("PNG, GIF, WebP, JPG", &["png", "gif", "webp", "jpg", "jpeg"]).pick_files() {
+                    match sticker_lib::import_user_stickers(&files) {
+                        Ok(n) => app.toast(format!("{} {n}", crate::i18n::tr("Stickers importados:"))),
+                        Err(e) => app.toast_error(format!("{}: {e}", crate::i18n::tr("No se pudieron importar los stickers"))),
+                    }
+                }
             }
+            if ui.button(crate::i18n::tr("Abrir carpeta")).clicked() {
+                sticker_lib::open_user_dir();
+            }
+        });
+        hint(ui, "Tus propios stickers y memes (PNG, GIF animado, WebP o JPG). Se guardan en tu equipo y se ven en todos tus proyectos.");
+        ui.add_space(6.0);
+    }
+
+    // Stickers de imagen (3D y animados).
+    let list: Vec<&'static StickerAsset> = if !q.is_empty() {
+        let cat_hit = |c: &str| STICKER_CATS.iter().any(|(id, n)| *id == c && crate::i18n::tr(n).to_lowercase().contains(&q));
+        let mine = sticker_lib::user_stickers().into_iter().filter(|s| sticker_lib::matches(s, &q));
+        mine.chain(STICKERS.iter().filter(|s| !s.alias && (sticker_lib::matches(s, &q) || cat_hit(s.cat)))).collect()
+    } else if tab == 0 {
+        STICKERS.iter().filter(|s| s.animated && !s.alias).collect()
+    } else if tab == 1 {
+        sticker_lib::user_stickers()
+    } else if tab < emoji_tab {
+        sticker_lib::by_cat(STICKER_CATS[tab - 2].0).collect()
+    } else {
+        Vec::new()
+    };
+    if q.is_empty() && tab == 1 && list.is_empty() {
+        hint(ui, "Aún no tienes stickers propios: pulsa «Importar mis stickers» o copia imágenes en la carpeta.");
+    }
+    let mut pick_img: Option<&'static StickerAsset> = None;
+    let mut budget = 6usize;
+    grid(ui, &list, 64.0, |ui, s, w| {
+        let s: &'static StickerAsset = s;
+        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(w), Sense::click());
+        ui.painter().rect_filled(rect, 6.0, if resp.hovered() { theme::ELEV } else { theme::PANEL2 });
+        let art = rect.shrink(w * 0.1);
+        if ui.is_rect_visible(rect) && !sticker_lib::paint_thumb(ui, art, s, &mut budget) {
+            ui.painter().circle_filled(rect.center(), w * 0.18, theme::ELEV);
+        }
+        if s.animated {
+            let badge = Rect::from_min_size(rect.right_top() + Vec2::new(-26.0, 4.0), Vec2::new(22.0, 12.0));
+            ui.painter().rect_filled(badge, 3.0, Color32::from_black_alpha(150));
+            ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, "GIF", egui::FontId::proportional(8.5), Color32::WHITE);
+        }
+        let tip = if s.animated { format!("{} · {}", sticker_lib::display_name(s), crate::i18n::tr("Sticker animado")) } else { sticker_lib::display_name(s).to_string() };
+        if resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            pick_img = Some(s);
         }
     });
-    ui.add_space(8.0);
-    let (_, list) = STICKER_GROUPS[app.sticker_group.min(STICKER_GROUPS.len() - 1)];
+    if let Some(s) = pick_img {
+        app.add_image_sticker(s);
+    }
+
+    // Emojis de texto: en su pestaña o como resultados de la búsqueda.
+    let emojis: Vec<&str> = if !q.is_empty() {
+        STICKER_GROUPS.iter().filter(|(n, _)| crate::i18n::tr(n).to_lowercase().contains(&q) || "emojis".contains(&q)).flat_map(|(_, l)| l.iter().copied()).collect()
+    } else if tab == emoji_tab {
+        STICKER_GROUPS.iter().flat_map(|(_, l)| l.iter().copied()).collect()
+    } else {
+        Vec::new()
+    };
+    if !q.is_empty() && list.is_empty() && emojis.is_empty() {
+        hint(ui, "No hay stickers que coincidan");
+    }
     let mut pick = None;
-    grid(ui, list, 52.0, |ui, e, w| {
+    grid(ui, &emojis, 52.0, |ui, e, w| {
         let (rect, resp) = ui.allocate_exact_size(Vec2::splat(w), Sense::click());
         ui.painter().rect_filled(rect, 6.0, if resp.hovered() { theme::ELEV } else { theme::PANEL2 });
         let sticker = json!({ "content": e, "size": 160 });
@@ -1042,6 +1185,10 @@ fn stickers_panel(ui: &mut egui::Ui, app: &mut CupApp) {
             pick = Some(e.to_string());
         }
     });
+    ui.add_space(6.0);
+    hint(ui, "Stickers: Microsoft Fluent Emoji 3D (MIT) y Google Noto Emoji Animation (CC BY 4.0).");
+    hint(ui, "Memes de texto, flechas y bocadillos: creados para cupcraft (fuentes Anton y Bangers, SIL OFL).");
+    hint(ui, "Más stickers: OpenMoji (CC BY-SA 4.0), Kenney Emotes Pack y Tiny RPG Emoji Pack de tiopalada (CC0).");
     if let Some(e) = pick {
         let ph = app.playhead;
         if let Some(id) = app.mutate_project(|p| p.add_sticker_clip(&e, Some(3.0), Some(ph), None)).flatten() {
@@ -1104,7 +1251,12 @@ fn effects_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     grid(ui, &list, 92.0, |ui, (id, label), w| {
         let (img, resp) = card(ui, w, w * 0.62, label, false);
         let p = ui.painter_at(img);
-        let tex = crate::inspector_clip::layer_thumb(ui.ctx(), id);
+        // Al pasar el cursor: el efecto en vivo; si no, la miniatura fija.
+        let tex = if resp.hovered() {
+            crate::inspector_clip::layer_live(ui.ctx(), id, ui.input(|i| i.time))
+        } else {
+            crate::inspector_clip::layer_thumb(ui.ctx(), id)
+        };
         p.image(tex.id(), img, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
         if resp.on_hover_text(*label).clicked() {
             pick = Some((id.to_string(), label.to_string()));
@@ -1552,6 +1704,14 @@ fn caption_dialog(ctx: &egui::Context, app: &mut CupApp) {
                 } else if ready {
                     ui.label(egui::RichText::new(crate::i18n::tr("✓ Modelo Whisper disponible localmente")).color(theme::ACCENT2).strong());
                     hint(ui, "Whisper Base ya está descargado. La transcripción se ejecutará de forma directa en tu PC.");
+                    ui.horizontal(|ui| {
+                        if confirm_delete(ui, "whisper", "Eliminar modelo", "el modelo Whisper") {
+                            match crate::services::whisper::uninstall() {
+                                Ok(()) => app.toast("Modelo Whisper eliminado"),
+                                Err(e) => app.toast_error(e),
+                            }
+                        }
+                    });
                 } else {
                     ui.label(egui::RichText::new(crate::i18n::tr("Falta el modelo Whisper")).color(theme::TEXT).strong());
                     hint(ui, "Hay que descargar el motor y el modelo una sola vez (~140 MB).");

@@ -96,8 +96,8 @@ Listo
 Local · sin cuenta
 Los ajustes de color se aplican a clips de video o imagen.
 Los efectos se aplican a clips de video, imagen, texto o sticker.
-Los proyectos y medios se guardan en %LOCALAPPDATA%\openCUP. La exportación usa FFmpeg si está disponible en el equipo.
-Los proyectos, medios y ajustes se guardan en %LOCALAPPDATA%\openCUP. No se necesitan permisos de administrador.
+Los proyectos y medios se guardan en %LOCALAPPDATA%\cupcraft. La exportación usa FFmpeg si está disponible en el equipo.
+Los proyectos, medios y ajustes se guardan en %LOCALAPPDATA%\cupcraft. No se necesitan permisos de administrador.
 Mejorar voz
 Modo
 Más voces
@@ -171,3 +171,48 @@ Importar idioma…
 Plantilla guardada
 Idioma importado
 El archivo no es una plantilla de idioma válida
+Animados
+Caras
+Gestos
+Amor
+Animales
+Comida
+Fiesta
+Música y cine
+Naturaleza y clima
+Señales
+Objetos
+Emojis
+Buscar stickers
+No hay stickers que coincidan
+Stickers: Microsoft Fluent Emoji 3D (MIT) y Google Noto Emoji Animation (CC BY 4.0).
+Sticker animado
+Memes
+Personajes
+Deportes y juegos
+Viajes y lugares
+Textos
+Bocadillos
+Flechas y marcas
+Memes de texto, flechas y bocadillos: creados para cupcraft (fuentes Anton y Bangers, SIL OFL).
+Pixel art
+Mis stickers
+Importar mis stickers
+Stickers importados:
+No se pudieron importar los stickers
+Tus propios stickers y memes (PNG, GIF animado, WebP o JPG). Se guardan en tu equipo y se ven en todos tus proyectos.
+Aún no tienes stickers propios: pulsa «Importar mis stickers» o copia imágenes en la carpeta.
+Más stickers: OpenMoji (CC BY-SA 4.0), Kenney Emotes Pack y Tiny RPG Emoji Pack de tiopalada (CC0).
+Usar Chatterbox (IA, clona voces)
+No
+¿Eliminar
+Sí, eliminar
+Eliminar modelo
+Eliminar todo
+el modelo Whisper
+el motor y las voces
+Motor Piper y todas sus voces
+Chatterbox eliminado
+Voz eliminada
+Motor de voz eliminado
+Modelo Whisper eliminado

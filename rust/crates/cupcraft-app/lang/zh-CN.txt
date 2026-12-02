@@ -96,8 +96,8 @@ UTC 时间。
 本地 · 无需账号
 色彩调整适用于视频或图片片段。
 特效适用于视频、图片、文本或贴纸片段。
-项目和媒体保存在 %LOCALAPPDATA%\openCUP。如果电脑上有 FFmpeg，导出会使用它。
-项目、媒体和设置保存在 %LOCALAPPDATA%\openCUP。无需管理员权限。
+项目和媒体保存在 %LOCALAPPDATA%\cupcraft。如果电脑上有 FFmpeg，导出会使用它。
+项目、媒体和设置保存在 %LOCALAPPDATA%\cupcraft。无需管理员权限。
 增强人声
 模式
 更多语音
@@ -171,3 +171,48 @@ AI 桥接
 模板已保存
 语言已导入
 该文件不是有效的语言模板
+动态
+表情
+手势
+爱心
+动物
+食物
+派对
+音乐与电影
+自然与天气
+标志
+物品
+表情符号
+搜索贴纸
+没有匹配的贴纸
+贴纸：Microsoft Fluent Emoji 3D（MIT）和 Google Noto Emoji Animation（CC BY 4.0）。
+动态贴纸
+表情包
+角色
+运动与游戏
+旅行与地点
+文字
+对话气泡
+箭头与标记
+文字表情包、箭头和对话气泡：为 cupcraft 制作（字体 Anton 和 Bangers，SIL OFL）。
+像素画
+我的贴纸
+导入我的贴纸
+已导入贴纸：
+无法导入贴纸
+你自己的贴纸和表情包（PNG、动态 GIF、WebP 或 JPG）。它们保存在你的电脑上，所有项目都能使用。
+你还没有自己的贴纸：点击“导入我的贴纸”，或把图片复制到文件夹中。
+更多贴纸：OpenMoji (CC BY-SA 4.0)、Kenney Emotes Pack 和 tiopalada 的 Tiny RPG Emoji Pack (CC0)。
+使用 Chatterbox（AI，克隆声音）
+否
+删除
+是，删除
+删除模型
+全部删除
+Whisper 模型
+引擎和语音
+Piper 引擎及其所有语音
+已删除 Chatterbox
+已删除语音
+已删除语音引擎
+已删除 Whisper 模型

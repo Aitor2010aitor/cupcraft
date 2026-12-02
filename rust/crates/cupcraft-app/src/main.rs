@@ -41,6 +41,8 @@ mod voice_filters;
 mod panels;
 mod paint;
 mod services;
+mod sticker_data;
+mod sticker_lib;
 mod sysfonts;
 mod text_styles;
 mod theme;

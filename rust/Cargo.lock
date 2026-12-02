@@ -1361,7 +1361,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-app"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "ab_glyph",
  "bytemuck",
@@ -1389,7 +1389,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-audio"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "cpal",
  "cupcraft-core",
@@ -1401,7 +1401,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-bridge"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "axum",
  "cupcraft-core",
@@ -1417,7 +1417,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-capcut"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "base64 0.22.1",
  "cupcraft-core",
@@ -1428,7 +1428,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-core"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "serde",
  "serde_json",
@@ -1436,7 +1436,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-desktop"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "cupcraft-server",
  "tao",
@@ -1446,7 +1446,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-media"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "cupcraft-audio",
  "cupcraft-core",
@@ -1458,7 +1458,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-persist"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "base64 0.22.1",
  "cupcraft-core",
@@ -1469,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-render"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -1483,7 +1483,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-server"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "base64 0.22.1",
  "cupcraft-capcut",
@@ -1499,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-tts"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "serde",
  "serde_json",
@@ -1507,7 +1507,7 @@ dependencies = [
 
 [[package]]
 name = "cupcraft-ui"
-version = "0.4.12-15"
+version = "0.4.12-16"
 dependencies = [
  "slint",
  "slint-build",

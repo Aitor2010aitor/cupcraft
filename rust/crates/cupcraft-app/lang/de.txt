@@ -96,8 +96,8 @@ Fertig
 Lokal · ohne Konto
 Farbanpassungen gelten für Video- oder Bild-Clips.
 Effekte gelten für Video-, Bild-, Text- oder Sticker-Clips.
-Projekte und Medien werden in %LOCALAPPDATA%\openCUP gespeichert. Der Export nutzt FFmpeg, falls auf dem Computer vorhanden.
-Projekte, Medien und Einstellungen werden in %LOCALAPPDATA%\openCUP gespeichert. Es sind keine Administratorrechte nötig.
+Projekte und Medien werden in %LOCALAPPDATA%\cupcraft gespeichert. Der Export nutzt FFmpeg, falls auf dem Computer vorhanden.
+Projekte, Medien und Einstellungen werden in %LOCALAPPDATA%\cupcraft gespeichert. Es sind keine Administratorrechte nötig.
 Stimme verbessern
 Modus
 Mehr Stimmen
@@ -171,3 +171,48 @@ Deine Sprache fehlt? Exportiere die Vorlage, übersetze sie (von Hand oder mit e
 Vorlage gespeichert
 Sprache importiert
 Die Datei ist keine gültige Sprachvorlage
+Animiert
+Gesichter
+Gesten
+Liebe
+Tiere
+Essen
+Party
+Musik & Film
+Natur & Wetter
+Zeichen
+Objekte
+Emojis
+Sticker suchen
+Keine passenden Sticker
+Sticker: Microsoft Fluent Emoji 3D (MIT) und Google Noto Emoji Animation (CC BY 4.0).
+Animierter Sticker
+Memes
+Figuren
+Sport und Spiele
+Reisen und Orte
+Texte
+Sprechblasen
+Pfeile und Markierungen
+Text-Memes, Pfeile und Sprechblasen: für cupcraft erstellt (Schriften Anton und Bangers, SIL OFL).
+Pixel-Art
+Meine Sticker
+Meine Sticker importieren
+Sticker importiert:
+Die Sticker konnten nicht importiert werden
+Deine eigenen Sticker und Memes (PNG, animiertes GIF, WebP oder JPG). Sie werden auf deinem Computer gespeichert und stehen in allen Projekten bereit.
+Du hast noch keine eigenen Sticker: Klicke auf „Meine Sticker importieren“ oder kopiere Bilder in den Ordner.
+Weitere Sticker: OpenMoji (CC BY-SA 4.0), Kenney Emotes Pack und Tiny RPG Emoji Pack von tiopalada (CC0).
+Chatterbox verwenden (KI, klont Stimmen)
+Nein
+Löschen:
+Ja, löschen
+Modell löschen
+Alles löschen
+das Whisper-Modell
+die Engine und die Stimmen
+Piper-Engine und alle Stimmen
+Chatterbox gelöscht
+Stimme gelöscht
+Sprach-Engine gelöscht
+Whisper-Modell gelöscht

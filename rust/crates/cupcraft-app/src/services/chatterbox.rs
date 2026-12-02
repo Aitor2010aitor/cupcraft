@@ -125,7 +125,7 @@ pub fn install(progress: &dyn Fn(String, f32)) -> Result<(), String> {
     let errlog = d.join("pip-error.log");
     let err_file = fs::File::create(&errlog).map_err(|e| e.to_string())?;
     let mut child = command(&py)
-        .args(["-m", "pip", "install", "--upgrade", "--progress-bar", "off", "pip", "chatterbox-tts"])
+        .args(["-m", "pip", "install", "--upgrade", "--progress-bar", "off", "pip", "setuptools<81", "chatterbox-tts"])
         .stdout(Stdio::piped())
         .stderr(Stdio::from(err_file))
         .spawn()

@@ -54,10 +54,7 @@ fn project_inspector(ui: &mut egui::Ui, app: &mut CupApp) {
         ui.label(egui::RichText::new(crate::i18n::tr("Nombre")).color(theme::MUTED).size(11.0));
         let mut name = name0.clone();
         if ui.text_edit_singleline(&mut name).changed() && name != name0 {
-            if let Some(p) = app.editor.project_mut() {
-                p.name = name;
-                p.updated_at = cupcraft_core::now_millis();
-            }
+            app.editor.mutate_gesture(|p| p.name = name);
             app.save_current();
         }
 

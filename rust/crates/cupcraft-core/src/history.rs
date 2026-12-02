@@ -71,6 +71,8 @@ pub struct Editor {
     project: Option<Project>,
     history: History,
     selection: Option<String>,
+    gesture_open: bool,
+    gesture_last: Option<std::time::Instant>,
 }
 
 impl Editor {
@@ -81,6 +83,7 @@ impl Editor {
     pub fn open(&mut self, project: Project) {
         self.project = Some(project);
         self.history.clear();
+        self.gesture_open = false;
         self.selection = None;
     }
 
@@ -114,6 +117,7 @@ impl Editor {
         let result = f(project);
         project.updated_at = crate::model::now_millis();
         self.history.push(&before);
+        self.gesture_open = false;
         // Si la selección apuntaba a un clip que ya no existe, se limpia.
         if let Some(sel) = &self.selection {
             if project.find_clip(sel).is_none() {
@@ -132,7 +136,39 @@ impl Editor {
         Some(f(project))
     }
 
+    /// Mutación continua (deslizador, arrastre, escritura): guarda UN solo
+    /// paso de deshacer por gesto. Un gesto termina cuando pasa un rato sin
+    /// cambios y el puntero está suelto (ver `gesture_tick`).
+    pub fn mutate_gesture<F, R>(&mut self, f: F) -> Option<R>
+    where
+        F: FnOnce(&mut Project) -> R,
+    {
+        let project = self.project.as_mut()?;
+        if !self.gesture_open {
+            self.history.push(project);
+            self.gesture_open = true;
+        }
+        self.gesture_last = Some(std::time::Instant::now());
+        let r = f(project);
+        project.updated_at = crate::model::now_millis();
+        Some(r)
+    }
+
+    /// Llamar cada fotograma: con el puntero pulsado el gesto sigue vivo;
+    /// suelto y tras 0,6 s sin cambios se cierra.
+    pub fn gesture_tick(&mut self, pointer_down: bool) {
+        if !self.gesture_open {
+            return;
+        }
+        if pointer_down {
+            self.gesture_last = Some(std::time::Instant::now());
+        } else if self.gesture_last.is_none_or(|t| t.elapsed().as_millis() > 600) {
+            self.gesture_open = false;
+        }
+    }
+
     pub fn undo(&mut self) -> bool {
+        self.gesture_open = false;
         let Some(current) = self.project.take() else { return false };
         match self.history.undo(&current) {
             Some(previous) => {
@@ -152,6 +188,7 @@ impl Editor {
     }
 
     pub fn redo(&mut self) -> bool {
+        self.gesture_open = false;
         let Some(current) = self.project.take() else { return false };
         match self.history.redo(&current) {
             Some(next) => {

@@ -122,15 +122,37 @@ pub fn install(progress: &dyn Fn(String, f32)) -> Result<(), String> {
         }
     }
     progress("Instalando Chatterbox (varios GB, puede tardar mucho)…".into(), 0.15);
-    let out = command(&py)
-        .args(["-m", "pip", "install", "--upgrade", "pip", "chatterbox-tts"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .output()
+    let errlog = d.join("pip-error.log");
+    let err_file = fs::File::create(&errlog).map_err(|e| e.to_string())?;
+    let mut child = command(&py)
+        .args(["-m", "pip", "install", "--upgrade", "--progress-bar", "off", "pip", "chatterbox-tts"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::from(err_file))
+        .spawn()
         .map_err(|e| format!("pip: {e}"))?;
-    if !out.status.success() {
-        return Err(format!("pip no pudo instalar Chatterbox: {}", tail(&out.stderr)));
+    if let Some(out) = child.stdout.take() {
+        use std::io::{BufRead, BufReader};
+        let mut n = 0u32;
+        for line in BufReader::new(out).lines().map_while(Result::ok) {
+            let l = line.trim();
+            let what = l.strip_prefix("Collecting ").or_else(|| l.strip_prefix("Downloading "));
+            if let Some(w) = what {
+                n += 1;
+                // Las descargas (torch es lo más grande) ocupan del 15 % al 85 %.
+                let p = 0.15 + 0.7 * (1.0 - (-(n as f32) / 25.0).exp());
+                progress(format!("Descargando: {}", w.split_whitespace().next().unwrap_or(w)), p);
+            } else if l.starts_with("Installing collected packages") {
+                progress("Instalando paquetes (puede tardar unos minutos)…".into(), 0.9);
+            }
+        }
     }
+    let ok = child.wait().map(|s| s.success()).unwrap_or(false);
+    if !ok {
+        let e = fs::read(&errlog).map(|b| tail(&b)).unwrap_or_default();
+        return Err(format!("pip no pudo instalar Chatterbox: {e}"));
+    }
+    let _ = fs::remove_file(&errlog);
+    progress("Comprobando la instalación…".into(), 0.95);
     fs::write(d.join("tts.py"), SCRIPT).map_err(|e| e.to_string())?;
     // Comprobación rápida de que se importa.
     let chk = command(&py).args(["-c", "import chatterbox.mtl_tts"]).stdout(Stdio::null()).stderr(Stdio::piped()).output().map_err(|e| format!("python: {e}"))?;

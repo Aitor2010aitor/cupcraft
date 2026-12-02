@@ -1893,12 +1893,12 @@ fn adjust_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     if changed {
         let cid = id.clone();
         // Cambios continuos: sin entrada de historial por cada paso del deslizador.
-        app.editor.mutate_silent(|p| p.update_clip(&cid, json!({ "adjust": adj })));
+        app.editor.mutate_gesture(|p| p.update_clip(&cid, json!({ "adjust": adj })));
         app.sync_engine();
     }
     if let Some(g) = geo {
         let cid = id.clone();
-        app.editor.mutate_silent(|p| p.update_clip(&cid, g));
+        app.editor.mutate_gesture(|p| p.update_clip(&cid, g));
         app.sync_engine();
     }
     ui.add_space(4.0);

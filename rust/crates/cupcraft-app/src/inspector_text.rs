@@ -109,7 +109,7 @@ pub(crate) fn apply(app: &mut CupApp, id: &str, e: Edit) {
         let audio = patch.as_object().is_some_and(|o| {
             o.keys().any(|k| !matches!(k.as_str(), "text" | "x" | "y" | "scale" | "rotate" | "opacity" | "fadeIn" | "fadeOut" | "filter" | "adjust" | "extra" | "keyframes" | "transition" | "transitionDuration" | "blend"))
         });
-        app.editor.mutate_silent(|p| p.update_clip(id, patch));
+        app.editor.mutate_gesture(|p| p.update_clip(id, patch));
         if audio {
             app.sync_engine();
         }

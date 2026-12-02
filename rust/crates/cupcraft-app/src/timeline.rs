@@ -1315,7 +1315,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                 if cur.is_some_and(|c| (c - d).abs() < 1e-6) {
                     // Sin cambios: nada que tocar este fotograma.
                 } else {
-                app.editor.mutate_silent(move |p| {
+                app.editor.mutate_gesture(move |p| {
                     let fades = p
                         .find_clip(&id)
                         .and_then(|(_, c)| c.extra.get("transition").and_then(Value::as_str))

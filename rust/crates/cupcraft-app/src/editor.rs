@@ -961,7 +961,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                             }
                         }
                         let (nx, ny) = (nx.clamp(-5000.0, 5000.0), ny.clamp(-5000.0, 5000.0));
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 // Con fotogramas clave, arrastrar crea/actualiza el del cursor.
                                 kf::write_value(c, "x", ph_t, nx);
@@ -971,7 +971,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                     }
                     DragKind::Scale { d0, s0 } => {
                         let ns = (s0 * (pt.distance(center) / d0) as f64).clamp(0.01, 20.0);
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 kf::write_value(c, "scale", ph_t, ns);
                             }
@@ -980,7 +980,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                     DragKind::ScaleXY { d0, sx0, sy0 } => {
                         let f = (pt.distance(center) / d0) as f64;
                         let (nx, ny) = ((sx0 * f).clamp(0.01, 20.0), (sy0 * f).clamp(0.01, 20.0));
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 kf::write_value(c, "scaleX", ph_t, nx);
                                 kf::write_value(c, "scaleY", ph_t, ny);
@@ -992,7 +992,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                         let dist = (if axis == 0 { l.x } else { l.y }).abs();
                         let ns = (s0 * (dist / d0) as f64).clamp(0.01, 20.0);
                         let prop = if axis == 0 { "scaleX" } else { "scaleY" };
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 kf::write_value(c, prop, ph_t, ns);
                             }
@@ -1008,7 +1008,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                                 }
                             }
                         }
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 kf::write_value(c, "rotate", ph_t, nr);
                             }
@@ -1514,6 +1514,8 @@ fn text_ctrl(ui: &mut egui::Ui, label: &str, tip: &str) -> egui::Response {
 // ----------------------------------------------------------------------
 
 fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
+    let pointer_down = ctx.input(|i| i.pointer.any_down());
+    app.editor.gesture_tick(pointer_down);
     if ctx.egui_wants_keyboard_input() {
         return;
     }

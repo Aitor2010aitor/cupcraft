@@ -40,7 +40,11 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.14
+## 🆕 What's new in v0.4.12.15
+
+- **Chatterbox AI voice with voice cloning (optional)**: in Text → Text to speech you can now install [Chatterbox](https://github.com/resemble-ai/chatterbox) (MIT, runs 100% locally). It speaks Spanish, English, French, Portuguese, Italian and German, and can clone a voice from a ~10 s reference clip (only use voices you have the right to use). It needs Python 3.10–3.12 and downloads several GB (PyTorch + model) into its own environment; nothing is installed in your system Python. Voice styles still apply on top.
+
+## What's new in v0.4.12.14
 
 - **Text to speech works out of the box on macOS**: the voices built into macOS (Jorge, Mónica, Paulina, Diego…) now appear in the voice list with no download and no internet. Piper stays available as an optional download for more voices.
 - **New voice styles**: "Viral announcer (TikTok)" and "Classic robot", next to the existing Loquendo-like styles.

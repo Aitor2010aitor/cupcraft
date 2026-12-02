@@ -297,6 +297,12 @@ pub struct CupApp {
     pub tts_text: String,
     pub tts_voice: String,
     pub tts_speed: f32,
+    /// Usar Chatterbox (IA, clonación de voz) en lugar de Piper/voz del sistema.
+    pub tts_chatterbox: bool,
+    /// Audio de referencia (~10 s) de la voz a clonar; vacío = voz por defecto.
+    pub tts_cb_ref: String,
+    pub tts_cb_exag: f32,
+    pub tts_cb_lang: String,
     pub tts_busy: bool,
     /// Estilo de voz (`services::voices::STYLES`).
     pub tts_style: String,
@@ -403,6 +409,10 @@ impl CupApp {
             caption_karaoke_mode: "pop".to_string(),
             tts_text: String::new(),
             tts_voice: String::new(),
+            tts_chatterbox: false,
+            tts_cb_ref: String::new(),
+            tts_cb_exag: 0.5,
+            tts_cb_lang: "es".to_string(),
             tts_speed: 1.0,
             tts_busy: false,
             tts_style: "none".to_string(),
@@ -1218,8 +1228,15 @@ impl CupApp {
         let speed = self.tts_speed;
         let style = self.tts_style.clone();
         let store_path = self.store_path.clone();
+        let cb = self.tts_chatterbox.then(|| (self.tts_cb_lang.clone(), self.tts_cb_ref.trim().to_string(), self.tts_cb_exag));
         std::thread::spawn(move || {
-            let res = cupcraft_tts::generate(&Self::tts_root(), &text, &voice, speed)
+            let res = match cb {
+                Some((lang, r, exag)) => {
+                    let rp = std::path::PathBuf::from(&r);
+                    services::chatterbox::generate(&text, &lang, (!r.is_empty()).then_some(rp.as_path()), exag, 0.5)
+                }
+                None => cupcraft_tts::generate(&Self::tts_root(), &text, &voice, speed),
+            }
                 .and_then(|wav| services::voices::apply_style(wav, &style))
                 .and_then(|wav| {
                 let mut store = Store::open(&store_path).ok();
@@ -1240,6 +1257,22 @@ impl CupApp {
         std::thread::spawn(move || {
             let tx2 = tx.clone();
             let res = services::voices::install_piper(&move |m, p| {
+                let _ = tx2.send(JobMsg::VoiceProgress(m, p));
+            });
+            let _ = tx.send(JobMsg::VoiceInstalled(res));
+        });
+    }
+
+    /// Instala Chatterbox (entorno de Python + modelo; acción explícita del usuario).
+    pub fn install_chatterbox(&mut self) {
+        if self.voice_busy.is_some() {
+            return;
+        }
+        self.voice_busy = Some(("Preparando instalación…".into(), 0.0));
+        let tx = self.jobs_tx.clone();
+        std::thread::spawn(move || {
+            let tx2 = tx.clone();
+            let res = services::chatterbox::install(&move |m, p| {
                 let _ = tx2.send(JobMsg::VoiceProgress(m, p));
             });
             let _ = tx.send(JobMsg::VoiceInstalled(res));

@@ -861,8 +861,9 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     let v = voices(false);
     let available = v.get("available").and_then(|b| b.as_bool()).unwrap_or(false);
     let list: Vec<Value> = v.get("voices").and_then(|a| a.as_array()).cloned().unwrap_or_default();
-    let ready = available && !list.is_empty();
+    let ready = (available && !list.is_empty()) || (app.tts_chatterbox && crate::services::chatterbox::ready());
     let mut do_install_piper = false;
+    let mut do_install_chatterbox = false;
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(crate::i18n::tr("BETA")).size(10.5).strong().color(theme::ACCENT_INK).background_color(theme::ACCENT));
         hint(ui, "En pruebas: puede fallar o sonar raro.");
@@ -905,6 +906,41 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
                 }
             }
         });
+    }
+    section(ui, "Voz con IA (Chatterbox)");
+    if crate::services::chatterbox::ready() {
+        ui.checkbox(&mut app.tts_chatterbox, crate::i18n::tr("Usar Chatterbox (IA, clona voces)"));
+        if app.tts_chatterbox {
+            ui.horizontal_wrapped(|ui| {
+                for (code, label) in crate::services::chatterbox::LANGS {
+                    if chip(ui, label, app.tts_cb_lang == *code).clicked() {
+                        app.tts_cb_lang = code.to_string();
+                    }
+                }
+            });
+            hint(ui, "Para clonar una voz, elige un audio limpio de ~10 s (solo voces que tengas derecho a usar). Sin audio usa la voz por defecto. Tarda: carga el modelo en cada generación.");
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut app.tts_cb_ref).hint_text(crate::i18n::tr("Audio de referencia (opcional)")).desired_width(ui.available_width() - 90.0));
+                if secondary_button(ui, "Elegir…").clicked() {
+                    if let Some(p) = rfd::FileDialog::new().add_filter("Audio", &["wav", "mp3", "m4a", "flac", "ogg"]).pick_file() {
+                        app.tts_cb_ref = p.display().to_string();
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(crate::i18n::tr("Expresividad")).color(theme::MUTED));
+                ui.add(egui::Slider::new(&mut app.tts_cb_exag, 0.25..=1.5).step_by(0.05));
+            });
+        }
+    } else {
+        hint(ui, "Opcional y pesado: necesita Python 3.10–3.12 y descarga varios GB (PyTorch + modelo). Todo en local, gratis (licencia MIT). Puede clonar una voz a partir de un audio.");
+        if ui.add_enabled(app.voice_busy.is_none(), egui::Button::new(crate::i18n::tr("Instalar Chatterbox"))).clicked() {
+            do_install_chatterbox = true;
+        }
+        if let Some((msg, p)) = &app.voice_busy {
+            hint(ui, msg);
+            ui.add(egui::ProgressBar::new(*p));
+        }
     }
     section(ui, "Texto");
     ui.add(egui::TextEdit::multiline(&mut app.tts_text).hint_text(crate::i18n::tr("Escribe lo que quieres que se lea")).desired_rows(4).desired_width(f32::INFINITY));
@@ -970,6 +1006,9 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     }
     if do_install_piper {
         app.install_piper();
+    }
+    if do_install_chatterbox {
+        app.install_chatterbox();
     }
 }
 

@@ -11,6 +11,7 @@
 //! * `export`  — hilo de exportación con progreso y cancelación.
 
 pub mod ai_local;
+pub mod chatterbox;
 pub mod compose;
 pub mod preview_comp;
 pub mod export;

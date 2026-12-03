@@ -75,8 +75,70 @@ struct TlState {
     trans_move: Option<(String, f32)>,
     /// Clip sobre el que se abrió el menú de clic derecho.
     ctx_clip: Option<String>,
-    /// Portapapeles de clips (Copiar / Cortar / Pegar del menú).
-    clipboard: Option<Clip>,
+}
+
+/// Texto que se deja en el portapapeles del sistema al copiar un clip: así
+/// Ctrl+V llega como evento de pegar aunque el portapapeles estuviera vacío.
+pub(crate) const CLIP_MARK: &str = "cupcraft:clip:";
+
+/// Saca la selección múltiple de la línea de tiempo (queda vacía) junto con
+/// el clip seleccionado: lo que hay que borrar con Supr.
+pub(crate) fn take_selection(ctx: &egui::Context, app: &CupApp) -> Vec<String> {
+    let mut st = load_state(ctx);
+    let mut ids = std::mem::take(&mut st.multi);
+    store_state(ctx, st);
+    if let Some(id) = app.editor.selection().map(str::to_string) {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+impl CupApp {
+    /// Borra varios clips de una vez (un solo paso de deshacer).
+    pub fn delete_clips(&mut self, ids: Vec<String>) {
+        if ids.is_empty() {
+            return;
+        }
+        let n = ids.len();
+        self.mutate_project(move |p| {
+            for id in &ids {
+                p.remove_clip(id);
+            }
+        });
+        self.editor.select(None);
+        self.save_current();
+        self.toast(if n == 1 { "Clip eliminado".to_string() } else { format!("{n} clips eliminados") });
+    }
+
+    /// Copia (o corta) un clip al portapapeles de clips.
+    pub fn copy_clip(&mut self, ctx: &egui::Context, id: &str, cut: bool) -> bool {
+        let Some((track, clip)) = self.editor.project().and_then(|p| p.find_clip(id)).map(|(t, c)| (t.id.clone(), c.clone())) else {
+            return false;
+        };
+        ctx.copy_text(format!("{CLIP_MARK}{}", clip.name));
+        self.clip_clipboard = Some((clip, track));
+        if cut {
+            let id = id.to_string();
+            self.mutate_project(|p| p.remove_clip(&id));
+            self.editor.select(None);
+            self.save_current();
+        }
+        self.toast(if cut { "Clip cortado" } else { "Clip copiado" });
+        true
+    }
+
+    /// Pega el clip copiado en el cabezal (en su pista si está libre).
+    pub fn paste_clip(&mut self) -> bool {
+        let Some((clip, track)) = self.clip_clipboard.clone() else { return false };
+        let at = self.playhead;
+        let Some(id) = self.mutate_project(|p| p.paste_clip(&clip, at, Some(&track))).flatten() else { return false };
+        self.editor.select(Some(id));
+        self.save_current();
+        self.toast("Clip pegado");
+        true
+    }
 }
 
 /// Clip de vídeo/imagen cuyo inicio (corte) queda más cerca de `t`.
@@ -423,17 +485,7 @@ fn toolbar(ui: &mut egui::Ui, app: &mut CupApp, st: &mut TlState, project: &Proj
                 ids.push(id);
             }
         }
-        if !ids.is_empty() {
-            let n = ids.len();
-            app.editor.mutate(move |p| {
-                for id in &ids {
-                    p.remove_clip(id);
-                }
-            });
-            app.editor.select(None);
-            app.save_current();
-            app.toast(if n == 1 { "Clip eliminado".to_string() } else { format!("{n} clips eliminados") });
-        }
+        app.delete_clips(ids);
     }
     tl_sep(ui);
     if tl_btn(ui, "rotate", 16.0, "Girar 90°", true, false, BtnStyle::Plain) {
@@ -1139,9 +1191,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
         }
     }
     let mut menu_act: Option<&'static str> = None;
-    if st.ctx_clip.is_some() || st.clipboard.is_some() {
+    if st.ctx_clip.is_some() || app.clip_clipboard.is_some() {
         let has_clip = st.ctx_clip.is_some();
-        let can_paste = st.clipboard.is_some();
+        let can_paste = app.clip_clipboard.is_some();
         let is_video = st
             .ctx_clip
             .as_deref()
@@ -1170,42 +1222,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
         let id = st.ctx_clip.clone();
         match (act, id) {
             ("copy", Some(id)) | ("cut", Some(id)) => {
-                st.clipboard = project.find_clip(&id).map(|(_, c)| c.clone());
-                if act == "cut" {
-                    app.editor.mutate(|p| p.remove_clip(&id));
-                    app.editor.select(None);
-                    app.save_current();
-                }
-                app.toast(if act == "cut" { "Clip cortado" } else { "Clip copiado" });
+                app.copy_clip(ui.ctx(), &id, act == "cut");
             }
             ("paste", _) => {
-                if let Some(mut clip) = st.clipboard.clone() {
-                    let at = app.playhead;
-                    clip.id = cupcraft_core::new_id("clip");
-                    let target = st.ctx_clip.as_deref().and_then(|i| project.find_clip(i)).map(|(t, _)| t.id.clone());
-                    let new_id = clip.id.clone();
-                    let move_id = new_id.clone();
-                    app.editor.mutate(move |p| {
-                        let kind = clip.kind;
-                        let tid = target
-                            .filter(|t| p.track(t).is_some_and(|tr| !tr.locked))
-                            .or_else(|| p.tracks.iter().find(|t| !t.locked && match (kind, t.kind) {
-                                (ClipKind::Audio, TrackType::Audio) | (ClipKind::Text, TrackType::Text) => true,
-                                (ClipKind::Audio, _) | (ClipKind::Text, _) => false,
-                                (_, k) => matches!(k, TrackType::Video | TrackType::Overlay),
-                            }).map(|t| t.id.clone()));
-                        if let Some(tid) = tid {
-                            if let Some(tr) = p.track_mut(&tid) {
-                                clip.start = at.max(0.0);
-                                tr.clips.push(clip);
-                            }
-                            p.move_clip(&move_id, Some(at.max(0.0)), None);
-                        }
-                    });
-                    app.editor.select(Some(new_id));
-                    app.save_current();
-                    app.toast("Clip pegado");
-                }
+                app.paste_clip();
             }
             ("dup", Some(id)) => {
                 if let Some(Some(did)) = app.editor.mutate(|p| p.duplicate_clip(&id)) {
@@ -1215,11 +1235,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                 }
             }
             ("del", Some(id)) => {
-                app.editor.mutate(|p| p.remove_clip(&id));
-                app.editor.select(None);
+                // Si el clip forma parte de una selección múltiple, se borra toda.
+                let mut ids = if st.multi.contains(&id) { std::mem::take(&mut st.multi) } else { Vec::new() };
                 st.multi.clear();
-                app.save_current();
-                app.toast("Clip eliminado");
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+                app.delete_clips(ids);
             }
             ("split", Some(id)) => {
                 let ph = app.playhead;

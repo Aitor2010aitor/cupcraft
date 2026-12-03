@@ -282,6 +282,8 @@ pub struct CupApp {
     pub selected_text_style: Option<String>,
     pub sticker_group: usize,
     pub sticker_search: String,
+    /// Clip copiado con Ctrl+C / Cortar (y la pista de la que salió).
+    pub clip_clipboard: Option<(cupcraft_core::Clip, String)>,
     pub effect_group: u8,
     pub effect_search: String,
     pub transition_category: String,
@@ -396,6 +398,7 @@ impl CupApp {
             selected_text_style: None,
             sticker_group: 0,
             sticker_search: String::new(),
+            clip_clipboard: None,
             effect_group: 0,
             effect_search: String::new(),
             transition_category: "Todos".to_string(),

@@ -1557,6 +1557,31 @@ fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
         app.toast("Dividido");
         return;
     }
+    // Ctrl+C / Ctrl+X / Ctrl+V: egui no los entrega como teclas sino como
+    // eventos de copiar, cortar y pegar.
+    let (copy, cut, paste) = ctx.input(|i| {
+        let mut r = (false, false, false);
+        for e in &i.events {
+            match e {
+                egui::Event::Copy => r.0 = true,
+                egui::Event::Cut => r.1 = true,
+                egui::Event::Paste(t) if t.starts_with(crate::timeline::CLIP_MARK) || app.clip_clipboard.is_some() => r.2 = true,
+                egui::Event::PasteImage(_) => r.2 = true,
+                _ => {}
+            }
+        }
+        r
+    });
+    if copy || cut {
+        if let Some(id) = app.editor.selection().map(str::to_string) {
+            app.copy_clip(ctx, &id, cut);
+        }
+        return;
+    }
+    if paste {
+        app.paste_clip();
+        return;
+    }
     if ctrl && pressed(Key::D) {
         if let Some(id) = app.editor.selection().map(str::to_string) {
             if let Some(did) = app.mutate_project(|p| p.duplicate_clip(&id)).flatten() {
@@ -1603,13 +1628,9 @@ fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
         }
     }
     if pressed(Key::Delete) || pressed(Key::Backspace) {
-        if let Some(id) = app.editor.selection().map(str::to_string) {
-            app.mutate_project(|p| {
-                p.remove_clip(&id);
-            });
-            app.editor.select(None);
-            app.toast("Clip eliminado");
-        }
+        // Todos los clips seleccionados (selección múltiple incluida), igual que la papelera.
+        let ids = crate::timeline::take_selection(ctx, app);
+        app.delete_clips(ids);
     }
     if pressed(Key::M) {
         let ph = app.playhead;

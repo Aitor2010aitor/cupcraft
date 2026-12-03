@@ -121,6 +121,37 @@ impl Project {
     }
 
     /// Elimina un clip por id.
+    /// Pega una copia de `clip` en `at`: en la pista `prefer` si ese tramo está
+    /// libre; si no, en otra pista del mismo tipo libre; si no, en una nueva.
+    /// Devuelve el id del clip pegado.
+    pub fn paste_clip(&mut self, clip: &Clip, at: f64, prefer: Option<&str>) -> Option<String> {
+        let start = at.max(0.0);
+        let dur = clip.duration.max(0.01);
+        let kind = prefer
+            .and_then(|id| self.track(id))
+            .map(|t| t.kind)
+            .unwrap_or(match clip.kind {
+                ClipKind::Audio => TrackType::Audio,
+                ClipKind::Text => TrackType::Text,
+                ClipKind::Video => TrackType::Video,
+                _ => TrackType::Overlay,
+            });
+        let free = |t: &Track| !t.locked && t.clips.iter().all(|c| c.end() <= start + 1e-6 || c.start >= start + dur - 1e-6);
+        let track_id = match prefer.and_then(|id| self.track(id)).filter(|t| free(t)) {
+            Some(t) => t.id.clone(),
+            None => match self.tracks.iter().find(|t| t.kind == kind && free(t)) {
+                Some(t) => t.id.clone(),
+                None => self.add_track(kind),
+            },
+        };
+        let mut copy = clip.clone();
+        copy.id = new_id("clip");
+        copy.start = start;
+        let id = copy.id.clone();
+        self.track_mut(&track_id)?.clips.push(copy);
+        Some(id)
+    }
+
     pub fn remove_clip(&mut self, clip_id: &str) -> bool {
         for track in &mut self.tracks {
             let before = track.clips.len();
@@ -966,6 +997,24 @@ mod tests {
         p.add_media_clip(None, ClipKind::Audio, "cancion.mp3", 10.0, None, None);
         assert_eq!(p.tracks[2].clips.len(), 1);
         assert!(p.tracks[1].clips.is_empty());
+    }
+
+    #[test]
+    fn paste_goes_to_free_track() {
+        let mut p = Project::new("Demo");
+        let a = p.add_track(TrackType::Audio);
+        let clip = make_clip(ClipKind::Audio, "voz", 0.0, 4.0);
+        p.track_mut(&a).unwrap().clips.push(clip.clone());
+        // Encima del original: va a otra pista de audio nueva.
+        let c1 = p.paste_clip(&clip, 1.0, Some(&a)).unwrap();
+        let (t1, k1) = p.find_clip(&c1).unwrap();
+        assert_ne!(t1.id, a);
+        assert_eq!(t1.kind, TrackType::Audio);
+        assert_eq!(k1.start, 1.0);
+        assert_ne!(c1, clip.id);
+        // Tramo libre: se queda en la misma pista.
+        let c2 = p.paste_clip(&clip, 10.0, Some(&a)).unwrap();
+        assert_eq!(p.find_clip(&c2).unwrap().0.id, a);
     }
 
     #[test]

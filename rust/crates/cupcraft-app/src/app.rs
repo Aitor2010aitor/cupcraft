@@ -148,6 +148,7 @@ pub enum Modal {
     CapCut,
     Export,
     SaveAdjust { name: String },
+    SaveFilter { name: String },
     /// Al cerrar la app con un proyecto abierto: ¿guardar? (`naming` = paso de elegir nombre).
     QuitSave { naming: bool, name: String },
 }
@@ -248,6 +249,8 @@ pub struct CupApp {
     pub last_tick: f64,
     pub zoom: f64,
     pub snap: bool,
+    /// La aguja se pega al inicio y final de los clips al arrastrarla.
+    pub snap_playhead: bool,
     pub tool_mode: ToolMode,
     pub mcp: Option<crate::mcp::Mcp>,
     pub updater: services::updater::Updater,
@@ -271,11 +274,17 @@ pub struct CupApp {
     pub title_buf: String,
     pub media_filter: u8, // 0 todo, 1 video, 2 imagen, 3 audio
     pub media_search: String,
+    /// Origen del panel Medios: 0 proyecto, 1 mi biblioteca, 2 favoritos.
+    pub media_source: u8,
     pub audio_search: String,
+    pub sfx_search: String,
+    pub sfx_cat: String,
     pub filter_category: Option<String>,
     pub filter_query: String,
     pub adjust_cat: String,
     pub custom_adjusts: Vec<Value>,
+    /// Filtros guardados por el usuario (filtro + ajuste), en `custom_filters.json`.
+    pub custom_filters: Vec<Value>,
     pub text_tab: u8, // 0 estilos, 1 burbujas, 2 efectos, 3 texto a voz
     pub text_search: String,
     pub text_content: String,
@@ -284,6 +293,8 @@ pub struct CupApp {
     pub sticker_search: String,
     /// Clip copiado con Ctrl+C / Cortar (y la pista de la que salió).
     pub clip_clipboard: Option<(cupcraft_core::Clip, String)>,
+    /// Atributos copiados con Ctrl+Shift+C (campos JSON del clip).
+    pub attr_clipboard: Option<serde_json::Map<String, Value>>,
     pub effect_group: u8,
     pub effect_search: String,
     pub transition_category: String,
@@ -370,6 +381,7 @@ impl CupApp {
             last_tick: now_secs(),
             zoom: 1.0,
             snap: true,
+            snap_playhead: true,
             tool_mode: ToolMode::Select,
             mcp: None,
             updater: services::updater::Updater::start(&cc.egui_ctx),
@@ -387,11 +399,15 @@ impl CupApp {
             title_buf: String::new(),
             media_filter: 0,
             media_search: String::new(),
+            media_source: 0,
             audio_search: String::new(),
+            sfx_search: String::new(),
+            sfx_cat: String::new(),
             filter_category: None,
             filter_query: String::new(),
             adjust_cat: "Básicos".to_string(),
             custom_adjusts: load_custom_adjusts(),
+            custom_filters: load_json_list("custom_filters.json"),
             text_tab: 0,
             text_search: String::new(),
             text_content: "Tu título aquí".to_string(),
@@ -399,6 +415,7 @@ impl CupApp {
             sticker_group: 0,
             sticker_search: String::new(),
             clip_clipboard: None,
+            attr_clipboard: None,
             effect_group: 0,
             effect_search: String::new(),
             transition_category: "Todos".to_string(),
@@ -779,6 +796,7 @@ impl CupApp {
         let now = now_secs();
         self.poll_jobs(ctx);
         self.poll_mcp(ctx);
+        crate::panels::poll_music(self, ctx);
         if self.playing {
             let has_out = self.audio_engine.as_ref().map(|e| e.has_output() && e.is_playing.load(std::sync::atomic::Ordering::Relaxed)).unwrap_or(false);
             if has_out {
@@ -1158,7 +1176,9 @@ impl CupApp {
     /// en un hilo aparte; mientras llega, devuelve `None` y el visor pinta las
     /// capas por su cuenta. Al reproducir baja a 360p para ir fluido.
     pub fn preview_composite(&mut self, ctx: &egui::Context, project: &Project, t: f64) -> Option<egui::TextureId> {
-        let h = if self.playing { 360 } else { 540 };
+        // La calidad de la vista previa también reduce el compositor (más fps en equipos lentos).
+        let qf = [1.0_f32, 0.75, 0.5, 0.33][self.preview_quality.min(3) as usize];
+        let h = ((if self.playing { 360.0 } else { 540.0 }) * qf).round().max(120.0) as u32;
         let mut comp = self.preview_comp.take().unwrap_or_else(|| services::preview_comp::PreviewComp::new(ctx));
         let id = comp.frame(ctx, project, t, h, || {
             let mut paths = HashMap::new();
@@ -1455,6 +1475,14 @@ impl CupApp {
         }
     }
 
+    pub fn save_custom_filters(&mut self) {
+        let path = app_dir().join("custom_filters.json");
+        let _ = std::fs::create_dir_all(app_dir());
+        if let Err(e) = std::fs::write(&path, serde_json::to_string_pretty(&self.custom_filters).unwrap_or_default()) {
+            self.log(LogKind::Error, format!("No se pudieron guardar los filtros: {e}"));
+        }
+    }
+
     /// Espacio usado por el almacenamiento local (base de datos + caché).
     pub fn storage_bytes(&self) -> u64 {
         dir_size(&app_dir())
@@ -1530,6 +1558,13 @@ pub fn app_dir() -> PathBuf {
 
 fn store_path() -> PathBuf {
     app_dir().join("store.sqlite")
+}
+
+fn load_json_list(file: &str) -> Vec<Value> {
+    std::fs::read_to_string(app_dir().join(file))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Vec<Value>>(&t).ok())
+        .unwrap_or_default()
 }
 
 fn load_custom_adjusts() -> Vec<Value> {

@@ -40,7 +40,29 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.17
+## 🆕 What's new in v0.4.12.18
+
+A big update inspired by CapCut's editing workflow:
+
+- **Shapes**: rectangle, circle, triangle, line, arrow, star and polygon with editable points. Each shape has fill, border, corner radius and perspective, and its size can be animated with keyframes. Shapes are exported like any other layer.
+- **Timeline and shortcuts**:
+  - a stereo decibel meter next to the timeline;
+  - the playhead snaps to clip edges, markers and the start (it can be turned off from the toolbar);
+  - you can zoom the preview with the mouse wheel;
+  - Ctrl+Shift+C / Ctrl+Shift+V copy and paste a clip's attributes (filter, adjustments, effect, mask, transform, animations, speed, volume) onto the selected clips;
+  - Tab / Shift+Tab switch between resource panels;
+  - Ctrl+E opens Export, Ctrl+N starts a new project, Ctrl+F toggles full screen, Ctrl+Alt+Q goes back to editing and Ctrl+Q quits.
+- **My filters**: save the current clip's filter and adjustments as your own preset (the "Mine" tab in Filters) and reuse it in any project.
+- **48 popular looks**: a new "Popular" filter category with looks such as Vivid HD, B&W Cinema, Dark 4K, Teal & Orange and Golden Hour, among others.
+- **Christmas text templates**: 15 new text styles for Christmas and New Year.
+- **More fonts**: the font picker has a "More fonts on DaFont" button and a "Refresh fonts" button, so a font you've just installed shows up without restarting.
+- **Sound effects library**: import your own sound effects. Each subfolder of the `sfx` folder becomes a category, and the effects can be searched and added to the playhead with one click.
+- **My library and favorites**: the Media panel has "Project", "My library" and "★ Favorites" tabs.
+  - Photos, videos and audio saved to your library (the `library` folder inside the data folder) are available in every project.
+  - Right-click any media to save it to your library or to add it to your favorites.
+- **Royalty-free music**: 10 original tracks are built into the Audio panel: lo-fi, pop, ambient, epic, electronic, chiptune, corporate, hip hop, romantic and suspense. They are composed and synthesized by cupcraft itself, so you can use them on YouTube and social media without copyright claims. Each track is created the first time you use it and then kept in the `music` folder.
+
+## What's new in v0.4.12.17
 
 - **Copy and paste clips with the keyboard**: Ctrl+C, Ctrl+X and Ctrl+V now work on the timeline (before, they only worked from the right-click menu). The pasted clip goes to the playhead, on the same track if that spot is free, or on another track (a new one if needed) so it never covers another clip.
 - **Fixed: Delete only removed one clip of a multiple selection**: the Delete / Backspace key and the right-click "Delete" now remove every selected clip, like the trash button, and one Ctrl+Z brings them all back.

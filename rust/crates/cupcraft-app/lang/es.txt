@@ -216,3 +216,196 @@ Chatterbox eliminado
 Voz eliminada
 Motor de voz eliminado
 Modelo Whisper eliminado
+Efectos de sonido
+Importar efectos
+Efectos importados:
+No se pudieron importar los efectos
+Actualizar
+Buscar efectos de sonido
+No hay efectos que coincidan.
+Aún no tienes efectos de sonido: pulsa «Importar efectos» o copia audios en la carpeta (cada subcarpeta es una categoría).
+Tristes e incómodos
+Golpes e impactos
+Graciosos
+Cámara
+Pops y clics
+Notificaciones
+Videojuegos
+Contadores y tiempo
+Otros
+Mis efectos
+Imán de la aguja (se pega al inicio y final de los clips)
+Imán de la aguja activado
+Imán de la aguja desactivado
+Nivel de audio (dB)
+Atributos copiados
+Atributos pegados
+Copia antes los atributos de un clip (Ctrl+Shift+C)
+Zoom de la vista previa (rueda del ratón)
+Pantalla completa (Ctrl+F)
+Copiar, cortar y pegar clips
+Copiar atributos
+Pegar atributos
+Importar archivos multimedia
+Nuevo proyecto
+Cambiar el panel de los materiales
+Volver a la edición
+Salir
+Pantalla completa
+Salir de pantalla completa
+Selecciona un clip primero
+Rectángulo
+Círculo
+Triángulo
+Línea
+Flecha
+Estrella
+Polígono
+Forma
+Formas
+Redondeo
+Relleno
+Color de relleno
+Opacidad del relleno
+Color del borde
+Grosor del borde
+Perspectiva
+Perspectiva horizontal
+Perspectiva vertical
+Puntos
+Lados
+Quitar punto
++ Añadir punto
+Forma añadida
+Forma añadida: {}
+Añade una forma y edita su relleno, borde, perspectiva y puntos en el panel de la derecha.
+Inclina la forma hacia dentro o hacia fuera. Pulsa el rombo para animarla con fotogramas clave.
+Las coordenadas van de -50 % a 50 % del ancho y el alto de la forma.
+Míos
+Populares
+Navidad
+Guardar filtro
+Nombre del filtro
+Filtro
+Filtro guardado: {label}
+Guardar filtro actual
+Eliminar filtro
+Guardar como mi filtro
+Guarda el filtro y el ajuste del clip para reutilizarlos en cualquier proyecto.
+Aplica un filtro y retoca el ajuste; luego pulsa + para guardarlo y reutilizarlo en cualquier proyecto.
+Más fuentes en DaFont ↗
+Descarga una fuente, instálala y pulsa «Actualizar fuentes».
+Actualizar fuentes
+Vívido HD
+Cine en B/N
+4K oscuro
+Amarillo oscuro
+HD nítido
+Azul y naranja
+Melancólico
+Hora dorada
+Taquillazo
+Cine desértico
+Verde digital
+Ciudad nocturna
+Blanco limpio
+Luminoso
+Feed cálido
+Feed frío
+Color pop
+Película suave
+Contraste duro
+Tinta B/N
+B/N suave
+B/N luminoso
+Visión nocturna
+Térmico
+Negativo
+Crepúsculo morado
+Cereza
+Otoño
+Primavera
+Tropical
+Playa
+Selfie
+Piel luminosa
+Y2K
+Lomo
+Lavado
+Noventas
+Cine verdoso
+Hora azul
+Besado por el sol
+Terror
+Dramático
+Urbano
+Gamer
+Profesional
+Rosa eléctrico
+Acero
+Feliz Navidad
+¡Feliz Navidad!
+Navidad dorada
+Copos de nieve
+Felices fiestas
+FELICES FIESTAS
+Pino
+Bastón de caramelo
+Año nuevo
+¡Feliz Año Nuevo!
+Etiqueta navideña
+NAVIDAD
+Etiqueta verde
+Nochebuena elegante
+NOCHEBUENA
+Guirnalda
+Neón navideño
+Noche de paz
+Papá Noel
+¡Ho, ho, ho!
+Postal
+Con cariño en Navidad
+Cuenta atrás
+Proyecto
+Mi biblioteca
+★ Favoritos
+Guardar en mi biblioteca
+Añadir a favoritos
+Quitar de favoritos
+Añadido a favoritos
+Quitado de favoritos
+No se encontró el archivo del medio
+Guardado en tu biblioteca
+No se pudo guardar en la biblioteca
+Añadir a mi biblioteca
+Archivos añadidos a tu biblioteca:
+Aún no tienes favoritos: haz clic derecho en un medio y elige «Añadir a favoritos».
+Tu biblioteca está vacía. Lo que guardes aquí estará disponible en todos tus proyectos.
+Clic para añadir a la línea de tiempo
+Quitar de mi biblioteca
+Quitado de tu biblioteca
+Música libre de derechos
+Música original creada por CupCraft: úsala gratis en YouTube y redes sin reclamaciones de copyright.
+Creando la pista…
+Se crea en unos segundos y se añade a la línea de tiempo
+No se pudo crear la pista
+Tarde tranquila
+Días de sol
+Horizonte
+Leyenda
+Neón
+Píxel
+Impulso
+Calle
+Contigo
+Sombras
+Lo-fi
+Pop
+Ambiente
+Cine épico
+Electrónica
+Chiptune
+Corporativo
+Hip hop
+Romántico
+Suspense

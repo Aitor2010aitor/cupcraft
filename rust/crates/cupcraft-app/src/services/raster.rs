@@ -693,6 +693,9 @@ fn word_indices(body: &str, glyph_count: usize) -> Option<Vec<usize>> {
 /// Rasteriza un sticker de emoji/texto con las capas de color COLR/CPAL de
 /// Segoe UI Emoji (emoji a todo color, igual que en el navegador).
 pub fn render_sticker(sticker: &Value, scale: f32) -> Option<Pixmap> {
+    if sticker.get("shapeKind").is_some() {
+        return crate::shapes::render(sticker, scale);
+    }
     let content = sticker
         .get("content")
         .or_else(|| sticker.get("emoji"))

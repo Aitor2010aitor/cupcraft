@@ -216,3 +216,196 @@ Chatterbox gelöscht
 Stimme gelöscht
 Sprach-Engine gelöscht
 Whisper-Modell gelöscht
+Soundeffekte
+Effekte importieren
+Importierte Effekte:
+Effekte konnten nicht importiert werden
+Aktualisieren
+Soundeffekte suchen
+Keine passenden Effekte.
+Du hast noch keine Soundeffekte: Klicke auf „Effekte importieren“ oder kopiere Audiodateien in den Ordner (jeder Unterordner ist eine Kategorie).
+Traurig & peinlich
+Schläge & Einschläge
+Lustig
+Kamera
+Pops & Klicks
+Benachrichtigungen
+Videospiele
+Zähler & Zeit
+Andere
+Meine Effekte
+Abspielkopf-Magnet (rastet an Clipanfang und -ende ein)
+Abspielkopf-Magnet an
+Abspielkopf-Magnet aus
+Audiopegel (dB)
+Attribute kopiert
+Attribute eingefügt
+Kopiere zuerst die Attribute eines Clips (Strg+Umschalt+C)
+Vorschau-Zoom (Mausrad)
+Vollbild (Strg+F)
+Clips kopieren, ausschneiden und einfügen
+Attribute kopieren
+Attribute einfügen
+Medien importieren
+Neues Projekt
+Material-Bereich wechseln
+Zurück zur Bearbeitung
+Beenden
+Vollbild
+Vollbild beenden
+Wähle zuerst einen Clip aus
+Rechteck
+Kreis
+Dreieck
+Linie
+Pfeil
+Stern
+Polygon
+Form
+Formen
+Eckenradius
+Füllung
+Füllfarbe
+Deckkraft der Füllung
+Rahmenfarbe
+Rahmenstärke
+Perspektive
+Horizontale Perspektive
+Vertikale Perspektive
+Punkte
+Seiten
+Punkt entfernen
++ Punkt hinzufügen
+Form hinzugefügt
+Form hinzugefügt: {}
+Füge eine Form hinzu und bearbeite Füllung, Rahmen, Perspektive und Punkte im rechten Bereich.
+Neige die Form nach innen oder außen. Klicke auf die Raute, um sie mit Keyframes zu animieren.
+Die Koordinaten reichen von -50 % bis 50 % der Breite und Höhe der Form.
+Meine
+Beliebt
+Weihnachten
+Filter speichern
+Filtername
+Filter
+Filter gespeichert: {label}
+Aktuellen Filter speichern
+Filter löschen
+Als meinen Filter speichern
+Speichert Filter und Anpassungen des Clips, um sie in jedem Projekt wiederzuverwenden.
+Wende einen Filter an und passe die Einstellungen an; drücke dann +, um ihn zu speichern und in jedem Projekt zu nutzen.
+Mehr Schriften auf DaFont ↗
+Lade eine Schrift herunter, installiere sie und drücke „Schriften aktualisieren“.
+Schriften aktualisieren
+Lebendig HD
+S/W-Kino
+Dunkles 4K
+Dunkelgelb
+Scharfes HD
+Blau und Orange
+Melancholisch
+Goldene Stunde
+Blockbuster
+Wüstenkino
+Digitalgrün
+Nachtstadt
+Sauberes Weiß
+Hell
+Warmer Feed
+Kühler Feed
+Farbknall
+Sanfter Film
+Harter Kontrast
+Tinte S/W
+Sanftes S/W
+Helles S/W
+Nachtsicht
+Wärmebild
+Negativ
+Lila Dämmerung
+Kirsche
+Herbst
+Frühling
+Tropisch
+Strand
+Selfie
+Strahlende Haut
+Y2K
+Lomo
+Verwaschen
+Neunziger
+Grünliches Kino
+Blaue Stunde
+Sonnengeküsst
+Horror
+Dramatisch
+Urban
+Gamer
+Professionell
+Elektrisches Pink
+Stahl
+Frohe Weihnachten
+Frohe Weihnachten!
+Goldene Weihnacht
+Schneeflocken
+Frohe Feiertage
+FROHE FEIERTAGE
+Tanne
+Zuckerstange
+Neujahr
+Frohes neues Jahr!
+Weihnachtsetikett
+WEIHNACHTEN
+Grünes Etikett
+Eleganter Heiligabend
+HEILIGABEND
+Girlande
+Weihnachtsneon
+Stille Nacht
+Weihnachtsmann
+Ho, ho, ho!
+Grußkarte
+Mit Liebe zu Weihnachten
+Countdown
+Projekt
+Meine Bibliothek
+★ Favoriten
+In meiner Bibliothek speichern
+Zu Favoriten hinzufügen
+Aus Favoriten entfernen
+Zu Favoriten hinzugefügt
+Aus Favoriten entfernt
+Mediendatei nicht gefunden
+In deiner Bibliothek gespeichert
+Speichern in der Bibliothek fehlgeschlagen
+Zu meiner Bibliothek hinzufügen
+Zur Bibliothek hinzugefügte Dateien:
+Noch keine Favoriten: Rechtsklick auf ein Medium und „Zu Favoriten hinzufügen“ wählen.
+Deine Bibliothek ist leer. Was du hier speicherst, steht in allen Projekten zur Verfügung.
+Klicken, um zur Zeitleiste hinzuzufügen
+Aus meiner Bibliothek entfernen
+Aus deiner Bibliothek entfernt
+Lizenzfreie Musik
+Originalmusik von CupCraft: kostenlos auf YouTube und in sozialen Netzwerken nutzbar, ohne Urheberrechtsansprüche.
+Track wird erstellt…
+Wird in wenigen Sekunden erstellt und zur Zeitleiste hinzugefügt
+Track konnte nicht erstellt werden
+Ruhiger Nachmittag
+Sonnige Tage
+Horizont
+Legende
+Neon
+Pixel
+Schwung
+Straße
+Mit dir
+Schatten
+Lo-fi
+Pop
+Ambient
+Epischer Film
+Elektronisch
+Chiptune
+Corporate
+Hip-Hop
+Romantisch
+Spannung

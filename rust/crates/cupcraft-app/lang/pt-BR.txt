@@ -216,3 +216,196 @@ Chatterbox excluído
 Voz excluída
 Motor de voz excluído
 Modelo Whisper excluído
+Efeitos sonoros
+Importar efeitos
+Efeitos importados:
+Não foi possível importar os efeitos
+Atualizar
+Buscar efeitos sonoros
+Nenhum efeito corresponde.
+Você ainda não tem efeitos sonoros: clique em “Importar efeitos” ou copie áudios para a pasta (cada subpasta é uma categoria).
+Tristes e constrangedores
+Golpes e impactos
+Engraçados
+Câmera
+Pops e cliques
+Notificações
+Videogames
+Contadores e tempo
+Outros
+Meus efeitos
+Ímã do cursor (gruda no início e no fim dos clipes)
+Ímã do cursor ativado
+Ímã do cursor desativado
+Nível de áudio (dB)
+Atributos copiados
+Atributos colados
+Copie antes os atributos de um clipe (Ctrl+Shift+C)
+Zoom da pré-visualização (roda do mouse)
+Tela cheia (Ctrl+F)
+Copiar, recortar e colar clipes
+Copiar atributos
+Colar atributos
+Importar mídia
+Novo projeto
+Trocar o painel de materiais
+Voltar à edição
+Sair
+Tela cheia
+Sair da tela cheia
+Selecione um clipe primeiro
+Retângulo
+Círculo
+Triângulo
+Linha
+Seta
+Estrela
+Polígono
+Forma
+Formas
+Arredondamento
+Preenchimento
+Cor de preenchimento
+Opacidade do preenchimento
+Cor da borda
+Espessura da borda
+Perspectiva
+Perspectiva horizontal
+Perspectiva vertical
+Pontos
+Lados
+Remover ponto
++ Adicionar ponto
+Forma adicionada
+Forma adicionada: {}
+Adicione uma forma e edite o preenchimento, a borda, a perspectiva e os pontos no painel à direita.
+Incline a forma para dentro ou para fora. Clique no losango para animá-la com quadros-chave.
+As coordenadas vão de -50% a 50% da largura e da altura da forma.
+Meus
+Populares
+Natal
+Salvar filtro
+Nome do filtro
+Filtro
+Filtro salvo: {label}
+Salvar filtro atual
+Excluir filtro
+Salvar como meu filtro
+Salva o filtro e o ajuste do clipe para reutilizá-los em qualquer projeto.
+Aplique um filtro e ajuste; depois toque em + para salvá-lo e reutilizá-lo em qualquer projeto.
+Mais fontes no DaFont ↗
+Baixe uma fonte, instale-a e toque em "Atualizar fontes".
+Atualizar fontes
+Vívido HD
+Cinema P&B
+4K escuro
+Amarelo escuro
+HD nítido
+Azul e laranja
+Melancólico
+Hora dourada
+Blockbuster
+Cinema deserto
+Verde digital
+Cidade noturna
+Branco limpo
+Luminoso
+Feed quente
+Feed frio
+Cor pop
+Filme suave
+Contraste forte
+Tinta P&B
+P&B suave
+P&B luminoso
+Visão noturna
+Térmico
+Negativo
+Crepúsculo roxo
+Cereja
+Outono
+Primavera
+Tropical
+Praia
+Selfie
+Pele luminosa
+Y2K
+Lomo
+Lavado
+Anos 90
+Cinema esverdeado
+Hora azul
+Beijado pelo sol
+Terror
+Dramático
+Urbano
+Gamer
+Profissional
+Rosa elétrico
+Aço
+Feliz Natal
+Feliz Natal!
+Natal dourado
+Flocos de neve
+Boas festas
+BOAS FESTAS
+Pinheiro
+Bengala doce
+Ano-Novo
+Feliz Ano-Novo!
+Etiqueta natalina
+NATAL
+Etiqueta verde
+Véspera de Natal elegante
+VÉSPERA DE NATAL
+Guirlanda
+Neon natalino
+Noite feliz
+Papai Noel
+Ho, ho, ho!
+Cartão
+Com carinho neste Natal
+Contagem regressiva
+Projeto
+Minha biblioteca
+★ Favoritos
+Salvar na minha biblioteca
+Adicionar aos favoritos
+Remover dos favoritos
+Adicionado aos favoritos
+Removido dos favoritos
+Arquivo de mídia não encontrado
+Salvo na sua biblioteca
+Não foi possível salvar na biblioteca
+Adicionar à minha biblioteca
+Arquivos adicionados à sua biblioteca:
+Ainda não há favoritos: clique com o botão direito numa mídia e escolha "Adicionar aos favoritos".
+Sua biblioteca está vazia. O que você salvar aqui ficará disponível em todos os seus projetos.
+Clique para adicionar à linha do tempo
+Remover da minha biblioteca
+Removido da sua biblioteca
+Música livre de direitos
+Música original criada pelo CupCraft: use grátis no YouTube e nas redes sem reivindicações de direitos autorais.
+Criando a faixa…
+É criada em poucos segundos e adicionada à linha do tempo
+Não foi possível criar a faixa
+Tarde tranquila
+Dias de sol
+Horizonte
+Lenda
+Neon
+Pixel
+Impulso
+Rua
+Com você
+Sombras
+Lo-fi
+Pop
+Ambiente
+Cinema épico
+Eletrônica
+Chiptune
+Corporativo
+Hip hop
+Romântico
+Suspense

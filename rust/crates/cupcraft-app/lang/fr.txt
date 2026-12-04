@@ -216,3 +216,196 @@ Chatterbox supprimé
 Voix supprimée
 Moteur de voix supprimé
 Modèle Whisper supprimé
+Effets sonores
+Importer des effets
+Effets importés :
+Impossible d'importer les effets
+Actualiser
+Rechercher des effets sonores
+Aucun effet correspondant.
+Vous n'avez pas encore d'effets sonores : cliquez sur « Importer des effets » ou copiez des fichiers audio dans le dossier (chaque sous-dossier est une catégorie).
+Tristes et gênants
+Coups et impacts
+Drôles
+Appareil photo
+Pops et clics
+Notifications
+Jeux vidéo
+Compteurs et temps
+Autres
+Mes effets
+Aimant de la tête de lecture (s'accroche au début et à la fin des clips)
+Aimant de la tête de lecture activé
+Aimant de la tête de lecture désactivé
+Niveau audio (dB)
+Attributs copiés
+Attributs collés
+Copiez d'abord les attributs d'un clip (Ctrl+Maj+C)
+Zoom de l'aperçu (molette de la souris)
+Plein écran (Ctrl+F)
+Copier, couper et coller des clips
+Copier les attributs
+Coller les attributs
+Importer des médias
+Nouveau projet
+Changer de panneau de ressources
+Revenir à l'édition
+Quitter
+Plein écran
+Quitter le plein écran
+Sélectionnez d'abord un clip
+Rectangle
+Cercle
+Triangle
+Ligne
+Flèche
+Étoile
+Polygone
+Forme
+Formes
+Arrondi
+Remplissage
+Couleur de remplissage
+Opacité du remplissage
+Couleur de la bordure
+Épaisseur de la bordure
+Perspective
+Perspective horizontale
+Perspective verticale
+Points
+Côtés
+Supprimer le point
++ Ajouter un point
+Forme ajoutée
+Forme ajoutée : {}
+Ajoutez une forme et modifiez son remplissage, sa bordure, sa perspective et ses points dans le panneau de droite.
+Inclinez la forme vers l'intérieur ou l'extérieur. Cliquez sur le losange pour l'animer avec des images clés.
+Les coordonnées vont de -50 % à 50 % de la largeur et de la hauteur de la forme.
+Les miens
+Populaires
+Noël
+Enregistrer le filtre
+Nom du filtre
+Filtre
+Filtre enregistré : {label}
+Enregistrer le filtre actuel
+Supprimer le filtre
+Enregistrer comme mon filtre
+Enregistre le filtre et les réglages du clip pour les réutiliser dans n'importe quel projet.
+Appliquez un filtre et retouchez les réglages, puis appuyez sur + pour l'enregistrer et le réutiliser dans n'importe quel projet.
+Plus de polices sur DaFont ↗
+Téléchargez une police, installez-la et appuyez sur « Actualiser les polices ».
+Actualiser les polices
+Vif HD
+Cinéma N&B
+4K sombre
+Jaune sombre
+HD net
+Bleu et orange
+Mélancolique
+Heure dorée
+Superproduction
+Cinéma désert
+Vert numérique
+Ville de nuit
+Blanc pur
+Lumineux
+Feed chaud
+Feed froid
+Couleur pop
+Film doux
+Contraste dur
+Encre N&B
+N&B doux
+N&B lumineux
+Vision nocturne
+Thermique
+Négatif
+Crépuscule violet
+Cerise
+Automne
+Printemps
+Tropical
+Plage
+Selfie
+Peau lumineuse
+Y2K
+Lomo
+Délavé
+Années 90
+Cinéma verdâtre
+Heure bleue
+Baiser du soleil
+Horreur
+Dramatique
+Urbain
+Gamer
+Professionnel
+Rose électrique
+Acier
+Joyeux Noël
+Joyeux Noël !
+Noël doré
+Flocons de neige
+Joyeuses fêtes
+JOYEUSES FÊTES
+Sapin
+Sucre d'orge
+Nouvel An
+Bonne année !
+Étiquette de Noël
+NOËL
+Étiquette verte
+Réveillon élégant
+RÉVEILLON
+Guirlande
+Néon de Noël
+Douce nuit
+Père Noël
+Oh, oh, oh !
+Carte de vœux
+Avec tendresse pour Noël
+Compte à rebours
+Projet
+Ma bibliothèque
+★ Favoris
+Enregistrer dans ma bibliothèque
+Ajouter aux favoris
+Retirer des favoris
+Ajouté aux favoris
+Retiré des favoris
+Fichier du média introuvable
+Enregistré dans votre bibliothèque
+Impossible d'enregistrer dans la bibliothèque
+Ajouter à ma bibliothèque
+Fichiers ajoutés à votre bibliothèque :
+Pas encore de favoris : faites un clic droit sur un média et choisissez « Ajouter aux favoris ».
+Votre bibliothèque est vide. Ce que vous y enregistrez sera disponible dans tous vos projets.
+Cliquez pour ajouter à la timeline
+Retirer de ma bibliothèque
+Retiré de votre bibliothèque
+Musique libre de droits
+Musique originale créée par CupCraft : utilisez-la gratuitement sur YouTube et les réseaux sans réclamation de droits d'auteur.
+Création de la piste…
+Elle est créée en quelques secondes et ajoutée à la timeline
+Impossible de créer la piste
+Après-midi tranquille
+Jours de soleil
+Horizon
+Légende
+Néon
+Pixel
+Élan
+Rue
+Avec toi
+Ombres
+Lo-fi
+Pop
+Ambiance
+Cinéma épique
+Électronique
+Chiptune
+Corporate
+Hip-hop
+Romantique
+Suspense

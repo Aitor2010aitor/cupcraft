@@ -222,6 +222,7 @@ pub fn picker(ui: &mut egui::Ui, id_salt: &str, current: &str) -> Option<String>
             if search.changed() {
                 ui.data_mut(|d| d.insert_temp(q_id, q.clone()));
             }
+            more_fonts_footer(ui);
             ui.add_space(4.0);
             let Some(all) = list() else {
                 ui.label(egui::RichText::new(crate::i18n::tr("Cargando fuentes instaladas…").to_string()).size(11.5).color(theme::MUTED));
@@ -258,4 +259,41 @@ pub fn picker(ui: &mut egui::Ui, id_salt: &str, current: &str) -> Option<String>
             }
         });
     chosen
+}
+
+/// Pie del selector: enlace a DaFont y botón para volver a leer las fuentes
+/// instaladas (tras instalar una descargada no hace falta reiniciar).
+fn more_fonts_footer(ui: &mut egui::Ui) {
+    ui.add_space(4.0);
+    ui.separator();
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(crate::i18n::tr("Más fuentes en DaFont ↗")).on_hover_text(crate::i18n::tr("Descarga una fuente, instálala y pulsa «Actualizar fuentes».")).clicked() {
+            open_url("https://www.dafont.com/");
+        }
+        if ui.button(crate::i18n::tr("Actualizar fuentes")).clicked() {
+            rescan();
+        }
+    });
+}
+
+/// Abre una dirección web en el navegador predeterminado.
+pub fn open_url(url: &str) {
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer").arg(url).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+}
+
+/// Vuelve a escanear las carpetas de fuentes en segundo plano; la lista
+/// anterior sigue disponible hasta que termina.
+pub fn rescan() {
+    std::thread::spawn(|| {
+        let l = Arc::new(scan());
+        if let Ok(mut s) = state().lock() {
+            s.list = Some(l);
+            s.started = true;
+        }
+    });
 }

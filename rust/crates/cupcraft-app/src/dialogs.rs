@@ -23,6 +23,17 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("W", "Recortar final desde el cursor"),
     ("Supr / Retroceso", "Eliminar clip seleccionado"),
     ("Ctrl + D", "Duplicar clip"),
+    ("Ctrl + C / X / V", "Copiar, cortar y pegar clips"),
+    ("Ctrl + Shift + C", "Copiar atributos"),
+    ("Ctrl + Shift + V", "Pegar atributos"),
+    ("Ctrl + I", "Importar archivos multimedia"),
+    ("Ctrl + E", "Exportar"),
+    ("Ctrl + N", "Nuevo proyecto"),
+    ("Tab", "Cambiar el panel de los materiales"),
+    ("Ctrl + Alt + Q", "Volver a la edición"),
+    ("Ctrl + Q", "Salir"),
+    ("Ctrl + F", "Pantalla completa"),
+    ("Esc", "Salir de pantalla completa"),
     ("M", "Añadir / quitar marcador"),
     ("N", "Activar / desactivar imán"),
     ("Shift + Z", "Ajustar zoom a la ventana"),
@@ -254,7 +265,7 @@ pub fn show(ctx: &egui::Context, app: &mut CupApp) {
             })
         }
         Modal::Shortcuts => dialog(ctx, "keys", "Atajos de teclado", 460.0, |ui| {
-            egui::Grid::new("keys-grid").num_columns(2).spacing([24.0, 8.0]).striped(false).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(ui.ctx().content_rect().height() * 0.6).show(ui, |ui| egui::Grid::new("keys-grid").num_columns(2).spacing([24.0, 8.0]).striped(false).show(ui, |ui| {
                 for (k, d) in SHORTCUTS {
                     egui::Frame::NONE
                         .fill(theme::FIELD)
@@ -263,10 +274,10 @@ pub fn show(ctx: &egui::Context, app: &mut CupApp) {
                         .show(ui, |ui| {
                             ui.label(RichText::new(*k).family(egui::FontFamily::Monospace).size(12.0).color(theme::TEXT));
                         });
-                    ui.label(RichText::new(*d).size(12.5).color(theme::MUTED));
+                    ui.label(RichText::new(crate::i18n::tr(d)).size(12.5).color(theme::MUTED));
                     ui.end_row();
                 }
-            });
+            }));
             ui.add_space(8.0);
             hint(ui, "Consejo: mantén Alt al arrastrar un clip para desactivar temporalmente el imán.");
             let mut close = false;
@@ -417,6 +428,43 @@ pub fn show(ctx: &egui::Context, app: &mut CupApp) {
                             app.toast(format!("Ajuste guardado: {label}"));
                         }
                         None => app.toast("Selecciona un clip de video o imagen para guardar su ajuste"),
+                    }
+                }
+                !(save || cancel)
+            })
+        }
+        Modal::SaveFilter { name } => {
+            dialog(ctx, "save-filter", "Guardar filtro", 400.0, |ui| {
+                ui.label(RichText::new(crate::i18n::tr("Nombre del filtro")).color(theme::MUTED).size(12.0));
+                let r = ui.add(egui::TextEdit::singleline(name).char_limit(40).desired_width(f32::INFINITY));
+                r.request_focus();
+                let mut save = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let mut cancel = false;
+                footer(ui, |ui| {
+                    save |= primary_button(ui, "Guardar").clicked();
+                    cancel = secondary_button(ui, "Cancelar").clicked();
+                });
+                if save {
+                    let preset = app.editor.selection().and_then(|id| {
+                        let c = app.editor.project()?.find_clip(id)?.1;
+                        let key = cupcraft_core::filters::line_key_for_clip(&c.filter, c.gl_filter.as_deref(), c.lut.as_deref()).unwrap_or("none");
+                        Some(json!({
+                            "filter": key,
+                            "amount": c.gl_filter_amount.unwrap_or(1.0),
+                            "adjust": serde_json::to_value(&c.adjust).unwrap_or(json!({})),
+                        }))
+                    });
+                    match preset {
+                        Some(mut p) => {
+                            let label = if name.trim().is_empty() { "Filtro".to_string() } else { name.trim().to_string() };
+                            p["id"] = json!(cupcraft_core::new_id("flt"));
+                            p["label"] = json!(label);
+                            app.custom_filters.push(p);
+                            app.save_custom_filters();
+                            app.filter_category = Some(crate::panels::MY_FILTERS.into());
+                            app.toast(format!("Filtro guardado: {label}"));
+                        }
+                        None => app.toast("Selecciona un clip de video o imagen"),
                     }
                 }
                 !(save || cancel)

@@ -216,3 +216,196 @@ Chatterbox deleted
 Voice deleted
 Voice engine deleted
 Whisper model deleted
+Sound effects
+Import effects
+Effects imported:
+Couldn't import the effects
+Refresh
+Search sound effects
+No matching effects.
+You don't have any sound effects yet: click “Import effects” or copy audio files into the folder (each subfolder is a category).
+Sad & awkward
+Hits & impacts
+Funny
+Camera
+Pops & clicks
+Notifications
+Video games
+Counters & time
+Other
+My effects
+Playhead snap (sticks to clip starts and ends)
+Playhead snap on
+Playhead snap off
+Audio level (dB)
+Attributes copied
+Attributes pasted
+Copy a clip's attributes first (Ctrl+Shift+C)
+Preview zoom (mouse wheel)
+Fullscreen (Ctrl+F)
+Copy, cut and paste clips
+Copy attributes
+Paste attributes
+Import media
+New project
+Switch the materials panel
+Back to editing
+Quit
+Fullscreen
+Exit fullscreen
+Select a clip first
+Rectangle
+Circle
+Triangle
+Line
+Arrow
+Star
+Polygon
+Shape
+Shapes
+Corner radius
+Fill
+Fill color
+Fill opacity
+Border color
+Border thickness
+Perspective
+Horizontal perspective
+Vertical perspective
+Points
+Sides
+Remove point
++ Add point
+Shape added
+Shape added: {}
+Add a shape and edit its fill, border, perspective and points in the right panel.
+Tilt the shape inwards or outwards. Click the diamond to animate it with keyframes.
+Coordinates go from -50% to 50% of the shape's width and height.
+Mine
+Popular
+Christmas
+Save filter
+Filter name
+Filter
+Filter saved: {label}
+Save current filter
+Delete filter
+Save as my filter
+Saves the clip's filter and adjustments to reuse them in any project.
+Apply a filter and tweak the adjustments, then press + to save it and reuse it in any project.
+More fonts on DaFont ↗
+Download a font, install it and press "Refresh fonts".
+Refresh fonts
+Vivid HD
+B&W Cinema
+Dark 4K
+Dark Yellow
+Crisp HD
+Teal & Orange
+Moody
+Golden Hour
+Blockbuster
+Desert Cinema
+Digital Green
+Night City
+Clean White
+Airy
+Warm Feed
+Cool Feed
+Color Pop
+Soft Film
+Hard Contrast
+Ink B&W
+Soft B&W
+Bright B&W
+Night Vision
+Thermal
+Negative
+Purple Dusk
+Cherry
+Autumn
+Spring
+Tropical
+Beach
+Selfie
+Glowing Skin
+Y2K
+Lomo
+Washed
+Nineties
+Green Cinema
+Blue Hour
+Sun-Kissed
+Horror
+Dramatic
+Urban
+Gamer
+Professional
+Electric Pink
+Steel
+Merry Christmas
+Merry Christmas!
+Golden Christmas
+Snowflakes
+Happy Holidays
+HAPPY HOLIDAYS
+Pine
+Candy Cane
+New Year
+Happy New Year!
+Christmas Tag
+CHRISTMAS
+Green Tag
+Elegant Christmas Eve
+CHRISTMAS EVE
+Garland
+Christmas Neon
+Silent Night
+Santa Claus
+Ho, ho, ho!
+Greeting Card
+With love this Christmas
+Countdown
+Project
+My library
+★ Favorites
+Save to my library
+Add to favorites
+Remove from favorites
+Added to favorites
+Removed from favorites
+The media file was not found
+Saved to your library
+Could not save to the library
+Add to my library
+Files added to your library:
+No favorites yet: right-click a media item and choose "Add to favorites".
+Your library is empty. Anything you save here is available in all your projects.
+Click to add to the timeline
+Remove from my library
+Removed from your library
+Royalty-free music
+Original music made by CupCraft: use it for free on YouTube and social media without copyright claims.
+Creating the track…
+It is created in a few seconds and added to the timeline
+Could not create the track
+Quiet Afternoon
+Sunny Days
+Horizon
+Legend
+Neon
+Pixel
+Momentum
+Street
+With You
+Shadows
+Lo-fi
+Pop
+Ambient
+Epic cinematic
+Electronic
+Chiptune
+Corporate
+Hip hop
+Romantic
+Suspense

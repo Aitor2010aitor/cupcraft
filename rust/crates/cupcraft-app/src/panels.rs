@@ -1618,7 +1618,10 @@ fn effects_panel(ui: &mut egui::Ui, app: &mut CupApp) {
             crate::inspector_clip::layer_thumb(ui.ctx(), id)
         };
         p.image(tex.id(), img, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
-        if resp.on_hover_text(*label).clicked() {
+        let resp = resp.on_hover_ui(|ui| {
+            crate::inspector_clip::big_preview(ui, label, |ctx, t, w, h| crate::inspector_clip::layer_live_sized(ctx, id, t % 4.0, w, h, "fxlayerlive_big"))
+        });
+        if resp.clicked() {
             pick = Some((id.to_string(), label.to_string()));
         }
     });

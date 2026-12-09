@@ -1299,7 +1299,11 @@ fn sample_scene(w: usize, h: usize) -> Vec<u8> {
 /// Vista previa en vivo del efecto al pasar el cursor (los de movimiento y los
 /// animados se ven moverse). Una sola textura compartida.
 fn fx_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
-    let (w, h) = (96usize, 60usize);
+    fx_live_sized(ctx, id, t, 96, 60, "fxlive")
+}
+
+/// Igual que `fx_live` a otro tamaño (vista previa grande al pasar el cursor).
+pub(crate) fn fx_live_sized(ctx: &egui::Context, id: &str, t: f64, w: usize, h: usize, name: &'static str) -> egui::TextureHandle {
     let mut px = sample_scene(w, h);
     let demo = (id == "mov_scaleassist").then(|| json!({ "scale": 150.0 }));
     if let Some(mut wp) = paint::warp_for(id, demo.as_ref()) {
@@ -1317,7 +1321,7 @@ fn fx_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
         }
     }
     let img = egui::ColorImage::from_rgba_unmultiplied([w, h], &px);
-    let key = egui::Id::new("fxlive");
+    let key = egui::Id::new(name);
     ctx.request_repaint();
     match ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
         Some(mut tex) => {
@@ -1325,11 +1329,21 @@ fn fx_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
             tex
         }
         None => {
-            let tex = ctx.load_texture("fxlive", img, egui::TextureOptions::LINEAR);
+            let tex = ctx.load_texture(name, img, egui::TextureOptions::LINEAR);
             ctx.data_mut(|d| d.insert_temp(key, tex.clone()));
             tex
         }
     }
+}
+
+/// Ventana flotante con la vista previa grande y animada de un efecto.
+pub(crate) fn big_preview(ui: &mut egui::Ui, label: &str, live: impl FnOnce(&egui::Context, f64, usize, usize) -> egui::TextureHandle) {
+    let (w, h) = (240usize, 150usize);
+    let tex = live(ui.ctx(), ui.input(|i| i.time), w, h);
+    ui.vertical_centered(|ui| {
+        ui.add(egui::Image::new((tex.id(), Vec2::new(w as f32, h as f32))).corner_radius(6.0));
+        ui.label(egui::RichText::new(crate::i18n::tr(label)).size(12.0).color(theme::TEXT));
+    });
 }
 
 /// Miniatura del efecto: motor geométrico + cadena de color sobre la escena.
@@ -1378,11 +1392,15 @@ pub(crate) fn layer_thumb(ctx: &egui::Context, id: &str) -> egui::TextureHandle 
 /// Vista previa animada de una capa de efecto (al pasar el cursor): el mismo
 /// render que la capa real, avanzando con el tiempo. Una textura compartida.
 pub(crate) fn layer_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
-    let (w, h) = (96usize, 60usize);
+    layer_live_sized(ctx, id, t, 96, 60, "fxlayerlive")
+}
+
+/// Igual que `layer_live` a otro tamaño (vista previa grande al pasar el cursor).
+pub(crate) fn layer_live_sized(ctx: &egui::Context, id: &str, t: f64, w: usize, h: usize, name: &'static str) -> egui::TextureHandle {
     let mut px = sample_scene(w, h);
     crate::services::compose::preview_effect_layer(&mut px, w, h, id, t % 4.0);
     let img = egui::ColorImage::from_rgba_unmultiplied([w, h], &px);
-    let key = egui::Id::new("fxlayerlive");
+    let key = egui::Id::new(name);
     ctx.request_repaint();
     match ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
         Some(mut tex) => {
@@ -1390,7 +1408,7 @@ pub(crate) fn layer_live(ctx: &egui::Context, id: &str, t: f64) -> egui::Texture
             tex
         }
         None => {
-            let tex = ctx.load_texture("fxlayerlive", img, egui::TextureOptions::LINEAR);
+            let tex = ctx.load_texture(name, img, egui::TextureOptions::LINEAR);
             ctx.data_mut(|d| d.insert_temp(key, tex.clone()));
             tex
         }
@@ -1417,7 +1435,12 @@ fn effects_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, cat: &str) {
             let tex = if r.hovered() { fx_live(ui.ctx(), id, ui.input(|i| i.time)) } else { fx_thumb(ui.ctx(), id) };
             p.image(tex.id(), img.shrink(1.0), Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
         }
-        if r.on_hover_text(label).clicked() {
+        let r = if id.is_empty() {
+            r.on_hover_text(label)
+        } else {
+            r.on_hover_ui(|ui| big_preview(ui, label, |ctx, t, w, h| fx_live_sized(ctx, id, t, w, h, "fxlive_big")))
+        };
+        if r.clicked() {
             pick = Some((!id.is_empty()).then_some(id));
         }
     });

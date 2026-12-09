@@ -66,5 +66,20 @@ codesign --force --deep --sign - "$app"
 
 ln -s /Applications "$work/dmg/Applications"
 rm -f "$out"
-hdiutil create -volname "cupcraft" -srcfolder "$work/dmg" -ov -format UDZO "$out"
+# hdiutil sometimes fails on GitHub's macOS runners ("Resource busy") because
+# another process is still holding the disk image: wait and try again.
+for attempt in 1 2 3 4 5; do
+  if hdiutil create -volname "cupcraft" -srcfolder "$work/dmg" -ov -format UDZO "$out"; then
+    break
+  fi
+  if [ "$attempt" -eq 5 ]; then
+    echo "hdiutil create failed after $attempt attempts" >&2
+    exit 1
+  fi
+  echo "hdiutil create failed (attempt $attempt), retrying in $((attempt * 10)) s..." >&2
+  rm -f "$out"
+  # Unmount any cupcraft volume left mounted by the failed attempt.
+  hdiutil detach "/Volumes/cupcraft" -force >/dev/null 2>&1 || true
+  sleep $((attempt * 10))
+done
 echo "built $out"

@@ -97,7 +97,7 @@ impl PanelTab {
     /// Textos de ayuda (`PANEL_HELP`), adaptados al almacenamiento local nativo.
     pub fn help(self) -> &'static str {
         match self {
-            PanelTab::Media => "Importa videos, imágenes y audio desde tu equipo. También puedes arrastrarlos directamente a la ventana. Los archivos se copian al almacenamiento local de cupcraft (%LOCALAPPDATA%\\openCUP).",
+            PanelTab::Media => "Importa videos, imágenes y audio desde tu equipo. También puedes arrastrarlos directamente a la ventana. Los archivos se copian al almacenamiento local de cupcraft (%LOCALAPPDATA%\\cupcraft).",
             PanelTab::Audio => "Añade música y efectos de sonido, o graba tu voz con el micrófono. El volumen y los fundidos se ajustan desde el panel Detalles.",
             PanelTab::Text => "Añade títulos y subtítulos. Haz clic en un estilo para insertarlo en el cursor y edítalo desde el panel Detalles.",
             PanelTab::Stickers => "Stickers organizados por categorías. Se insertan como capas independientes que puedes escalar, mover, rotar y animar con fundidos.",
@@ -148,6 +148,7 @@ pub enum Modal {
     CapCut,
     Export,
     SaveAdjust { name: String },
+    SaveFilter { name: String },
     /// Al cerrar la app con un proyecto abierto: ¿guardar? (`naming` = paso de elegir nombre).
     QuitSave { naming: bool, name: String },
 }
@@ -248,6 +249,8 @@ pub struct CupApp {
     pub last_tick: f64,
     pub zoom: f64,
     pub snap: bool,
+    /// La aguja se pega al inicio y final de los clips al arrastrarla.
+    pub snap_playhead: bool,
     pub tool_mode: ToolMode,
     pub mcp: Option<crate::mcp::Mcp>,
     pub updater: services::updater::Updater,
@@ -271,17 +274,27 @@ pub struct CupApp {
     pub title_buf: String,
     pub media_filter: u8, // 0 todo, 1 video, 2 imagen, 3 audio
     pub media_search: String,
+    /// Origen del panel Medios: 0 proyecto, 1 mi biblioteca, 2 favoritos.
+    pub media_source: u8,
     pub audio_search: String,
+    pub sfx_search: String,
+    pub sfx_cat: String,
     pub filter_category: Option<String>,
     pub filter_query: String,
     pub adjust_cat: String,
     pub custom_adjusts: Vec<Value>,
+    /// Filtros guardados por el usuario (filtro + ajuste), en `custom_filters.json`.
+    pub custom_filters: Vec<Value>,
     pub text_tab: u8, // 0 estilos, 1 burbujas, 2 efectos, 3 texto a voz
     pub text_search: String,
     pub text_content: String,
     pub selected_text_style: Option<String>,
     pub sticker_group: usize,
     pub sticker_search: String,
+    /// Clip copiado con Ctrl+C / Cortar (y la pista de la que salió).
+    pub clip_clipboard: Option<(cupcraft_core::Clip, String)>,
+    /// Atributos copiados con Ctrl+Shift+C (campos JSON del clip).
+    pub attr_clipboard: Option<serde_json::Map<String, Value>>,
     pub effect_group: u8,
     pub effect_search: String,
     pub transition_category: String,
@@ -297,6 +310,12 @@ pub struct CupApp {
     pub tts_text: String,
     pub tts_voice: String,
     pub tts_speed: f32,
+    /// Usar Chatterbox (IA, clonación de voz) en lugar de Piper/voz del sistema.
+    pub tts_chatterbox: bool,
+    /// Audio de referencia (~10 s) de la voz a clonar; vacío = voz por defecto.
+    pub tts_cb_ref: String,
+    pub tts_cb_exag: f32,
+    pub tts_cb_lang: String,
     pub tts_busy: bool,
     /// Estilo de voz (`services::voices::STYLES`).
     pub tts_style: String,
@@ -362,6 +381,7 @@ impl CupApp {
             last_tick: now_secs(),
             zoom: 1.0,
             snap: true,
+            snap_playhead: true,
             tool_mode: ToolMode::Select,
             mcp: None,
             updater: services::updater::Updater::start(&cc.egui_ctx),
@@ -379,17 +399,23 @@ impl CupApp {
             title_buf: String::new(),
             media_filter: 0,
             media_search: String::new(),
+            media_source: 0,
             audio_search: String::new(),
+            sfx_search: String::new(),
+            sfx_cat: String::new(),
             filter_category: None,
             filter_query: String::new(),
             adjust_cat: "Básicos".to_string(),
             custom_adjusts: load_custom_adjusts(),
+            custom_filters: load_json_list("custom_filters.json"),
             text_tab: 0,
             text_search: String::new(),
             text_content: "Tu título aquí".to_string(),
             selected_text_style: None,
             sticker_group: 0,
             sticker_search: String::new(),
+            clip_clipboard: None,
+            attr_clipboard: None,
             effect_group: 0,
             effect_search: String::new(),
             transition_category: "Todos".to_string(),
@@ -403,6 +429,10 @@ impl CupApp {
             caption_karaoke_mode: "pop".to_string(),
             tts_text: String::new(),
             tts_voice: String::new(),
+            tts_chatterbox: false,
+            tts_cb_ref: String::new(),
+            tts_cb_exag: 0.5,
+            tts_cb_lang: "es".to_string(),
             tts_speed: 1.0,
             tts_busy: false,
             tts_style: "none".to_string(),
@@ -766,6 +796,7 @@ impl CupApp {
         let now = now_secs();
         self.poll_jobs(ctx);
         self.poll_mcp(ctx);
+        crate::panels::poll_music(self, ctx);
         if self.playing {
             let has_out = self.audio_engine.as_ref().map(|e| e.has_output() && e.is_playing.load(std::sync::atomic::Ordering::Relaxed)).unwrap_or(false);
             if has_out {
@@ -1145,7 +1176,9 @@ impl CupApp {
     /// en un hilo aparte; mientras llega, devuelve `None` y el visor pinta las
     /// capas por su cuenta. Al reproducir baja a 360p para ir fluido.
     pub fn preview_composite(&mut self, ctx: &egui::Context, project: &Project, t: f64) -> Option<egui::TextureId> {
-        let h = if self.playing { 360 } else { 540 };
+        // La calidad de la vista previa también reduce el compositor (más fps en equipos lentos).
+        let qf = [1.0_f32, 0.75, 0.5, 0.33][self.preview_quality.min(3) as usize];
+        let h = ((if self.playing { 360.0 } else { 540.0 }) * qf).round().max(120.0) as u32;
         let mut comp = self.preview_comp.take().unwrap_or_else(|| services::preview_comp::PreviewComp::new(ctx));
         let id = comp.frame(ctx, project, t, h, || {
             let mut paths = HashMap::new();
@@ -1218,8 +1251,15 @@ impl CupApp {
         let speed = self.tts_speed;
         let style = self.tts_style.clone();
         let store_path = self.store_path.clone();
+        let cb = self.tts_chatterbox.then(|| (self.tts_cb_lang.clone(), self.tts_cb_ref.trim().to_string(), self.tts_cb_exag));
         std::thread::spawn(move || {
-            let res = cupcraft_tts::generate(&Self::tts_root(), &text, &voice, speed)
+            let res = match cb {
+                Some((lang, r, exag)) => {
+                    let rp = std::path::PathBuf::from(&r);
+                    services::chatterbox::generate(&text, &lang, (!r.is_empty()).then_some(rp.as_path()), exag, 0.5)
+                }
+                None => cupcraft_tts::generate(&Self::tts_root(), &text, &voice, speed),
+            }
                 .and_then(|wav| services::voices::apply_style(wav, &style))
                 .and_then(|wav| {
                 let mut store = Store::open(&store_path).ok();
@@ -1240,6 +1280,22 @@ impl CupApp {
         std::thread::spawn(move || {
             let tx2 = tx.clone();
             let res = services::voices::install_piper(&move |m, p| {
+                let _ = tx2.send(JobMsg::VoiceProgress(m, p));
+            });
+            let _ = tx.send(JobMsg::VoiceInstalled(res));
+        });
+    }
+
+    /// Instala Chatterbox (entorno de Python + modelo; acción explícita del usuario).
+    pub fn install_chatterbox(&mut self) {
+        if self.voice_busy.is_some() {
+            return;
+        }
+        self.voice_busy = Some(("Preparando instalación…".into(), 0.0));
+        let tx = self.jobs_tx.clone();
+        std::thread::spawn(move || {
+            let tx2 = tx.clone();
+            let res = services::chatterbox::install(&move |m, p| {
                 let _ = tx2.send(JobMsg::VoiceProgress(m, p));
             });
             let _ = tx.send(JobMsg::VoiceInstalled(res));
@@ -1419,6 +1475,14 @@ impl CupApp {
         }
     }
 
+    pub fn save_custom_filters(&mut self) {
+        let path = app_dir().join("custom_filters.json");
+        let _ = std::fs::create_dir_all(app_dir());
+        if let Err(e) = std::fs::write(&path, serde_json::to_string_pretty(&self.custom_filters).unwrap_or_default()) {
+            self.log(LogKind::Error, format!("No se pudieron guardar los filtros: {e}"));
+        }
+    }
+
     /// Espacio usado por el almacenamiento local (base de datos + caché).
     pub fn storage_bytes(&self) -> u64 {
         dir_size(&app_dir())
@@ -1487,21 +1551,20 @@ impl eframe::App for CupApp {
 // Utilidades
 // ----------------------------------------------------------------------
 
+/// Carpeta de datos (`%LOCALAPPDATA%\cupcraft`); migra la antigua `openCUP`.
 pub fn app_dir() -> PathBuf {
-    let base = if let Ok(p) = std::env::var("LOCALAPPDATA") {
-        PathBuf::from(p)
-    } else if cfg!(target_os = "macos") {
-        std::env::var("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support")).unwrap_or_else(|_| std::env::temp_dir())
-    } else if let Ok(x) = std::env::var("XDG_DATA_HOME") {
-        PathBuf::from(x)
-    } else {
-        std::env::var("HOME").map(|h| PathBuf::from(h).join(".local").join("share")).unwrap_or_else(|_| std::env::temp_dir())
-    };
-    base.join("openCUP")
+    cupcraft_tts::data_dir()
 }
 
 fn store_path() -> PathBuf {
     app_dir().join("store.sqlite")
+}
+
+fn load_json_list(file: &str) -> Vec<Value> {
+    std::fs::read_to_string(app_dir().join(file))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Vec<Value>>(&t).ok())
+        .unwrap_or_default()
 }
 
 fn load_custom_adjusts() -> Vec<Value> {

@@ -18,6 +18,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 const LABEL_W: f32 = 140.0;
 const LABEL_W_EMPTY: f32 = 64.0;
+/// Ancho del medidor de decibelios a la derecha de la línea de tiempo.
+const METER_W: f32 = 34.0;
 const RULER_H: f32 = 26.0;
 const RULER_H_EMPTY: f32 = 20.0;
 const ROW_H: f32 = 56.0;
@@ -75,8 +77,162 @@ struct TlState {
     trans_move: Option<(String, f32)>,
     /// Clip sobre el que se abrió el menú de clic derecho.
     ctx_clip: Option<String>,
-    /// Portapapeles de clips (Copiar / Cortar / Pegar del menú).
-    clipboard: Option<Clip>,
+}
+
+/// Texto que se deja en el portapapeles del sistema al copiar un clip: así
+/// Ctrl+V llega como evento de pegar aunque el portapapeles estuviera vacío.
+pub(crate) const CLIP_MARK: &str = "cupcraft:clip:";
+
+/// Saca la selección múltiple de la línea de tiempo (queda vacía) junto con
+/// el clip seleccionado: lo que hay que borrar con Supr.
+pub(crate) fn take_selection(ctx: &egui::Context, app: &CupApp) -> Vec<String> {
+    let mut st = load_state(ctx);
+    let mut ids = std::mem::take(&mut st.multi);
+    store_state(ctx, st);
+    if let Some(id) = app.editor.selection().map(str::to_string) {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+/// Clips seleccionados (selección múltiple + el clip activo), sin vaciarla.
+pub(crate) fn selected_ids(ctx: &egui::Context, app: &CupApp) -> Vec<String> {
+    let mut ids = load_state(ctx).multi;
+    if let Some(id) = app.editor.selection().map(str::to_string) {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+impl CupApp {
+    /// Borra varios clips de una vez (un solo paso de deshacer).
+    pub fn delete_clips(&mut self, ids: Vec<String>) {
+        if ids.is_empty() {
+            return;
+        }
+        let n = ids.len();
+        self.mutate_project(move |p| {
+            for id in &ids {
+                p.remove_clip(id);
+            }
+        });
+        self.editor.select(None);
+        self.save_current();
+        self.toast(if n == 1 { "Clip eliminado".to_string() } else { format!("{n} clips eliminados") });
+    }
+
+    /// Copia (o corta) un clip al portapapeles de clips.
+    pub fn copy_clip(&mut self, ctx: &egui::Context, id: &str, cut: bool) -> bool {
+        let Some((track, clip)) = self.editor.project().and_then(|p| p.find_clip(id)).map(|(t, c)| (t.id.clone(), c.clone())) else {
+            return false;
+        };
+        ctx.copy_text(format!("{CLIP_MARK}{}", clip.name));
+        self.clip_clipboard = Some((clip, track));
+        if cut {
+            let id = id.to_string();
+            self.mutate_project(|p| p.remove_clip(&id));
+            self.editor.select(None);
+            self.save_current();
+        }
+        self.toast(if cut { "Clip cortado" } else { "Clip copiado" });
+        true
+    }
+
+    /// Ctrl+Shift+C: copia los atributos del clip (filtro, ajustes, efecto,
+    /// máscara, transformación, animaciones, velocidad, volumen…), no su contenido.
+    pub fn copy_attributes(&mut self, id: &str) -> bool {
+        let Some(clip) = self.editor.project().and_then(|p| p.find_clip(id)).map(|(_, c)| c.clone()) else {
+            self.toast("Selecciona un clip primero");
+            return false;
+        };
+        let Ok(Value::Object(mut m)) = serde_json::to_value(&clip) else { return false };
+        m.retain(|k, _| is_attr_key(k));
+        self.attr_clipboard = Some(m);
+        self.toast("Atributos copiados");
+        true
+    }
+
+    /// Ctrl+Shift+V: aplica los atributos copiados a los clips seleccionados.
+    pub fn paste_attributes(&mut self, ids: Vec<String>) -> bool {
+        let Some(attrs) = self.attr_clipboard.clone() else {
+            self.toast("Copia antes los atributos de un clip (Ctrl+Shift+C)");
+            return false;
+        };
+        if ids.is_empty() {
+            self.toast("Selecciona un clip primero");
+            return false;
+        }
+        let n = self
+            .mutate_project(move |p| {
+                let mut n = 0;
+                for id in &ids {
+                    let Some(cl) = p.find_clip_mut(id) else { continue };
+                    let Ok(Value::Object(mut m)) = serde_json::to_value(&*cl) else { continue };
+                    // Sustituye: se quitan los atributos del destino y se ponen los copiados.
+                    m.retain(|k, _| !is_attr_key(k));
+                    m.extend(attrs.clone());
+                    if let Ok(new) = serde_json::from_value::<Clip>(Value::Object(m)) {
+                        *cl = new;
+                        n += 1;
+                    }
+                }
+                n
+            })
+            .unwrap_or(0);
+        if n > 0 {
+            self.save_current();
+            self.toast("Atributos pegados");
+        }
+        n > 0
+    }
+
+    /// Pega el clip copiado en el cabezal (en su pista si está libre).
+    pub fn paste_clip(&mut self) -> bool {
+        let Some((clip, track)) = self.clip_clipboard.clone() else { return false };
+        let at = self.playhead;
+        let Some(id) = self.mutate_project(|p| p.paste_clip(&clip, at, Some(&track))).flatten() else { return false };
+        self.editor.select(Some(id));
+        self.save_current();
+        self.toast("Clip pegado");
+        true
+    }
+}
+
+/// Campos del clip que son «atributos» (se copian con Ctrl+Shift+C). No lo son
+/// la identidad, el medio, la posición en el tiempo, el contenido de texto o
+/// sticker, los fotogramas clave (dependen del tiempo) ni las transiciones.
+fn is_attr_key(k: &str) -> bool {
+    !matches!(
+        k,
+        "id" | "mediaId"
+            | "kind"
+            | "name"
+            | "start"
+            | "duration"
+            | "in"
+            | "text"
+            | "sticker"
+            | "keyframes"
+            | "transition"
+            | "transitionDuration"
+            | "transitionLead"
+            | "reverse"
+            | "width"
+            | "height"
+            | "hasAudio"
+            | "hasVideo"
+            | "mime"
+            | "ext"
+            | "size"
+            | "fps"
+            | "probeFailed"
+            | "design"
+            | "effectClips"
+    )
 }
 
 /// Clip de vídeo/imagen cuyo inicio (corte) queda más cerca de `t`.
@@ -423,17 +579,7 @@ fn toolbar(ui: &mut egui::Ui, app: &mut CupApp, st: &mut TlState, project: &Proj
                 ids.push(id);
             }
         }
-        if !ids.is_empty() {
-            let n = ids.len();
-            app.editor.mutate(move |p| {
-                for id in &ids {
-                    p.remove_clip(id);
-                }
-            });
-            app.editor.select(None);
-            app.save_current();
-            app.toast(if n == 1 { "Clip eliminado".to_string() } else { format!("{n} clips eliminados") });
-        }
+        app.delete_clips(ids);
     }
     tl_sep(ui);
     if tl_btn(ui, "rotate", 16.0, "Girar 90°", true, false, BtnStyle::Plain) {
@@ -518,6 +664,10 @@ fn toolbar(ui: &mut egui::Ui, app: &mut CupApp, st: &mut TlState, project: &Proj
         }
         if tl_btn(ui, "link", 15.0, "Sincronizar pistas", true, false, BtnStyle::Cyan) {
             app.toast("Sincronización de pistas disponible al mover clips");
+        }
+        if tl_btn(ui, "snapPlayhead", 15.0, "Imán de la aguja (se pega al inicio y final de los clips)", true, app.snap_playhead, BtnStyle::Cyan) {
+            app.snap_playhead = !app.snap_playhead;
+            app.toast(if app.snap_playhead { "Imán de la aguja activado" } else { "Imán de la aguja desactivado" });
         }
         if tl_btn(ui, "magnet", 15.0, "Imán de ajuste", true, app.snap, BtnStyle::Cyan) {
             app.snap = !app.snap;
@@ -719,7 +869,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
     let tb_rect = Rect::from_min_size(full.min, Vec2::new(full.width(), TOOLBAR_H));
     let is_empty = project.tracks.iter().all(|t| t.clips.is_empty());
     let label_w = if is_empty { LABEL_W_EMPTY } else { LABEL_W };
-    let view_w = full.width() - label_w;
+    let view_w = full.width() - label_w - METER_W;
     {
         let mut tb = ui.new_child(egui::UiBuilder::new().max_rect(tb_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
         toolbar(&mut tb, app, &mut st, &project, view_w);
@@ -731,8 +881,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
     let px = (PX_BASE * app.zoom as f32).clamp(PX_MIN, PX_MAX);
     let is_empty = project.tracks.iter().all(|t| t.clips.is_empty());
 
-    let main = Rect::from_min_max(Pos2::new(full.left(), tb_rect.bottom()), full.max);
+    let main = Rect::from_min_max(Pos2::new(full.left(), tb_rect.bottom()), Pos2::new(full.right() - METER_W, full.bottom()));
     ui.allocate_rect(full, Sense::hover());
+    level_meter(ui, app, Rect::from_min_max(Pos2::new(main.right(), main.top()), full.max));
     let ruler_h = if is_empty { RULER_H_EMPTY } else { RULER_H };
     let labels_rect = Rect::from_min_max(main.min, Pos2::new(main.left() + label_w, main.bottom()));
     let content_x = labels_rect.right();
@@ -1114,7 +1265,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                 }
                 None => {
                     // Clic en vacío: mueve el cursor y limpia la selección.
-                    let t = x_time(pos.x);
+                    let t = snap_playhead(app, &project, x_time(pos.x), px).0;
                     app.playhead = t;
                     app.audio_seek(t);
                     app.editor.select(None);
@@ -1139,9 +1290,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
         }
     }
     let mut menu_act: Option<&'static str> = None;
-    if st.ctx_clip.is_some() || st.clipboard.is_some() {
+    if st.ctx_clip.is_some() || app.clip_clipboard.is_some() {
         let has_clip = st.ctx_clip.is_some();
-        let can_paste = st.clipboard.is_some();
+        let can_paste = app.clip_clipboard.is_some();
         let is_video = st
             .ctx_clip
             .as_deref()
@@ -1170,42 +1321,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
         let id = st.ctx_clip.clone();
         match (act, id) {
             ("copy", Some(id)) | ("cut", Some(id)) => {
-                st.clipboard = project.find_clip(&id).map(|(_, c)| c.clone());
-                if act == "cut" {
-                    app.editor.mutate(|p| p.remove_clip(&id));
-                    app.editor.select(None);
-                    app.save_current();
-                }
-                app.toast(if act == "cut" { "Clip cortado" } else { "Clip copiado" });
+                app.copy_clip(ui.ctx(), &id, act == "cut");
             }
             ("paste", _) => {
-                if let Some(mut clip) = st.clipboard.clone() {
-                    let at = app.playhead;
-                    clip.id = cupcraft_core::new_id("clip");
-                    let target = st.ctx_clip.as_deref().and_then(|i| project.find_clip(i)).map(|(t, _)| t.id.clone());
-                    let new_id = clip.id.clone();
-                    let move_id = new_id.clone();
-                    app.editor.mutate(move |p| {
-                        let kind = clip.kind;
-                        let tid = target
-                            .filter(|t| p.track(t).is_some_and(|tr| !tr.locked))
-                            .or_else(|| p.tracks.iter().find(|t| !t.locked && match (kind, t.kind) {
-                                (ClipKind::Audio, TrackType::Audio) | (ClipKind::Text, TrackType::Text) => true,
-                                (ClipKind::Audio, _) | (ClipKind::Text, _) => false,
-                                (_, k) => matches!(k, TrackType::Video | TrackType::Overlay),
-                            }).map(|t| t.id.clone()));
-                        if let Some(tid) = tid {
-                            if let Some(tr) = p.track_mut(&tid) {
-                                clip.start = at.max(0.0);
-                                tr.clips.push(clip);
-                            }
-                            p.move_clip(&move_id, Some(at.max(0.0)), None);
-                        }
-                    });
-                    app.editor.select(Some(new_id));
-                    app.save_current();
-                    app.toast("Clip pegado");
-                }
+                app.paste_clip();
             }
             ("dup", Some(id)) => {
                 if let Some(Some(did)) = app.editor.mutate(|p| p.duplicate_clip(&id)) {
@@ -1215,11 +1334,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                 }
             }
             ("del", Some(id)) => {
-                app.editor.mutate(|p| p.remove_clip(&id));
-                app.editor.select(None);
+                // Si el clip forma parte de una selección múltiple, se borra toda.
+                let mut ids = if st.multi.contains(&id) { std::mem::take(&mut st.multi) } else { Vec::new() };
                 st.multi.clear();
-                app.save_current();
-                app.toast("Clip eliminado");
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+                app.delete_clips(ids);
             }
             ("split", Some(id)) => {
                 let ph = app.playhead;
@@ -1315,7 +1436,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                 if cur.is_some_and(|c| (c - d).abs() < 1e-6) {
                     // Sin cambios: nada que tocar este fotograma.
                 } else {
-                app.editor.mutate_silent(move |p| {
+                app.editor.mutate_gesture(move |p| {
                     let fades = p
                         .find_clip(&id)
                         .and_then(|(_, c)| c.extra.get("transition").and_then(Value::as_str))
@@ -1493,9 +1614,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
     if rresp.clicked() || rresp.dragged() {
         if let Some(pos) = rresp.interact_pointer_pos() {
             let t = x_time(pos.x);
+            let (t, g) = snap_playhead(app, &project, t, px);
+            st.guide = if rresp.dragged() { g } else { None };
             app.playhead = t;
             app.audio_seek(t);
         }
+    }
+    if rresp.drag_stopped() {
+        st.guide = None;
     }
     rresp.on_hover_cursor(egui::CursorIcon::PointingHand);
 
@@ -1549,6 +1675,89 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
     filter_editor(&ctx, app, &mut st);
 
     store_state(&ctx, st);
+}
+
+/// Aguja con imán: cerca (8 px) del inicio o final de un clip, de un marcador
+/// o del 0 se pega a ese punto. Se desactiva con su botón en la barra.
+fn snap_playhead(app: &CupApp, project: &Project, t: f64, px: f32) -> (f64, Option<f64>) {
+    let t = t.max(0.0);
+    if !app.snap_playhead {
+        return (t, None);
+    }
+    let threshold = 8.0 / px as f64;
+    let points = project
+        .tracks
+        .iter()
+        .flat_map(|tr| tr.clips.iter().flat_map(|cl| [cl.start, cl.end()]))
+        .chain(project.markers.iter().copied())
+        .chain(std::iter::once(0.0));
+    let best = points.map(|p| (p, (p - t).abs())).filter(|(_, d)| *d < threshold).min_by(|a, b| a.1.total_cmp(&b.1));
+    match best {
+        Some((p, _)) => (p, Some(p)),
+        None => (t, None),
+    }
+}
+
+/// Medidor de decibelios estéreo (‑60 dB … 0 dB) del audio que suena.
+fn level_meter(ui: &mut egui::Ui, app: &mut CupApp, rect: Rect) {
+    const MIN_DB: f32 = -60.0;
+    let p = ui.painter().with_clip_rect(rect);
+    p.rect_filled(rect, 0.0, theme::PANEL);
+    p.vline(rect.left() + 0.5, rect.y_range(), Stroke::new(1.0, c("#1d1d1d")));
+    let id = egui::Id::new("tl-level-meter");
+    let now = ui.input(|i| i.time);
+    // (nivel por canal en dB, pico mantenido, instante del pico, último fotograma)
+    let (mut lv, mut hold, mut hold_t, last): ([f32; 2], [f32; 2], [f64; 2], f64) =
+        ui.data_mut(|d| d.get_temp(id)).unwrap_or(([MIN_DB; 2], [MIN_DB; 2], [0.0; 2], now));
+    let dt = (now - last).clamp(0.0, 0.25) as f32;
+    let (pl, pr) = app.audio_engine.as_ref().filter(|_| app.playing).map(|e| e.take_peaks()).unwrap_or((0.0, 0.0));
+    for (i, amp) in [pl, pr].into_iter().enumerate() {
+        let db = if amp > 1e-5 { (20.0 * amp.log10()).max(MIN_DB) } else { MIN_DB };
+        // Sube al instante y cae a ~24 dB/s, como un VU de editor.
+        lv[i] = if db > lv[i] { db } else { (lv[i] - 24.0 * dt).max(MIN_DB) };
+        if lv[i] >= hold[i] || now - hold_t[i] > 1.5 {
+            hold[i] = lv[i];
+            hold_t[i] = now;
+        }
+    }
+    ui.data_mut(|d| d.insert_temp(id, (lv, hold, hold_t, now)));
+    if lv.iter().chain(hold.iter()).any(|v| *v > MIN_DB + 0.1) {
+        ui.ctx().request_repaint();
+    }
+
+    let top = rect.top() + 18.0;
+    let bot = rect.bottom() - SCROLLBAR - 4.0;
+    if bot - top < 20.0 {
+        return;
+    }
+    let y_of = |db: f32| bot - (bot - top) * ((db - MIN_DB) / -MIN_DB).clamp(0.0, 1.0);
+    p.text(Pos2::new(rect.center().x, rect.top() + 9.0), Align2::CENTER_CENTER, "dB", FontId::proportional(8.5), c("#858585"));
+    let bar_w = 5.0;
+    let x0 = rect.left() + 6.0;
+    for (i, (level, pk)) in lv.iter().zip(hold.iter()).enumerate() {
+        let x = x0 + i as f32 * (bar_w + 2.0);
+        let bg = Rect::from_min_max(Pos2::new(x, top), Pos2::new(x + bar_w, bot));
+        p.rect_filled(bg, 1.0, c("#2a2a2a"));
+        // Verde hasta ‑12 dB, amarillo hasta ‑3 dB, rojo encima.
+        for (lo, hi, col) in [(MIN_DB, -12.0, c("#2fbf71")), (-12.0, -3.0, c("#f1c232")), (-3.0, 0.0, c("#e5484d"))] {
+            if *level > lo {
+                let r = Rect::from_min_max(Pos2::new(x, y_of(level.min(hi))), Pos2::new(x + bar_w, y_of(lo)));
+                p.rect_filled(r, 0.0, col);
+            }
+        }
+        if *pk > MIN_DB + 0.1 {
+            let y = y_of(*pk);
+            p.hline(x..=(x + bar_w), y, Stroke::new(1.0, if *pk > -3.0 { c("#e5484d") } else { c("#d8d8d8") }));
+        }
+    }
+    let lx = x0 + 2.0 * (bar_w + 2.0) + 1.0;
+    for db in [0.0_f32, -6.0, -12.0, -24.0, -36.0, -48.0] {
+        let y = y_of(db);
+        p.hline(lx..=(lx + 2.0), y, Stroke::new(1.0, c("#5a5a5a")));
+        p.text(Pos2::new(lx + 3.5, y), Align2::LEFT_CENTER, format!("{}", db.abs() as i32), FontId::proportional(7.5), c("#7a7a7a"));
+    }
+    let r = ui.interact(rect, id.with("hover"), Sense::hover());
+    r.on_hover_text(crate::i18n::tr("Nivel de audio (dB)"));
 }
 
 fn snap_start(app: &CupApp, project: &Project, desired: f64, duration: f64, exclude: &str, px: f32) -> (f64, Option<f64>) {

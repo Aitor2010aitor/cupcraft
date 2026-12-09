@@ -5,7 +5,8 @@
 //! ninguna referencia al catálogo de CapCut.
 
 /// Categorías de la línea, en el orden del panel.
-pub const CATEGORIES: [&str; 12] = [
+pub const CATEGORIES: [&str; 13] = [
+    "Populares",
     "Esenciales",
     "Cálido",
     "Frío",
@@ -51,8 +52,8 @@ const fn gl(key: &'static str, label: &'static str, category: &'static str, css:
     Filter { key, label, category, css, gl: Some(shader) }
 }
 
-/// Los 82 filtros de la línea, en el mismo orden que los presenta el panel.
-pub const FILTERS: [Filter; 82] = [
+/// Los 130 filtros de la línea, en el mismo orden que los presenta el panel.
+pub const FILTERS: [Filter; 130] = [
     // --- Esenciales ---
     f("vivid", "Vívido", "Esenciales", "saturate(1.45) contrast(1.08)", None),
     f("amber", "Ámbar", "Esenciales", "sepia(0.3) saturate(1.2) brightness(1.03)", None),
@@ -147,6 +148,55 @@ pub const FILTERS: [Filter; 82] = [
     gl("khakiDream", "Sueño caqui", "Firma", "sepia(0.42) saturate(0.95) brightness(1.06) contrast(0.96)", "sueno-caqui"),
     gl("gingerSoft", "Jengibre suave", "Firma", "sepia(0.3) saturate(1.2) hue-rotate(-8deg) brightness(1.04)", "jengibre-suave"),
     gl("hauntedCanvas", "Lienzo embrujado", "Firma", "saturate(1.25) hue-rotate(255deg) contrast(1.12) brightness(0.96)", "lienzo-embrujado"),
+    // --- Populares (looks generales, solo color) ---
+    f("hdVivid", "Vívido HD", "Populares", "saturate(1.45) contrast(1.15) brightness(1.03)", None),
+    f("bwCinema", "Cine en B/N", "Populares", "grayscale(1) contrast(1.45) brightness(0.92)", None),
+    f("dark4k", "4K oscuro", "Populares", "contrast(1.3) brightness(0.85) saturate(1.15)", None),
+    f("darkYellow", "Amarillo oscuro", "Populares", "sepia(0.45) saturate(1.5) brightness(0.86) contrast(1.15) hue-rotate(-6deg)", None),
+    f("hdClear", "HD nítido", "Populares", "contrast(1.18) saturate(1.12) brightness(1.04)", None),
+    f("tealOrange", "Azul y naranja", "Populares", "sepia(0.25) saturate(1.4) hue-rotate(-12deg) contrast(1.12)", None),
+    f("moody", "Melancólico", "Populares", "saturate(0.75) contrast(1.12) brightness(0.88)", None),
+    f("goldenHour", "Hora dorada", "Populares", "sepia(0.3) saturate(1.35) brightness(1.06) hue-rotate(-10deg)", None),
+    f("blockbuster", "Taquillazo", "Populares", "contrast(1.25) saturate(1.2) brightness(0.94)", None),
+    f("desertCine", "Cine desértico", "Populares", "sepia(0.5) saturate(1.2) contrast(1.15) brightness(0.95)", None),
+    f("digitalGreen", "Verde digital", "Populares", "sepia(0.4) hue-rotate(50deg) saturate(1.3) contrast(1.2) brightness(0.9)", None),
+    f("nightCity", "Ciudad nocturna", "Populares", "sepia(0.3) hue-rotate(170deg) saturate(1.4) contrast(1.15) brightness(0.9)", None),
+    f("cleanWhite", "Blanco limpio", "Populares", "brightness(1.12) contrast(0.95) saturate(0.9)", None),
+    f("airy", "Luminoso", "Populares", "brightness(1.15) contrast(0.92) saturate(1.05)", None),
+    f("feedWarm", "Feed cálido", "Populares", "sepia(0.2) saturate(1.25) brightness(1.05) contrast(1.05)", None),
+    f("feedCool", "Feed frío", "Populares", "sepia(0.2) hue-rotate(170deg) saturate(1.1) brightness(1.05)", None),
+    f("colorPop", "Color pop", "Populares", "saturate(1.8) contrast(1.1)", None),
+    f("softFilm", "Película suave", "Populares", "contrast(0.9) saturate(0.85) brightness(1.06) sepia(0.12)", None),
+    f("hardContrast", "Contraste duro", "Populares", "contrast(1.6) saturate(1.1)", None),
+    f("inkBw", "Tinta B/N", "Populares", "grayscale(1) contrast(1.8) brightness(1.05)", None),
+    f("softBw", "B/N suave", "Populares", "grayscale(1) contrast(0.88) brightness(1.08)", None),
+    f("brightBw", "B/N luminoso", "Populares", "grayscale(1) brightness(1.2) contrast(1.1)", None),
+    f("nightVision", "Visión nocturna", "Populares", "grayscale(1) sepia(1) hue-rotate(60deg) saturate(2.2) brightness(1.1) contrast(1.2)", None),
+    f("thermal", "Térmico", "Populares", "invert(1) hue-rotate(180deg) saturate(2) contrast(1.3)", None),
+    f("negative", "Negativo", "Populares", "invert(1)", None),
+    f("purpleDusk", "Crepúsculo morado", "Populares", "sepia(0.3) hue-rotate(230deg) saturate(1.3) contrast(1.08)", None),
+    f("cherry", "Cereza", "Populares", "sepia(0.25) hue-rotate(-35deg) saturate(1.5) contrast(1.05)", None),
+    f("autumn", "Otoño", "Populares", "sepia(0.4) saturate(1.4) hue-rotate(-15deg) contrast(1.06)", None),
+    f("spring", "Primavera", "Populares", "sepia(0.15) hue-rotate(40deg) saturate(1.35) brightness(1.06)", None),
+    f("tropical", "Tropical", "Populares", "saturate(1.6) hue-rotate(-8deg) brightness(1.05) contrast(1.08)", None),
+    f("beach", "Playa", "Populares", "brightness(1.1) saturate(1.3) contrast(1.02) sepia(0.1)", None),
+    f("food", "Comida", "Populares", "sepia(0.15) saturate(1.35) brightness(1.06) contrast(1.08)", None),
+    f("selfie", "Selfie", "Populares", "brightness(1.08) contrast(0.95) saturate(1.08) sepia(0.08)", None),
+    f("glowSkin", "Piel luminosa", "Populares", "brightness(1.12) contrast(0.9) saturate(1.05) sepia(0.1)", None),
+    f("y2k", "Y2K", "Populares", "saturate(1.4) contrast(1.1) hue-rotate(-10deg) brightness(1.08)", None),
+    f("lomo", "Lomo", "Populares", "contrast(1.35) saturate(1.4) brightness(0.92)", None),
+    f("washed", "Lavado", "Populares", "contrast(0.78) saturate(0.7) brightness(1.1)", None),
+    f("nineties", "Noventas", "Populares", "sepia(0.25) contrast(0.88) saturate(0.9) brightness(1.06)", None),
+    f("greenCine", "Cine verdoso", "Populares", "sepia(0.3) hue-rotate(40deg) saturate(0.9) contrast(1.15) brightness(0.92)", None),
+    f("blueHour", "Hora azul", "Populares", "sepia(0.35) hue-rotate(180deg) saturate(1.2) brightness(0.95) contrast(1.05)", None),
+    f("sunKissed", "Besado por el sol", "Populares", "sepia(0.22) saturate(1.3) brightness(1.1)", None),
+    f("horror", "Terror", "Populares", "grayscale(0.6) sepia(0.2) contrast(1.4) brightness(0.75)", None),
+    f("dramatic", "Dramático", "Populares", "contrast(1.45) brightness(0.88) saturate(0.85)", None),
+    f("urban", "Urbano", "Populares", "saturate(0.7) contrast(1.25) brightness(0.95)", None),
+    f("gamer", "Gamer", "Populares", "saturate(1.7) contrast(1.2) brightness(1.02)", None),
+    f("pro", "Profesional", "Populares", "contrast(1.12) saturate(1.08) brightness(1.02)", None),
+    f("electricPink", "Rosa eléctrico", "Populares", "sepia(0.3) hue-rotate(-70deg) saturate(1.8) contrast(1.08)", None),
+    f("steel", "Acero", "Populares", "grayscale(0.5) sepia(0.2) hue-rotate(180deg) contrast(1.2)", None),
 ];
 
 /// Busca un filtro por su clave.
@@ -211,9 +261,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn line_has_82_filters_in_12_categories() {
-        assert_eq!(FILTERS.len(), 82);
-        assert_eq!(CATEGORIES.len(), 12);
+    fn line_has_130_filters_in_13_categories() {
+        assert_eq!(FILTERS.len(), 130);
+        assert_eq!(CATEGORIES.len(), 13);
     }
 
     #[test]
@@ -266,7 +316,8 @@ mod tests {
     #[test]
     fn search_filters_by_category_and_text() {
         assert_eq!(search(Some("Firma"), None).len(), 8);
-        assert_eq!(search(Some("Todos"), None).len(), 82);
+        assert_eq!(search(Some("Todos"), None).len(), 130);
+        assert_eq!(search(Some("Populares"), None).len(), 48);
         assert_eq!(search(None, Some("bor")).len(), 1); // Bruma borgoña
         assert_eq!(search(None, Some("BRUMA")).len(), 2); // "Bruma" (Clima) y "Bruma borgoña"
         assert_eq!(search(None, Some("nOIr")).len(), 2); // case-insensitive: "Noir" y "Píxel noir"

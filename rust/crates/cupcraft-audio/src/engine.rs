@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, Stream, StreamConfig};
@@ -41,6 +41,9 @@ pub struct AudioEngine {
     pub clock: Arc<PlayheadClock>,
     pub mixer: Arc<Mutex<AudioMixer>>,
     pub project: Arc<Mutex<Project>>,
+    /// Pico (amplitud 0..1, bits de f32) de cada canal desde la última lectura,
+    /// para el medidor de decibelios.
+    pub peaks: Arc<[AtomicU32; 2]>,
 }
 
 impl AudioEngine {
@@ -50,6 +53,7 @@ impl AudioEngine {
         let muted = Arc::new(AtomicBool::new(false));
         let mixer = Arc::new(Mutex::new(AudioMixer::new()));
         let project = Arc::new(Mutex::new(project));
+        let peaks: Arc<[AtomicU32; 2]> = Arc::new([AtomicU32::new(0), AtomicU32::new(0)]);
 
         let mut stream_opt = None;
 
@@ -63,6 +67,7 @@ impl AudioEngine {
                 let muted_clone = Arc::clone(&muted);
                 let mixer_clone = Arc::clone(&mixer);
                 let project_clone = Arc::clone(&project);
+                let peaks_clone = Arc::clone(&peaks);
 
                 let channels = config.channels as usize;
                 let sample_rate = config.sample_rate.0 as f64;
@@ -83,10 +88,13 @@ impl AudioEngine {
                             let mixer_guard = mixer_clone.lock();
                             let frames = data.len() / channels;
                             let gain = if muted_clone.load(Ordering::Relaxed) { 0.0 } else { 1.0 };
+                            let (mut pl, mut pr) = (0.0_f32, 0.0_f32);
 
                             for f in 0..frames {
                                 let t = clock_clone.get();
                                 let (l, r) = mixer_guard.sample_at(&proj_guard, t);
+                                pl = pl.max(l.abs());
+                                pr = pr.max(r.abs());
                                 let (l, r) = (l * gain, r * gain);
 
                                 let idx = f * channels;
@@ -101,6 +109,10 @@ impl AudioEngine {
                                 }
 
                                 clock_clone.advance(dt);
+                            }
+                            // Para f32 >= 0 el orden de los bits coincide con el numérico.
+                            for (slot, v) in peaks_clone.iter().zip([pl, pr]) {
+                                slot.fetch_max(v.to_bits(), Ordering::Relaxed);
                             }
                         },
                         err_fn,
@@ -123,7 +135,16 @@ impl AudioEngine {
             clock,
             mixer,
             project,
+            peaks,
         }
+    }
+
+    /// Picos (izquierdo, derecho) desde la última llamada, en amplitud 0..1+.
+    /// Los pone a cero al leerlos.
+    pub fn take_peaks(&self) -> (f32, f32) {
+        let l = f32::from_bits(self.peaks[0].swap(0, Ordering::Relaxed));
+        let r = f32::from_bits(self.peaks[1].swap(0, Ordering::Relaxed));
+        (l, r)
     }
 
     pub fn play(&self) {

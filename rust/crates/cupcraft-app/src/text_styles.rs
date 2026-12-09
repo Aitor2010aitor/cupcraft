@@ -17,6 +17,7 @@ fn arr(key: &str) -> &'static [Value] {
 }
 
 pub fn text_styles() -> &'static [Value] { arr("text_styles") }
+pub fn text_christmas() -> &'static [Value] { arr("text_christmas") }
 pub fn text_bubbles() -> &'static [Value] { arr("text_bubbles") }
 pub fn text_effects() -> &'static [Value] { arr("text_effects") }
 pub fn text_animations() -> &'static [Value] { arr("text_animations") }

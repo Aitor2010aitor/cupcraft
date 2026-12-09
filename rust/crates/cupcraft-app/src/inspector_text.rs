@@ -107,9 +107,9 @@ pub(crate) fn apply(app: &mut CupApp, id: &str, e: Edit) {
     if e.silent {
         // Solo lo que afecta al audio obliga a clonar el proyecto al motor.
         let audio = patch.as_object().is_some_and(|o| {
-            o.keys().any(|k| !matches!(k.as_str(), "text" | "x" | "y" | "scale" | "rotate" | "opacity" | "fadeIn" | "fadeOut" | "filter" | "adjust" | "extra" | "keyframes" | "transition" | "transitionDuration" | "blend"))
+            o.keys().any(|k| !matches!(k.as_str(), "text" | "x" | "y" | "scale" | "rotate" | "opacity" | "fadeIn" | "fadeOut" | "filter" | "adjust" | "extra" | "keyframes" | "transition" | "transitionDuration" | "blend" | "sticker") && !k.starts_with("shape"))
         });
-        app.editor.mutate_silent(|p| p.update_clip(id, patch));
+        app.editor.mutate_gesture(|p| p.update_clip(id, patch));
         if audio {
             app.sync_engine();
         }

@@ -11,6 +11,7 @@ use crate::theme;
 use cupcraft_core::{filters, ClipKind, Project, TrackType};
 use eframe::egui::{self, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, Vec2};
 use serde_json::{json, Value};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 // ----------------------------------------------------------------------
@@ -238,6 +239,27 @@ pub fn primary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
     )
 }
 
+/// Botón «Eliminar» que pide confirmación en el sitio: al pulsarlo pregunta
+/// «¿Eliminar …?» con «Sí» / «No». Devuelve `true` solo al confirmar con «Sí».
+pub fn confirm_delete(ui: &mut egui::Ui, key: &str, label: &str, what: &str) -> bool {
+    let id = egui::Id::new(("confirm-delete", key));
+    if !ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
+        if secondary_button(ui, label).clicked() {
+            ui.data_mut(|d| d.insert_temp(id, true));
+        }
+        return false;
+    }
+    let mut yes = false;
+    ui.label(egui::RichText::new(format!("{} {what}?", crate::i18n::tr("¿Eliminar"))).color(theme::TEXT).strong());
+    if ui.add(egui::Button::new(crate::i18n::tr("Sí, eliminar")).fill(theme::DANGER)).clicked() {
+        yes = true;
+    }
+    if secondary_button(ui, "No").clicked() || yes {
+        ui.data_mut(|d| d.insert_temp(id, false));
+    }
+    yes
+}
+
 pub fn secondary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
     ui.add(
         egui::Button::new(egui::RichText::new(crate::i18n::tr(label)).color(theme::TEXT).size(12.5))
@@ -449,6 +471,14 @@ fn media_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     });
     hint(ui, "También puedes arrastrar archivos a la ventana.");
     ui.add_space(6.0);
+    ui.horizontal_wrapped(|ui| {
+        for (i, l) in ["Proyecto", "Mi biblioteca", "★ Favoritos"].iter().enumerate() {
+            if chip(ui, l, app.media_source == i as u8).clicked() {
+                app.media_source = i as u8;
+            }
+        }
+    });
+    ui.add_space(4.0);
     search_box(ui, &mut app.media_search, "Buscar en tus medios");
     ui.add_space(6.0);
     ui.horizontal(|ui| {
@@ -458,6 +488,11 @@ fn media_panel(ui: &mut egui::Ui, app: &mut CupApp) {
             }
         }
     });
+    if app.media_source != 0 {
+        ui.add_space(6.0);
+        library_grid(ui, app, app.media_source == 2);
+        return;
+    }
     if app.pending_jobs > 0 {
         ui.horizontal(|ui| {
             ui.spinner();
@@ -495,10 +530,15 @@ fn media_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     }
     let mut add: Option<String> = None;
     let mut remove: Option<String> = None;
+    let mut to_lib: Option<(String, bool)> = None;
     grid(ui, &list, 96.0, |ui, m, w| {
         let name = m.name.clone().unwrap_or_else(|| "Medio".into());
         let (img, resp) = card(ui, w, w * 0.62, &name, false);
         media_thumb(ui, app, m, img);
+        let fav = crate::library::is_fav(&name);
+        if fav {
+            fav_badge(ui, img);
+        }
         if resp.hovered() {
             icons::paint(ui.painter(), "plus", egui::pos2(img.right() - 12.0, img.top() + 12.0), 16.0, theme::ACCENT);
         }
@@ -512,6 +552,15 @@ fn media_panel(ui: &mut egui::Ui, app: &mut CupApp) {
                 add = Some(m.id.clone());
                 ui.close();
             }
+            if ui.button(crate::i18n::tr("Guardar en mi biblioteca")).clicked() {
+                to_lib = Some((m.id.clone(), false));
+                ui.close();
+            }
+            let fav_label = if fav { "Quitar de favoritos" } else { "Añadir a favoritos" };
+            if ui.button(crate::i18n::tr(fav_label)).clicked() {
+                to_lib = Some((m.id.clone(), !fav));
+                ui.close();
+            }
             if ui.button(crate::i18n::tr("Eliminar del proyecto")).clicked() {
                 remove = Some(m.id.clone());
                 ui.close();
@@ -523,6 +572,173 @@ fn media_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     }
     if let Some(id) = remove {
         app.remove_media(&id);
+    }
+    if let Some((id, fav)) = to_lib {
+        save_media_to_library(app, &id, fav);
+    }
+}
+
+/// Estrella de favorito en la esquina de una miniatura.
+fn fav_badge(ui: &egui::Ui, img: Rect) {
+    let c = egui::pos2(img.left() + 11.0, img.top() + 11.0);
+    ui.painter().circle_filled(c, 9.0, Color32::from_black_alpha(160));
+    ui.painter().text(c, egui::Align2::CENTER_CENTER, "★", egui::FontId::proportional(12.0), Color32::from_rgb(0xff, 0xd2, 0x4a));
+}
+
+/// Copia un medio del proyecto a la biblioteca personal; `fav` también lo marca
+/// (o desmarca) como favorito.
+fn save_media_to_library(app: &mut CupApp, media_id: &str, fav: bool) {
+    let Some(m) = app.editor.project().and_then(|p| p.media.iter().find(|m| m.id == media_id).cloned()) else { return };
+    let name = m.name.clone().unwrap_or_else(|| "medio".into());
+    if !fav && crate::library::is_fav(&name) {
+        // «Quitar de favoritos»: no hace falta copiar nada.
+        crate::library::set_fav(&name, false);
+        app.toast("Quitado de favoritos");
+        return;
+    }
+    let Some(src) = app.media_path(&m) else {
+        app.toast_error("No se encontró el archivo del medio");
+        return;
+    };
+    match crate::library::add_file(&src, &name) {
+        Ok(file) => {
+            if fav {
+                crate::library::set_fav(&file, true);
+                if file != name {
+                    crate::library::set_fav(&name, true);
+                }
+                app.toast("Añadido a favoritos");
+            } else {
+                app.toast("Guardado en tu biblioteca");
+            }
+        }
+        Err(e) => app.toast_error(format!("{}: {e}", crate::i18n::tr("No se pudo guardar en la biblioteca"))),
+    }
+}
+
+/// Medios de la biblioteca personal (compartida entre proyectos).
+fn library_grid(ui: &mut egui::Ui, app: &mut CupApp, only_favs: bool) {
+    use crate::library;
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(crate::i18n::tr("Añadir a mi biblioteca")).clicked() {
+            if let Some(files) = rfd::FileDialog::new()
+                .add_filter("Medios", &["mp4", "mov", "mkv", "webm", "avi", "m4v", "wmv", "png", "jpg", "jpeg", "webp", "gif", "bmp", "mp3", "wav", "ogg", "oga", "opus", "m4a", "aac", "flac"])
+                .pick_files()
+            {
+                match library::import(&files) {
+                    Ok(n) => app.toast(format!("{} {n}", crate::i18n::tr("Archivos añadidos a tu biblioteca:"))),
+                    Err(e) => app.toast_error(format!("{}: {e}", crate::i18n::tr("No se pudo guardar en la biblioteca"))),
+                }
+            }
+        }
+        if ui.button(crate::i18n::tr("Abrir carpeta")).clicked() {
+            library::open_dir();
+        }
+        if ui.button(crate::i18n::tr("Actualizar")).clicked() {
+            library::reload();
+        }
+    });
+    ui.add_space(4.0);
+    let q = app.media_search.trim().to_lowercase();
+    let filt = app.media_filter;
+    let list: Vec<library::Item> = library::all()
+        .into_iter()
+        .filter(|i| match filt {
+            1 => i.kind == "video",
+            2 => i.kind == "image",
+            3 => i.kind == "audio",
+            _ => true,
+        })
+        .filter(|i| q.is_empty() || i.name.to_lowercase().contains(&q))
+        .filter(|i| !only_favs || library::is_fav(&i.file))
+        .collect();
+    if list.is_empty() {
+        hint(
+            ui,
+            if only_favs {
+                "Aún no tienes favoritos: haz clic derecho en un medio y elige «Añadir a favoritos»."
+            } else {
+                "Tu biblioteca está vacía. Lo que guardes aquí estará disponible en todos tus proyectos."
+            },
+        );
+        return;
+    }
+    let mut pick: Option<PathBuf> = None;
+    let mut toggle: Option<(String, bool)> = None;
+    let mut remove: Option<String> = None;
+    grid(ui, &list, 96.0, |ui, it, w| {
+        let (img, resp) = card(ui, w, w * 0.62, &it.name, false);
+        let key = format!("lib:{}", it.file);
+        let ctx = ui.ctx().clone();
+        if app.video.texture(&ctx, &key).is_none() {
+            match it.kind {
+                "image" => app.video.request_image(&key, &it.path),
+                "video" => app.video.request_video(&key, &it.path, 0.5, 160, 90, false),
+                _ => {}
+            }
+        }
+        let p = ui.painter_at(img);
+        if let Some((tex, size)) = app.video.texture(&ctx, &key) {
+            let s = (img.width() / size.x).max(img.height() / size.y);
+            p.image(tex, Rect::from_center_size(img.center(), size * s), Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+        } else {
+            let icon = match it.kind {
+                "audio" => "music",
+                "image" => "image",
+                _ => "film",
+            };
+            icons::paint(&p, icon, img.center(), 24.0, theme::MUTED);
+        }
+        let fav = library::is_fav(&it.file);
+        if fav {
+            fav_badge(ui, img);
+        }
+        if resp.hovered() {
+            icons::paint(ui.painter(), "plus", egui::pos2(img.right() - 12.0, img.top() + 12.0), 16.0, theme::ACCENT);
+        }
+        let resp = resp.on_hover_text(format!("{}\n{}", it.file, crate::i18n::tr("Clic para añadir a la línea de tiempo")));
+        if resp.clicked() {
+            pick = Some(it.path.clone());
+        }
+        resp.context_menu(|ui| {
+            if ui.button(crate::i18n::tr("Añadir a la línea de tiempo")).clicked() {
+                pick = Some(it.path.clone());
+                ui.close();
+            }
+            let fav_label = if fav { "Quitar de favoritos" } else { "Añadir a favoritos" };
+            if ui.button(crate::i18n::tr(fav_label)).clicked() {
+                toggle = Some((it.file.clone(), !fav));
+                ui.close();
+            }
+            if ui.button(crate::i18n::tr("Quitar de mi biblioteca")).clicked() {
+                remove = Some(it.file.clone());
+                ui.close();
+            }
+        });
+    });
+    if let Some((file, on)) = toggle {
+        library::set_fav(&file, on);
+        app.toast(if on { "Añadido a favoritos" } else { "Quitado de favoritos" });
+    }
+    if let Some(file) = remove {
+        match library::remove(&file) {
+            Ok(()) => app.toast("Quitado de tu biblioteca"),
+            Err(e) => app.toast_error(format!("{e}")),
+        }
+    }
+    if let Some(path) = pick {
+        add_file_to_timeline(app, path);
+    }
+}
+
+/// Añade un archivo externo (biblioteca, música) en el cursor: si el proyecto ya
+/// lo tiene importado con el mismo nombre lo reutiliza; si no, lo importa.
+fn add_file_to_timeline(app: &mut CupApp, path: PathBuf) {
+    let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let existing = app.editor.project().and_then(|p| p.media.iter().find(|m| m.name.as_deref() == Some(file.as_str())).map(|m| m.id.clone()));
+    match existing {
+        Some(id) => app.add_media_to_timeline(&id),
+        None => app.import_paths(vec![path], true),
     }
 }
 
@@ -563,6 +779,8 @@ fn audio_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         });
         hint(ui, "La grabación se inserta en el cursor como un clip de audio.");
     }
+    music_section(ui, app);
+    sfx_section(ui, app);
     section(ui, "Audio del proyecto");
     search_box(ui, &mut app.audio_search, "Buscar audio");
     ui.add_space(4.0);
@@ -622,6 +840,161 @@ fn audio_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     }
     if let Some(id) = remove {
         app.remove_media(&id);
+    }
+}
+
+/// Efectos de sonido del usuario (`<datos>/sfx/<Categoría>/`), por categorías.
+/// Música integrada: pistas originales generadas por CupCraft, sin derechos.
+fn music_section(ui: &mut egui::Ui, app: &mut CupApp) {
+    use crate::music_gen;
+    section(ui, "Música libre de derechos");
+    hint(ui, "Música original creada por CupCraft: úsala gratis en YouTube y redes sin reclamaciones de copyright.");
+    ui.add_space(4.0);
+    let mut pick: Option<&'static music_gen::Track> = None;
+    for t in music_gen::TRACKS {
+        let pending = music_gen::is_pending(t.id);
+        let ready = music_gen::is_ready(t);
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), Sense::click());
+        let p = ui.painter();
+        p.rect_filled(rect, 6.0, if resp.hovered() { theme::ELEV } else { theme::PANEL2 });
+        let ir = Rect::from_min_size(rect.min + Vec2::new(5.0, 5.0), Vec2::splat(28.0));
+        p.rect_filled(ir, 6.0, theme::ACCENT_SOFT);
+        icons::paint(p, "music", ir.center(), 14.0, theme::ACCENT);
+        let x = ir.right() + 8.0;
+        let font = egui::FontId::proportional(12.5);
+        let name = paint::ellipsize(p, &crate::i18n::tr(t.name), &font, rect.right() - x - 40.0);
+        p.text(egui::pos2(x, rect.top() + 12.0), egui::Align2::LEFT_CENTER, name, font, theme::TEXT);
+        let sub = if pending { crate::i18n::tr("Creando la pista…") } else { crate::i18n::tr(t.mood) };
+        p.text(egui::pos2(x, rect.bottom() - 11.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(11.0), theme::MUTED);
+        let right = egui::pos2(rect.right() - 16.0, rect.center().y);
+        if pending {
+            let a = ui.input(|i| i.time) as f32 * 6.0;
+            p.circle_stroke(right, 6.0, Stroke::new(1.5, theme::MUTED));
+            p.circle_filled(right + Vec2::new(a.cos(), a.sin()) * 6.0, 2.0, theme::ACCENT);
+        } else if resp.hovered() {
+            icons::paint(p, "plus", right, 15.0, theme::ACCENT);
+        } else if !ready {
+            icons::paint(p, "download", right, 13.0, theme::MUTED);
+        }
+        let tip = if ready { "Añadir a la línea de tiempo" } else { "Se crea en unos segundos y se añade a la línea de tiempo" };
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(crate::i18n::tr(tip));
+        if resp.clicked() && !pending {
+            pick = Some(t);
+        }
+        ui.add_space(3.0);
+    }
+    if let Some(t) = pick {
+        if music_gen::is_ready(t) {
+            add_file_to_timeline(app, music_gen::path_for(t));
+        } else {
+            music_gen::request(t);
+        }
+    }
+}
+
+/// Recoge las pistas de música que terminaron de generarse y las añade al cursor.
+pub fn poll_music(app: &mut CupApp, ctx: &egui::Context) {
+    use crate::music_gen;
+    if music_gen::any_pending() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(150));
+    }
+    for (id, res) in music_gen::take_finished() {
+        match res {
+            Ok(path) => add_file_to_timeline(app, path),
+            Err(e) => {
+                let name = music_gen::by_id(id).map(|t| crate::i18n::tr(t.name)).unwrap_or_default();
+                app.toast_error(format!("{} {name}: {e}", crate::i18n::tr("No se pudo crear la pista")));
+            }
+        }
+    }
+}
+
+fn sfx_section(ui: &mut egui::Ui, app: &mut CupApp) {
+    use crate::sfx_lib;
+    section(ui, "Efectos de sonido");
+    let all = sfx_lib::all();
+    let cats = sfx_lib::categories(&all);
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(crate::i18n::tr("Importar efectos")).clicked() {
+            if let Some(files) = rfd::FileDialog::new().add_filter("Audio", sfx_lib::EXTS).pick_files() {
+                match sfx_lib::import(&files) {
+                    Ok(n) => app.toast(format!("{} {n}", crate::i18n::tr("Efectos importados:"))),
+                    Err(e) => app.toast_error(format!("{}: {e}", crate::i18n::tr("No se pudieron importar los efectos"))),
+                }
+            }
+        }
+        if ui.button(crate::i18n::tr("Abrir carpeta")).clicked() {
+            sfx_lib::open_dir();
+        }
+        if ui.button(crate::i18n::tr("Actualizar")).clicked() {
+            sfx_lib::reload();
+        }
+    });
+    if all.is_empty() {
+        hint(ui, "Aún no tienes efectos de sonido: pulsa «Importar efectos» o copia audios en la carpeta (cada subcarpeta es una categoría).");
+        return;
+    }
+    search_box(ui, &mut app.sfx_search, "Buscar efectos de sonido");
+    ui.add_space(4.0);
+    let q = app.sfx_search.trim().to_lowercase();
+    if q.is_empty() {
+        if !cats.contains(&app.sfx_cat) {
+            app.sfx_cat = cats[0].clone();
+        }
+        ui.horizontal_wrapped(|ui| {
+            for c in &cats {
+                if chip(ui, c, *c == app.sfx_cat).clicked() {
+                    app.sfx_cat = c.clone();
+                }
+            }
+        });
+        ui.add_space(6.0);
+    }
+    let list: Vec<&sfx_lib::Sfx> =
+        all.iter().filter(|s| if q.is_empty() { s.cat == app.sfx_cat } else { sfx_lib::matches(s, &q) }).collect();
+    if list.is_empty() {
+        hint(ui, "No hay efectos que coincidan.");
+    }
+    let mut pick = None;
+    for s in list {
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 34.0), Sense::click());
+        let p = ui.painter();
+        p.rect_filled(rect, 6.0, if resp.hovered() { theme::ELEV } else { theme::PANEL2 });
+        let ir = Rect::from_min_size(rect.min + Vec2::new(5.0, 5.0), Vec2::splat(24.0));
+        p.rect_filled(ir, 5.0, theme::ACCENT_SOFT);
+        icons::paint(p, "music", ir.center(), 13.0, theme::ACCENT);
+        let font = egui::FontId::proportional(12.5);
+        let right = if q.is_empty() { 40.0 } else { 120.0 };
+        let name = paint::ellipsize(p, &s.name, &font, rect.width() - ir.width() - right);
+        p.text(egui::pos2(ir.right() + 8.0, rect.center().y), egui::Align2::LEFT_CENTER, name, font, theme::TEXT);
+        if !q.is_empty() {
+            p.text(
+                egui::pos2(rect.right() - 30.0, rect.center().y),
+                egui::Align2::RIGHT_CENTER,
+                crate::i18n::tr(&s.cat),
+                egui::FontId::proportional(11.0),
+                theme::MUTED,
+            );
+        }
+        if resp.hovered() {
+            icons::paint(p, "plus", egui::pos2(rect.right() - 16.0, rect.center().y), 15.0, theme::ACCENT);
+        }
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(crate::i18n::tr("Añadir a la línea de tiempo"));
+        if resp.clicked() {
+            pick = Some(s.path.clone());
+        }
+        ui.add_space(3.0);
+    }
+    if let Some(path) = pick {
+        // Si ya está en el proyecto se reutiliza; si no, se importa y va al cursor.
+        let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let existing = app.editor.project().and_then(|p| {
+            p.media.iter().find(|m| m.kind.as_deref() == Some("audio") && m.name.as_deref() == Some(file.as_str())).map(|m| m.id.clone())
+        });
+        match existing {
+            Some(id) => app.add_media_to_timeline(&id),
+            None => app.import_paths(vec![path], true),
+        }
     }
 }
 
@@ -723,10 +1096,11 @@ fn avatar_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 }
 
 fn text_panel(ui: &mut egui::Ui, app: &mut CupApp) {
-    ui.horizontal(|ui| {
-        for (i, l) in ["Estilos", "Burbujas", "Efectos", "Texto a voz (Beta)", "Avatares"].iter().enumerate() {
-            if chip(ui, l, app.text_tab == i as u8).clicked() {
-                app.text_tab = i as u8;
+    ui.horizontal_wrapped(|ui| {
+        // La pestaña Navidad (5) va junto a los estilos, antes de voz y avatares.
+        for (i, l) in [(0u8, "Estilos"), (5, "Navidad"), (1, "Burbujas"), (2, "Efectos"), (3, "Texto a voz (Beta)"), (4, "Avatares")] {
+            if chip(ui, l, app.text_tab == i).clicked() {
+                app.text_tab = i;
             }
         }
     });
@@ -772,6 +1146,7 @@ fn text_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     let list: Vec<&Value> = match app.text_tab {
         0 => cat::text_styles().iter().collect(),
         1 => cat::text_bubbles().iter().collect(),
+        5 => cat::text_christmas().iter().collect(),
         _ => cat::text_effects().iter().collect(),
     };
     let list: Vec<&Value> = list
@@ -783,7 +1158,7 @@ fn text_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     grid(ui, &list, 92.0, |ui, v, w| {
         let id = paint::str_of(v, "id", "").to_string();
         let label = paint::str_of(v, "label", "").to_string();
-        let sample = paint::str_of(v, "sample", "Aa").to_string();
+        let sample = crate::i18n::tr(paint::str_of(v, "sample", "Aa")).to_string();
         let patch = v.get("patch").cloned().unwrap_or(json!({}));
         let resp = text_card(ui, w, &label, &sample, &patch, sel_style.as_deref() == Some(id.as_str()));
         if resp.clicked() {
@@ -861,8 +1236,9 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     let v = voices(false);
     let available = v.get("available").and_then(|b| b.as_bool()).unwrap_or(false);
     let list: Vec<Value> = v.get("voices").and_then(|a| a.as_array()).cloned().unwrap_or_default();
-    let ready = available && !list.is_empty();
+    let ready = (available && !list.is_empty()) || (app.tts_chatterbox && crate::services::chatterbox::ready());
     let mut do_install_piper = false;
+    let mut do_install_chatterbox = false;
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(crate::i18n::tr("BETA")).size(10.5).strong().color(theme::ACCENT_INK).background_color(theme::ACCENT));
         hint(ui, "En pruebas: puede fallar o sonar raro.");
@@ -906,6 +1282,52 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
             }
         });
     }
+    section(ui, "Voz con IA (Chatterbox)");
+    if crate::services::chatterbox::ready() {
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut app.tts_chatterbox, crate::i18n::tr("Usar Chatterbox (IA, clona voces)"));
+            if confirm_delete(ui, "chatterbox", "Eliminar", "Chatterbox") {
+                match crate::services::chatterbox::uninstall() {
+                    Ok(()) => {
+                        app.tts_chatterbox = false;
+                        app.toast("Chatterbox eliminado");
+                    }
+                    Err(e) => app.toast_error(e),
+                }
+            }
+        });
+        if app.tts_chatterbox {
+            ui.horizontal_wrapped(|ui| {
+                for (code, label) in crate::services::chatterbox::LANGS {
+                    if chip(ui, label, app.tts_cb_lang == *code).clicked() {
+                        app.tts_cb_lang = code.to_string();
+                    }
+                }
+            });
+            hint(ui, "Para clonar una voz, elige un audio limpio de ~10 s (solo voces que tengas derecho a usar). Sin audio usa la voz por defecto. Tarda: carga el modelo en cada generación.");
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut app.tts_cb_ref).hint_text(crate::i18n::tr("Audio de referencia (opcional)")).desired_width(ui.available_width() - 90.0));
+                if secondary_button(ui, "Elegir…").clicked() {
+                    if let Some(p) = rfd::FileDialog::new().add_filter("Audio", &["wav", "mp3", "m4a", "flac", "ogg"]).pick_file() {
+                        app.tts_cb_ref = p.display().to_string();
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(crate::i18n::tr("Expresividad")).color(theme::MUTED));
+                ui.add(egui::Slider::new(&mut app.tts_cb_exag, 0.25..=1.5).step_by(0.05));
+            });
+        }
+    } else {
+        hint(ui, "Opcional y pesado: necesita Python 3.10–3.12 y descarga varios GB (PyTorch + modelo). Todo en local, gratis (licencia MIT). Puede clonar una voz a partir de un audio.");
+        if ui.add_enabled(app.voice_busy.is_none(), egui::Button::new(crate::i18n::tr("Instalar Chatterbox"))).clicked() {
+            do_install_chatterbox = true;
+        }
+        if let Some((msg, p)) = &app.voice_busy {
+            hint(ui, msg);
+            ui.add(egui::ProgressBar::new(*p));
+        }
+    }
     section(ui, "Texto");
     ui.add(egui::TextEdit::multiline(&mut app.tts_text).hint_text(crate::i18n::tr("Escribe lo que quieres que se lea")).desired_rows(4).desired_width(f32::INFINITY));
     ui.horizontal(|ui| {
@@ -933,11 +1355,23 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         ui.spinner();
     }
 
-    if available {
+    let piper_models = cupcraft_tts::models_dir(&CupApp::tts_root());
+    if available && piper_models.is_none() {
+        section(ui, "Más voces");
+        hint(ui, "Opcional: motor Piper (~25 MB + una voz) para más voces. No se envía nada a internet.");
+        if ui.add_enabled(app.voice_busy.is_none(), egui::Button::new(crate::i18n::tr("Descargar motor y voz"))).clicked() {
+            do_install_piper = true;
+        }
+        if let Some((msg, p)) = &app.voice_busy {
+            ui.add(egui::ProgressBar::new(*p).text(msg.clone()));
+        }
+    }
+    if available && piper_models.is_some() {
         section(ui, "Más voces");
         hint(ui, "Voces de la colección pública de Piper (Hugging Face). Solo se descargan cuando pulsas el botón.");
-        let models = cupcraft_tts::models_dir(&CupApp::tts_root());
+        let models = piper_models;
         let mut to_install = None;
+        let mut to_remove: Option<(std::path::PathBuf, &str)> = None;
         for cv in crate::services::voices::CATALOG {
             let have = models.as_deref().map(|m| crate::services::voices::installed(m, cv.id)).unwrap_or(false);
             ui.horizontal(|ui| {
@@ -945,6 +1379,9 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
                 ui.label(egui::RichText::new(crate::i18n::tr(&cv.size)).color(theme::MUTED));
                 if have {
                     ui.label(egui::RichText::new(crate::i18n::tr("Instalada")).color(theme::MUTED));
+                    if confirm_delete(ui, cv.id, "Eliminar", cv.label) {
+                        to_remove = models.as_deref().map(|m| (m.to_path_buf(), cv.id));
+                    }
                 } else if ui.add_enabled(app.voice_busy.is_none(), egui::Button::new(crate::i18n::tr("Descargar"))).clicked() {
                     to_install = Some(cv.id);
                 }
@@ -956,9 +1393,32 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         if let Some(id) = to_install {
             app.install_voice(id);
         }
+        if let Some((m, id)) = to_remove {
+            match crate::services::voices::remove_voice(&m, id) {
+                Ok(()) => app.toast("Voz eliminada"),
+                Err(e) => app.toast_error(e),
+            }
+            voices(true);
+        }
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(crate::i18n::tr("Motor Piper y todas sus voces")).color(theme::MUTED));
+            if confirm_delete(ui, "piper-all", "Eliminar todo", "el motor y las voces") {
+                if let Some(m) = cupcraft_tts::models_dir(&CupApp::tts_root()) {
+                    match crate::services::voices::uninstall_piper(&m) {
+                        Ok(()) => app.toast("Motor de voz eliminado"),
+                        Err(e) => app.toast_error(e),
+                    }
+                    voices(true);
+                }
+            }
+        });
     }
     if do_install_piper {
         app.install_piper();
+    }
+    if do_install_chatterbox {
+        app.install_chatterbox();
     }
 }
 
@@ -966,24 +1426,117 @@ fn tts_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 // Stickers
 // ----------------------------------------------------------------------
 
+/// Pestañas del panel de stickers: «Animados», «Mis stickers» (los del
+/// usuario), las categorías del catálogo de imágenes (`sticker_data`) y, al
+/// final, «Emojis» (los de texto de siempre).
+fn sticker_tabs() -> Vec<&'static str> {
+    let mut tabs = vec!["Animados", "Mis stickers"];
+    tabs.extend(crate::sticker_data::STICKER_CATS.iter().map(|(_, n)| *n));
+    tabs.push("Emojis");
+    tabs.push("Formas");
+    tabs
+}
+
 fn stickers_panel(ui: &mut egui::Ui, app: &mut CupApp) {
-    search_box(ui, &mut app.sticker_search, "Buscar categorías de stickers");
+    use crate::sticker_data::{StickerAsset, STICKERS, STICKER_CATS};
+    use crate::sticker_lib;
+    search_box(ui, &mut app.sticker_search, "Buscar stickers");
     ui.add_space(6.0);
-    let q = app.sticker_search.to_lowercase();
-    ui.horizontal_wrapped(|ui| {
-        for (i, (name, _)) in STICKER_GROUPS.iter().enumerate() {
-            if !q.is_empty() && !name.to_lowercase().contains(&q) {
-                continue;
+    let q = app.sticker_search.trim().to_lowercase();
+    let tabs = sticker_tabs();
+    let shapes_tab = tabs.len() - 1;
+    let emoji_tab = tabs.len() - 2;
+    if q.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            for (i, name) in tabs.iter().enumerate() {
+                if chip(ui, name, app.sticker_group.min(shapes_tab) == i).clicked() {
+                    app.sticker_group = i;
+                    if i == 1 {
+                        // Recoge lo que el usuario haya copiado a mano en la carpeta.
+                        sticker_lib::reload_user_stickers();
+                    }
+                }
             }
-            if chip(ui, name, app.sticker_group == i).clicked() {
-                app.sticker_group = i;
+        });
+        ui.add_space(8.0);
+    }
+    let tab = app.sticker_group.min(shapes_tab);
+    if q.is_empty() && tab == shapes_tab {
+        crate::shapes::panel(ui, app);
+        return;
+    }
+    if q.is_empty() && tab == 1 {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(crate::i18n::tr("Importar mis stickers")).clicked() {
+                if let Some(files) = rfd::FileDialog::new().add_filter("PNG, GIF, WebP, JPG", &["png", "gif", "webp", "jpg", "jpeg"]).pick_files() {
+                    match sticker_lib::import_user_stickers(&files) {
+                        Ok(n) => app.toast(format!("{} {n}", crate::i18n::tr("Stickers importados:"))),
+                        Err(e) => app.toast_error(format!("{}: {e}", crate::i18n::tr("No se pudieron importar los stickers"))),
+                    }
+                }
             }
+            if ui.button(crate::i18n::tr("Abrir carpeta")).clicked() {
+                sticker_lib::open_user_dir();
+            }
+        });
+        hint(ui, "Tus propios stickers y memes (PNG, GIF animado, WebP o JPG). Se guardan en tu equipo y se ven en todos tus proyectos.");
+        ui.add_space(6.0);
+    }
+
+    // Stickers de imagen (3D y animados).
+    let list: Vec<&'static StickerAsset> = if !q.is_empty() {
+        let cat_hit = |c: &str| STICKER_CATS.iter().any(|(id, n)| *id == c && crate::i18n::tr(n).to_lowercase().contains(&q));
+        let mine = sticker_lib::user_stickers().into_iter().filter(|s| sticker_lib::matches(s, &q));
+        mine.chain(STICKERS.iter().filter(|s| !s.alias && (sticker_lib::matches(s, &q) || cat_hit(s.cat)))).collect()
+    } else if tab == 0 {
+        STICKERS.iter().filter(|s| s.animated && !s.alias).collect()
+    } else if tab == 1 {
+        sticker_lib::user_stickers()
+    } else if tab < emoji_tab {
+        sticker_lib::by_cat(STICKER_CATS[tab - 2].0).collect()
+    } else {
+        Vec::new()
+    };
+    if q.is_empty() && tab == 1 && list.is_empty() {
+        hint(ui, "Aún no tienes stickers propios: pulsa «Importar mis stickers» o copia imágenes en la carpeta.");
+    }
+    let mut pick_img: Option<&'static StickerAsset> = None;
+    let mut budget = 6usize;
+    grid(ui, &list, 64.0, |ui, s, w| {
+        let s: &'static StickerAsset = s;
+        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(w), Sense::click());
+        ui.painter().rect_filled(rect, 6.0, if resp.hovered() { theme::ELEV } else { theme::PANEL2 });
+        let art = rect.shrink(w * 0.1);
+        if ui.is_rect_visible(rect) && !sticker_lib::paint_thumb(ui, art, s, &mut budget) {
+            ui.painter().circle_filled(rect.center(), w * 0.18, theme::ELEV);
+        }
+        if s.animated {
+            let badge = Rect::from_min_size(rect.right_top() + Vec2::new(-26.0, 4.0), Vec2::new(22.0, 12.0));
+            ui.painter().rect_filled(badge, 3.0, Color32::from_black_alpha(150));
+            ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, "GIF", egui::FontId::proportional(8.5), Color32::WHITE);
+        }
+        let tip = if s.animated { format!("{} · {}", sticker_lib::display_name(s), crate::i18n::tr("Sticker animado")) } else { sticker_lib::display_name(s).to_string() };
+        if resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            pick_img = Some(s);
         }
     });
-    ui.add_space(8.0);
-    let (_, list) = STICKER_GROUPS[app.sticker_group.min(STICKER_GROUPS.len() - 1)];
+    if let Some(s) = pick_img {
+        app.add_image_sticker(s);
+    }
+
+    // Emojis de texto: en su pestaña o como resultados de la búsqueda.
+    let emojis: Vec<&str> = if !q.is_empty() {
+        STICKER_GROUPS.iter().filter(|(n, _)| crate::i18n::tr(n).to_lowercase().contains(&q) || "emojis".contains(&q)).flat_map(|(_, l)| l.iter().copied()).collect()
+    } else if tab == emoji_tab {
+        STICKER_GROUPS.iter().flat_map(|(_, l)| l.iter().copied()).collect()
+    } else {
+        Vec::new()
+    };
+    if !q.is_empty() && list.is_empty() && emojis.is_empty() {
+        hint(ui, "No hay stickers que coincidan");
+    }
     let mut pick = None;
-    grid(ui, list, 52.0, |ui, e, w| {
+    grid(ui, &emojis, 52.0, |ui, e, w| {
         let (rect, resp) = ui.allocate_exact_size(Vec2::splat(w), Sense::click());
         ui.painter().rect_filled(rect, 6.0, if resp.hovered() { theme::ELEV } else { theme::PANEL2 });
         let sticker = json!({ "content": e, "size": 160 });
@@ -992,6 +1545,10 @@ fn stickers_panel(ui: &mut egui::Ui, app: &mut CupApp) {
             pick = Some(e.to_string());
         }
     });
+    ui.add_space(6.0);
+    hint(ui, "Stickers: Microsoft Fluent Emoji 3D (MIT) y Google Noto Emoji Animation (CC BY 4.0).");
+    hint(ui, "Memes de texto, flechas y bocadillos: creados para cupcraft (fuentes Anton y Bangers, SIL OFL).");
+    hint(ui, "Más stickers: OpenMoji (CC BY-SA 4.0), Kenney Emotes Pack y Tiny RPG Emoji Pack de tiopalada (CC0).");
     if let Some(e) = pick {
         let ph = app.playhead;
         if let Some(id) = app.mutate_project(|p| p.add_sticker_clip(&e, Some(3.0), Some(ph), None)).flatten() {
@@ -1054,9 +1611,17 @@ fn effects_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     grid(ui, &list, 92.0, |ui, (id, label), w| {
         let (img, resp) = card(ui, w, w * 0.62, label, false);
         let p = ui.painter_at(img);
-        let tex = crate::inspector_clip::layer_thumb(ui.ctx(), id);
+        // Al pasar el cursor: el efecto en vivo; si no, la miniatura fija.
+        let tex = if resp.hovered() {
+            crate::inspector_clip::layer_live(ui.ctx(), id, ui.input(|i| i.time))
+        } else {
+            crate::inspector_clip::layer_thumb(ui.ctx(), id)
+        };
         p.image(tex.id(), img, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
-        if resp.on_hover_text(*label).clicked() {
+        let resp = resp.on_hover_ui(|ui| {
+            crate::inspector_clip::big_preview(ui, label, |ctx, t, w, h| crate::inspector_clip::layer_live_sized(ctx, id, t % 4.0, w, h, "fxlayerlive_big"))
+        });
+        if resp.clicked() {
             pick = Some((id.to_string(), label.to_string()));
         }
     });
@@ -1502,6 +2067,14 @@ fn caption_dialog(ctx: &egui::Context, app: &mut CupApp) {
                 } else if ready {
                     ui.label(egui::RichText::new(crate::i18n::tr("✓ Modelo Whisper disponible localmente")).color(theme::ACCENT2).strong());
                     hint(ui, "Whisper Base ya está descargado. La transcripción se ejecutará de forma directa en tu PC.");
+                    ui.horizontal(|ui| {
+                        if confirm_delete(ui, "whisper", "Eliminar modelo", "el modelo Whisper") {
+                            match crate::services::whisper::uninstall() {
+                                Ok(()) => app.toast("Modelo Whisper eliminado"),
+                                Err(e) => app.toast_error(e),
+                            }
+                        }
+                    });
                 } else {
                     ui.label(egui::RichText::new(crate::i18n::tr("Falta el modelo Whisper")).color(theme::TEXT).strong());
                     hint(ui, "Hay que descargar el motor y el modelo una sola vez (~140 MB).");
@@ -1639,6 +2212,88 @@ fn captions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 // Filtros
 // ----------------------------------------------------------------------
 
+/// Categoría interna del panel Filtros para los filtros guardados por el usuario.
+pub(crate) const MY_FILTERS: &str = "__mine";
+
+/// Efecto de color (filtro de la línea + ajuste) de un filtro guardado, para su miniatura.
+fn my_filter_fx(p: &Value) -> (paint::Fx, paint::Fx) {
+    let css = filters::by_key(paint::str_of(p, "filter", "none")).map(|f| f.css).unwrap_or("");
+    let adj: cupcraft_core::Adjust = p.get("adjust").and_then(|a| serde_json::from_value(a.clone()).ok()).unwrap_or_default();
+    (paint::parse_css(css), paint::fx_from_adjust(&adj))
+}
+
+fn my_filters_grid(ui: &mut egui::Ui, app: &mut CupApp, sel: Option<&str>) {
+    let mut items: Vec<Value> = vec![json!({ "id": "custom", "label": "Guardar filtro actual" })];
+    items.extend(app.custom_filters.iter().cloned());
+    let mut pick: Option<Value> = None;
+    let mut save = false;
+    let mut delete: Option<String> = None;
+    grid(ui, &items, 74.0, |ui, p, w| {
+        let pid = paint::str_of(p, "id", "").to_string();
+        let label = paint::str_of(p, "label", "").to_string();
+        let (img, resp) = card(ui, w, w * 0.81, &label, false);
+        let painter = ui.painter_at(img.shrink(1.0));
+        if pid == "custom" {
+            painter.rect_filled(img, 6.0, theme::PANEL2);
+            icons::paint(&painter, "plus", img.center(), 20.0, theme::MUTED);
+        } else {
+            let (a, b) = my_filter_fx(p);
+            paint::scene(&painter, img.shrink(1.0), &|c| paint::apply_fx(paint::apply_fx(c, &a), &b));
+        }
+        let resp = resp.on_hover_text(crate::i18n::tr(&label));
+        if resp.clicked() {
+            if pid == "custom" { save = true } else { pick = Some(p.clone()) }
+        }
+        if pid != "custom" {
+            resp.context_menu(|ui| {
+                if ui.button(crate::i18n::tr("Eliminar filtro")).clicked() {
+                    delete = Some(pid.clone());
+                    ui.close();
+                }
+            });
+        }
+    });
+    if items.len() == 1 {
+        hint(ui, "Aplica un filtro y retoca el ajuste; luego pulsa + para guardarlo y reutilizarlo en cualquier proyecto.");
+    }
+    if let Some(target) = delete {
+        app.custom_filters.retain(|v| paint::str_of(v, "id", "") != target);
+        app.save_custom_filters();
+        app.toast("Filtro eliminado");
+    }
+    if save {
+        match sel {
+            Some(_) => app.modal = Some(Modal::SaveFilter { name: format!("{} {}", crate::i18n::tr("Filtro"), app.custom_filters.len() + 1) }),
+            None => app.toast("Selecciona un clip de video o imagen"),
+        }
+    }
+    if let Some(p) = pick {
+        let Some(id) = sel.map(str::to_string) else {
+            app.toast("Selecciona un clip de video o imagen");
+            return;
+        };
+        let key = paint::str_of(&p, "filter", "none").to_string();
+        let amount = paint::num_of(&p, "amount", 1.0);
+        let adjust = p.get("adjust").cloned().unwrap_or(json!({}));
+        let label = paint::str_of(&p, "label", "").to_string();
+        let ok = app
+            .mutate_project(|pr| {
+                let ok = pr.apply_filter(&id, &key);
+                if let Some(c) = pr.find_clip_mut(&id) {
+                    if c.gl_filter.is_some() {
+                        c.gl_filter_amount = Some(amount);
+                    }
+                }
+                pr.update_clip(&id, json!({ "adjust": adjust }));
+                ok
+            })
+            .unwrap_or(false);
+        if ok {
+            app.toast(format!("Filtro aplicado: {label}"));
+        }
+    }
+}
+
 fn filters_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     let sel = selected_clip(app).filter(|(_, k)| matches!(k, ClipKind::Video | ClipKind::Image));
     hint(
@@ -1656,6 +2311,9 @@ fn filters_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         if chip(ui, "Todos", app.filter_category.is_none()).clicked() {
             app.filter_category = None;
         }
+        if chip(ui, "Míos", app.filter_category.as_deref() == Some(MY_FILTERS)).clicked() {
+            app.filter_category = Some(MY_FILTERS.to_string());
+        }
         for &c in filters::CATEGORIES.iter() {
             if chip(ui, c, app.filter_category.as_deref() == Some(c)).clicked() {
                 app.filter_category = Some(c.to_string());
@@ -1663,6 +2321,11 @@ fn filters_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         }
     });
     ui.add_space(6.0);
+    if app.filter_category.as_deref() == Some(MY_FILTERS) {
+        let sid = sel.as_ref().map(|(id, _)| id.clone());
+        my_filters_grid(ui, app, sid.as_deref());
+        return;
+    }
     let current = sel.as_ref().and_then(|(id, _)| {
         let c = app.editor.project()?.find_clip(id)?.1;
         Some(filters::line_key_for_clip(&c.filter, c.gl_filter.as_deref(), c.lut.as_deref())?.to_string())
@@ -1698,6 +2361,9 @@ fn filters_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         if secondary_button(ui, "Quitar filtro").clicked() {
             app.mutate_project(|p| p.apply_filter(&id, "none"));
             app.toast("Filtro eliminado");
+        }
+        if secondary_button(ui, "Guardar como mi filtro").on_hover_text(crate::i18n::tr("Guarda el filtro y el ajuste del clip para reutilizarlos en cualquier proyecto.")).clicked() {
+            app.modal = Some(Modal::SaveFilter { name: format!("{} {}", crate::i18n::tr("Filtro"), app.custom_filters.len() + 1) });
         }
     }
 }
@@ -1843,12 +2509,12 @@ fn adjust_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     if changed {
         let cid = id.clone();
         // Cambios continuos: sin entrada de historial por cada paso del deslizador.
-        app.editor.mutate_silent(|p| p.update_clip(&cid, json!({ "adjust": adj })));
+        app.editor.mutate_gesture(|p| p.update_clip(&cid, json!({ "adjust": adj })));
         app.sync_engine();
     }
     if let Some(g) = geo {
         let cid = id.clone();
-        app.editor.mutate_silent(|p| p.update_clip(&cid, g));
+        app.editor.mutate_gesture(|p| p.update_clip(&cid, g));
         app.sync_engine();
     }
     ui.add_space(4.0);

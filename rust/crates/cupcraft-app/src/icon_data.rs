@@ -23,6 +23,7 @@ pub const ICONS: &[(&str, &str)] = &[
     ("split", r##"<path d="M12 3v7"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/><path d="m9.2 15.2 5.6-5.6M14.8 15.2 9.2 9.6M12 3h.01"/>"##),
     ("scissors", r##"<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="m8 8 12 8M8 16 20 8"/>"##),
     ("copy", r##"<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>"##),
+    ("snapPlayhead", r##"<path d="M12 3v18"/><path d="M9 3h6l-3 3Z"/><path d="M4 8v8M20 8v8M4 12h4M16 12h4"/>"##),
     ("magnet", r##"<path d="M5 3v7a7 7 0 0 0 14 0V3h-4v7a3 3 0 0 1-6 0V3Z"/><path d="M5 7h4M15 7h4"/>"##),
     ("zoomIn", r##"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/>"##),
     ("zoomOut", r##"<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>"##),

@@ -40,7 +40,65 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.11
+## 🆕 What's new in v0.4.12.19
+
+- **Big effect preview on hover**: in the Effects panel (and in the clip's Effects tab), hovering over an effect now shows a large floating preview, animated in real time, so you can see what it does before applying it.
+
+## What's new in v0.4.12.18
+
+A big update inspired by CapCut's editing workflow:
+
+- **Shapes**: rectangle, circle, triangle, line, arrow, star and polygon with editable points. Each shape has fill, border, corner radius and perspective, and its size can be animated with keyframes. Shapes are exported like any other layer.
+- **Timeline and shortcuts**:
+  - a stereo decibel meter next to the timeline;
+  - the playhead snaps to clip edges, markers and the start (it can be turned off from the toolbar);
+  - you can zoom the preview with the mouse wheel;
+  - Ctrl+Shift+C / Ctrl+Shift+V copy and paste a clip's attributes (filter, adjustments, effect, mask, transform, animations, speed, volume) onto the selected clips;
+  - Tab / Shift+Tab switch between resource panels;
+  - Ctrl+E opens Export, Ctrl+N starts a new project, Ctrl+F toggles full screen, Ctrl+Alt+Q goes back to editing and Ctrl+Q quits.
+- **My filters**: save the current clip's filter and adjustments as your own preset (the "Mine" tab in Filters) and reuse it in any project.
+- **48 popular looks**: a new "Popular" filter category with looks such as Vivid HD, B&W Cinema, Dark 4K, Teal & Orange and Golden Hour, among others.
+- **Christmas text templates**: 15 new text styles for Christmas and New Year.
+- **More fonts**: the font picker has a "More fonts on DaFont" button and a "Refresh fonts" button, so a font you've just installed shows up without restarting.
+- **Sound effects library**: import your own sound effects. Each subfolder of the `sfx` folder becomes a category, and the effects can be searched and added to the playhead with one click.
+- **My library and favorites**: the Media panel has "Project", "My library" and "★ Favorites" tabs.
+  - Photos, videos and audio saved to your library (the `library` folder inside the data folder) are available in every project.
+  - Right-click any media to save it to your library or to add it to your favorites.
+- **Royalty-free music**: 10 original tracks are built into the Audio panel: lo-fi, pop, ambient, epic, electronic, chiptune, corporate, hip hop, romantic and suspense. They are composed and synthesized by cupcraft itself, so you can use them on YouTube and social media without copyright claims. Each track is created the first time you use it and then kept in the `music` folder.
+
+## What's new in v0.4.12.17
+
+- **Copy and paste clips with the keyboard**: Ctrl+C, Ctrl+X and Ctrl+V now work on the timeline (before, they only worked from the right-click menu). The pasted clip goes to the playhead, on the same track if that spot is free, or on another track (a new one if needed) so it never covers another clip.
+- **Fixed: Delete only removed one clip of a multiple selection**: the Delete / Backspace key and the right-click "Delete" now remove every selected clip, like the trash button, and one Ctrl+Z brings them all back.
+
+## What's new in v0.4.12.16
+
+- **Sticker library with 2,000+ stickers**: the Stickers panel now has image stickers (3D, animated GIFs, memes, text, arrows, speech bubbles and pixel art) in 18 ordered categories, plus the classic text emojis. Click one and it's added at the playhead on a free overlay track. Sources, all free licenses: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT), [Google Noto Emoji Animation](https://googlefonts.github.io/noto-emoji-animation/) (CC BY 4.0), [OpenMoji](https://openmoji.org) (CC BY-SA 4.0), [Kenney Emotes Pack](https://kenney.nl/assets/emotes-pack) and [Tiny RPG Emoji Pack](https://opengameart.org/content/tiny-rpg-emoji-pack-i) (CC0), plus text memes, arrows and bubbles made for cupcraft. See `rust/crates/cupcraft-app/assets/stickers/LICENSES.md`.
+- **My stickers**: import your own stickers and memes (PNG, animated GIF, WebP or JPG) with "Import my stickers", or drop them in the `stickers` folder inside the data folder. They show up in every project and in the search.
+- **Animated effect preview**: hovering an effect layer in the Effects panel plays it live on the thumbnail.
+- **Delete AI engines and voices**: Chatterbox, single Piper voices, the whole Piper engine and the Whisper captions model can now be deleted from the app (with a confirmation) to free disk space.
+- **Data folder renamed to `cupcraft`**: the old `openCUP` folder is moved automatically the first time you open this version; nothing is lost. The captions engine is now installed in the data folder on every OS.
+
+## What's new in v0.4.12.15
+
+- **Chatterbox AI voice with voice cloning (optional)**: in Text → Text to speech you can now install [Chatterbox](https://github.com/resemble-ai/chatterbox) (MIT, runs 100% locally). It speaks Spanish, English, French, Portuguese, Italian and German, and can clone a voice from a ~10 s reference clip (only use voices you have the right to use). It needs Python 3.10–3.12 and downloads several GB (PyTorch + model) into its own environment; nothing is installed in your system Python. Voice styles still apply on top.
+
+## What's new in v0.4.12.14
+
+- **Text to speech works out of the box on macOS**: the voices built into macOS (Jorge, Mónica, Paulina, Diego…) now appear in the voice list with no download and no internet. Piper stays available as an optional download for more voices.
+- **New voice styles**: "Viral announcer (TikTok)" and "Classic robot", next to the existing Loquendo-like styles.
+
+## What's new in v0.4.12.13
+
+- **Fixed: text to speech on macOS** — the Piper installer only supported Windows (it downloaded the Windows zip and tried to write next to the app, which is read-only on macOS, giving "Read-only file system"). Now it downloads the right Piper package for macOS (Intel/Apple Silicon) and Linux, and installs it in the user data folder (`~/Library/Application Support/cupcraft/piper` on macOS).
+- **Bold / italic / underline in text export and preview**: the B / I / U style buttons now render in the preview and in exported video with any font (synthetic bold and italic), and the capitalize case works in export.
+
+## What's new in v0.4.12.12
+
+- **Fixed: no admin prompt when installing the captions engine on Linux** ([#7](https://github.com/Aitor2010aitor/cupcraft/issues/7)): the build only asked for administrator rights when cmake, make or g++ were missing, so a missing C compiler made cmake fail with no prompt. Now the C compiler is checked too, and if cmake still fails cupcraft asks for administrator rights, installs/repairs the build tools and retries. Fedora (dnf), Arch (pacman) and openSUSE (zypper) are supported besides Debian/Ubuntu, and the error message now shows cmake's real error.
+- **Fixed: an image "duplicated" when moved on a clip with a single keyframe**: moving it at another moment created a second keyframe, so it slid from one place to the other. With only one keyframe, moving the layer now edits that keyframe.
+
+## What's new in v0.4.12.11
 
 - **16 new caption styles**: Viral (Hormozi), Yellow stroke, Impact, Bubble, Pink pill, Dark glass, Cinema, Documentary, Lime, Fire, Neon pink, Hard 3D, Comic, Handwritten, Typewriter and Gamer. Applying a style now also copies its font, case, italics, spacing, stroke, glow, shadow and background.
 - **4 new karaoke modes**: Reveal (words appear one by one), Glow, Marker (highlighter under the active word) and Punch (the active word pops).
@@ -172,9 +230,9 @@ The binary is created at `rust/target/release/cupcraft-app`. On Windows you can 
 
 | OS | Folder |
 |---|---|
-| Windows | `%LOCALAPPDATA%\openCUP` |
-| macOS | `~/Library/Application Support/openCUP` |
-| Linux | `~/.local/share/openCUP` |
+| Windows | `%LOCALAPPDATA%\cupcraft` |
+| macOS | `~/Library/Application Support/cupcraft` |
+| Linux | `~/.local/share/cupcraft` |
 
 ## 🧱 Architecture
 

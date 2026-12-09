@@ -326,7 +326,7 @@ fn main_menu(ui: &mut egui::Ui, app: &mut CupApp) {
     let btn = egui::Button::new(RichText::new(crate::i18n::tr("Menú ▾")).color(theme::TEXT).size(12.5)).frame(false).min_size(Vec2::new(0.0, 28.0));
     egui::containers::menu::MenuButton::from_button(btn).ui(ui, |ui| {
         style_menu(ui);
-        if menu_item(ui, "plus", "Nuevo proyecto", "") {
+        if menu_item(ui, "plus", "Nuevo proyecto", "Ctrl+N") {
             app.save_current();
             app.modal = Some(Modal::NewProject { cat: 0, tpl: 0, quality: 2, fps: 1, name: "Proyecto sin título".into() });
         }
@@ -352,7 +352,7 @@ fn main_menu(ui: &mut egui::Ui, app: &mut CupApp) {
         if menu_item(ui, "link", "Puente IA", "") {
             app.modal = Some(Modal::Bridge);
         }
-        if menu_item(ui, "export", "Exportar video", "") {
+        if menu_item(ui, "export", "Exportar video", "Ctrl+E") {
             app.modal = Some(Modal::Export);
         }
         ui.separator();
@@ -961,7 +961,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                             }
                         }
                         let (nx, ny) = (nx.clamp(-5000.0, 5000.0), ny.clamp(-5000.0, 5000.0));
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 // Con fotogramas clave, arrastrar crea/actualiza el del cursor.
                                 kf::write_value(c, "x", ph_t, nx);
@@ -971,7 +971,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                     }
                     DragKind::Scale { d0, s0 } => {
                         let ns = (s0 * (pt.distance(center) / d0) as f64).clamp(0.01, 20.0);
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 kf::write_value(c, "scale", ph_t, ns);
                             }
@@ -980,7 +980,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                     DragKind::ScaleXY { d0, sx0, sy0 } => {
                         let f = (pt.distance(center) / d0) as f64;
                         let (nx, ny) = ((sx0 * f).clamp(0.01, 20.0), (sy0 * f).clamp(0.01, 20.0));
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 kf::write_value(c, "scaleX", ph_t, nx);
                                 kf::write_value(c, "scaleY", ph_t, ny);
@@ -992,7 +992,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                         let dist = (if axis == 0 { l.x } else { l.y }).abs();
                         let ns = (s0 * (dist / d0) as f64).clamp(0.01, 20.0);
                         let prop = if axis == 0 { "scaleX" } else { "scaleY" };
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 kf::write_value(c, prop, ph_t, ns);
                             }
@@ -1008,7 +1008,7 @@ fn stage_interaction(ui: &mut egui::Ui, app: &mut CupApp, p: &egui::Painter, sta
                                 }
                             }
                         }
-                        app.editor.mutate_silent(|pj| {
+                        app.editor.mutate_gesture(|pj| {
                             if let Some(c) = pj.find_clip_mut(&id) {
                                 kf::write_value(c, "rotate", ph_t, nr);
                             }
@@ -1148,6 +1148,7 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
             ClipKind::Text | ClipKind::Sticker => {
                 let (val, text) = if clip.kind == ClipKind::Text { (clip.text.clone(), true) } else { (clip.sticker.clone(), false) };
                 if let Some(val) = val {
+                    let val = if text { val } else { crate::shapes::resolve(clip, &val, clip.start + local).unwrap_or(val) };
                     layers.push(Layer::Graphic { val, text, clip: clip.clone(), alpha, local });
                 }
             }
@@ -1352,7 +1353,7 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
         ui.spacing_mut().item_spacing.x = 5.0;
         ui.add_space(10.0);
         let fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-        if icons::icon_button_sized(ui, "fullscreen", 13.0, Vec2::splat(22.0), theme::MUTED, "Pantalla completa", fullscreen).clicked() {
+        if icons::icon_button_sized(ui, "fullscreen", 13.0, Vec2::splat(22.0), theme::MUTED, "Pantalla completa (Ctrl+F)", fullscreen).clicked() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
         }
         let r1 = icons::icon_button_sized(ui, "aspect", 13.0, Vec2::splat(22.0), theme::MUTED, "Cambiar relación de aspecto", false);
@@ -1363,6 +1364,24 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
         let q2 = text_ctrl(ui, QUALITIES[app.preview_quality.min(3) as usize].0, "Calidad de la vista previa");
         quality_menu(app, &q1);
         quality_menu(app, &q2);
+        // Zoom de la vista previa (también con la rueda del ratón sobre el visor).
+        let zr = text_ctrl(ui, &format!("{}%", (vz * 100.0).round() as i32), "Zoom de la vista previa (rueda del ratón)");
+        let mut nz: Option<f32> = None;
+        egui::Popup::menu(&zr).show(|ui| {
+            style_menu(ui);
+            if pick_row(ui, (vz - 1.0).abs() < 0.005, "Ajustar", "", None) {
+                nz = Some(1.0);
+            }
+            ui.separator();
+            for z in [0.25_f32, 0.5, 1.0, 1.5, 2.0, 4.0, 8.0] {
+                if pick_row(ui, false, &format!("{}%", (z * 100.0) as i32), "", None) {
+                    nz = Some(z);
+                }
+            }
+        });
+        if let Some(z) = nz {
+            ui.data_mut(|d| d.insert_temp(view_id, (z, Vec2::ZERO)));
+        }
         let _ = (&res, pw, ph);
     });
 }
@@ -1514,12 +1533,66 @@ fn text_ctrl(ui: &mut egui::Ui, label: &str, tip: &str) -> egui::Response {
 // ----------------------------------------------------------------------
 
 fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
+    let pointer_down = ctx.input(|i| i.pointer.any_down());
+    app.editor.gesture_tick(pointer_down);
     if ctx.egui_wants_keyboard_input() {
         return;
     }
     use egui::Key;
-    let (ctrl, shift) = ctx.input(|i| (i.modifiers.command, i.modifiers.shift));
+    let (ctrl, shift, alt) = ctx.input(|i| (i.modifiers.command, i.modifiers.shift, i.modifiers.alt));
     let pressed = |k: Key| ctx.input(|i| i.key_pressed(k));
+    let fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+
+    // Ctrl+Shift+C / Ctrl+Shift+V: copiar y pegar atributos. Van antes que el
+    // copiar/pegar normal porque egui también los entrega como Copy / Paste.
+    if ctrl && shift && (pressed(Key::C) || ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Copy)))) {
+        if let Some(id) = app.editor.selection().map(str::to_string) {
+            app.copy_attributes(&id);
+        } else {
+            app.toast("Selecciona un clip primero");
+        }
+        return;
+    }
+    if ctrl && shift && (pressed(Key::V) || ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_))))) {
+        let ids = crate::timeline::selected_ids(ctx, app);
+        app.paste_attributes(ids);
+        return;
+    }
+    if ctrl && pressed(Key::E) {
+        app.export_handle = app.export_handle.take().filter(|h| h.is_running());
+        app.modal = Some(Modal::Export);
+        return;
+    }
+    if ctrl && pressed(Key::N) {
+        app.save_current();
+        app.modal = Some(Modal::NewProject { cat: 0, tpl: 0, quality: 2, fps: 1, name: "Proyecto sin título".into() });
+        return;
+    }
+    if ctrl && alt && pressed(Key::Q) {
+        // Volver a la edición: sale de pantalla completa y cierra lo que tape el editor.
+        if fullscreen {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+        }
+        app.modal = None;
+        app.left_view = crate::app::LeftView::Timeline;
+        return;
+    }
+    if ctrl && pressed(Key::Q) {
+        app.request_quit(ctx);
+        return;
+    }
+    if ctrl && pressed(Key::F) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
+        return;
+    }
+    if !ctrl && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab) || i.consume_key(egui::Modifiers::SHIFT, Key::Tab)) {
+        // Tab: siguiente panel de materiales (Shift+Tab: el anterior).
+        let all = crate::app::PanelTab::ALL;
+        let cur = all.iter().position(|t| *t == app.panel_tab).unwrap_or(0);
+        let next = if shift { (cur + all.len() - 1) % all.len() } else { (cur + 1) % all.len() };
+        app.panel_tab = all[next];
+        return;
+    }
 
     if ctrl && (shift && pressed(Key::Z) || pressed(Key::Y)) {
         if app.editor.redo() {
@@ -1553,6 +1626,31 @@ fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
             p.split_at(ph, sel.as_deref());
         });
         app.toast("Dividido");
+        return;
+    }
+    // Ctrl+C / Ctrl+X / Ctrl+V: egui no los entrega como teclas sino como
+    // eventos de copiar, cortar y pegar.
+    let (copy, cut, paste) = ctx.input(|i| {
+        let mut r = (false, false, false);
+        for e in &i.events {
+            match e {
+                egui::Event::Copy => r.0 = true,
+                egui::Event::Cut => r.1 = true,
+                egui::Event::Paste(t) if t.starts_with(crate::timeline::CLIP_MARK) || app.clip_clipboard.is_some() => r.2 = true,
+                egui::Event::PasteImage(_) => r.2 = true,
+                _ => {}
+            }
+        }
+        r
+    });
+    if copy || cut {
+        if let Some(id) = app.editor.selection().map(str::to_string) {
+            app.copy_clip(ctx, &id, cut);
+        }
+        return;
+    }
+    if paste {
+        app.paste_clip();
         return;
     }
     if ctrl && pressed(Key::D) {
@@ -1601,13 +1699,9 @@ fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
         }
     }
     if pressed(Key::Delete) || pressed(Key::Backspace) {
-        if let Some(id) = app.editor.selection().map(str::to_string) {
-            app.mutate_project(|p| {
-                p.remove_clip(&id);
-            });
-            app.editor.select(None);
-            app.toast("Clip eliminado");
-        }
+        // Todos los clips seleccionados (selección múltiple incluida), igual que la papelera.
+        let ids = crate::timeline::take_selection(ctx, app);
+        app.delete_clips(ids);
     }
     if pressed(Key::M) {
         let ph = app.playhead;
@@ -1633,7 +1727,9 @@ fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
         app.seek(d);
     }
     if pressed(Key::Escape) {
-        if app.tool_mode == ToolMode::Split {
+        if fullscreen {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+        } else if app.tool_mode == ToolMode::Split {
             app.tool_mode = ToolMode::Select;
         } else {
             app.editor.select(None);

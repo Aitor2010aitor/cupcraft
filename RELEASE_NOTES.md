@@ -1,9 +1,4 @@
-## What's new in v0.4.12.11
+## What's new in v0.4.12.12
 
-- **16 new caption styles**: Viral (Hormozi), Yellow stroke, Impact, Bubble, Pink pill, Dark glass, Cinema, Documentary, Lime, Fire, Neon pink, Hard 3D, Comic, Handwritten, Typewriter and Gamer. Applying a style now also copies its font, case, italics, spacing, stroke, glow, shadow and background.
-- **4 new karaoke modes**: Reveal (words appear one by one), Glow, Marker (highlighter under the active word) and Punch (the active word pops).
-- **24 new transitions**: diamond, cross and circle-grid iris, box in, vertical barn door and blinds, checker, wave, zigzag, slash, pixel wipe, horizontal/vertical flip, bounce drop, squeeze, tilt, roll, elastic zoom, spiral, light leak, prism flash, bokeh burst, rainbow sweep and shutter.
-- **16 new effects**: Night vision, Thermal camera, Infrared, Pop art, Cinema look, Light leak, Bokeh, Sparkle, CRT monitor, Pencil sketch, Film halation, Dreamy, Rain, Snow, Film dust and Fisheye.
-- **Effects panel rebuilt**: every effect shows a real live preview (no more emojis), grouped in categories (All, Popular, CapCut style, Color, Blur, Distortion, Stylize, Noise...) with search, and the whole effect library is now available as layers.
-- **Motion effects moved to Animation**: shake, oscillate, spin, pulse and the rest of the motion effects now live in the clip's Animation → Motion tab (next to In, Out and Combo), with a live preview on hover.
-- **Fix: effect layers now work** on video, images, text and stickers. They were applied before the text was drawn (and sometimes under the video), so nothing changed. Effect layers also get their own inspector with Intensity and the effect's properties.
+- **Fixed: no admin prompt when installing the captions engine on Linux** ([#7](https://github.com/Aitor2010aitor/cupcraft/issues/7)): the build only asked for administrator rights when cmake, make or g++ were missing, so a missing C compiler made cmake fail with no prompt. Now the C compiler is checked too, and if cmake still fails cupcraft asks for administrator rights, installs/repairs the build tools and retries. Fedora (dnf), Arch (pacman) and openSUSE (zypper) are supported besides Debian/Ubuntu, and the error message now shows cmake's real error.
+- **Fixed: an image "duplicated" when moved on a clip with a single keyframe**: moving it at another moment created a second keyframe, so it slid from one place to the other. With only one keyframe, moving the layer now edits that keyframe.

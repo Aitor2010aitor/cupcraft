@@ -371,6 +371,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp, clip: &Clip, track_name: &str) 
         ClipKind::Video => "Video",
         ClipKind::Image => "Imagen",
         ClipKind::Audio => "Audio",
+        ClipKind::Sticker if crate::shapes::is_shape(clip) => "Forma",
         ClipKind::Sticker => "Sticker",
         _ => "Clip",
     };
@@ -413,7 +414,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp, clip: &Clip, track_name: &str) 
         ("video", "mask") | ("adjust", "mask") => mask_tab(ui, &mut e, clip),
         ("video", "retouch") => retouch_tab(ui, &mut e, clip),
         ("video", "cutout") => jump_mask = cutout_tab(ui, &mut e, app, clip),
-        ("video", _) => apply_all = video_basic(ui, &mut e, app, clip),
+        ("video", _) => {
+            if crate::shapes::is_shape(clip) {
+                shape_basic(ui, &mut e, app, clip);
+            }
+            apply_all = video_basic(ui, &mut e, app, clip);
+        }
         ("audio", "voice") => voice_tab(ui, &mut e, clip),
         ("audio", _) => {
             if matches!(clip.kind, ClipKind::Video | ClipKind::Audio) {
@@ -679,6 +685,122 @@ pub(crate) fn rotate_row(ui: &mut egui::Ui, e: &mut Edit, playhead: f64, clip: &
         });
     });
     kf_apply(e, &mut w, "rotate", t, changed.then_some(r), diamond);
+}
+
+/// Propiedades de una forma: tipo, relleno, borde, medidas, perspectiva y,
+/// en el polígono, sus puntos.
+fn shape_basic(ui: &mut egui::Ui, e: &mut Edit, app: &CupApp, clip: &Clip) {
+    use crate::shapes;
+    let Some(st) = clip.sticker.clone() else { return };
+    let kind = shapes::kind_of(Some(&st)).unwrap_or("rect").to_string();
+    let mut patch = Map::new();
+    let sb = |k: &str, d: bool| st.get(k).and_then(Value::as_bool).unwrap_or(d);
+    let ss = |k: &str, d: &str| st.get(k).and_then(Value::as_str).unwrap_or(d).to_string();
+    group(ui, "Forma", true, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for (id, name, glyph) in shapes::SHAPES {
+                let on = *id == kind;
+                let r = ui.selectable_label(on, egui::RichText::new(*glyph).size(15.0)).on_hover_text(crate::i18n::tr(name));
+                if r.clicked() && !on {
+                    patch.insert("shapeKind".into(), json!(id));
+                    patch.insert("content".into(), json!(glyph));
+                    if *id == "polygon" && st.get("points").is_none() {
+                        patch.insert("points".into(), json!(shapes::regular_points(6)));
+                    }
+                }
+            }
+        });
+        kf_range(ui, e, app, clip, "Ancho", "shapeW", 4.0, 4000.0, 1.0, "px");
+        kf_range(ui, e, app, clip, "Alto", "shapeH", 2.0, 4000.0, 1.0, "px");
+        if kind == "rect" {
+            kf_range(ui, e, app, clip, "Redondeo", "shapeRadius", 0.0, 100.0, 1.0, "%");
+        }
+    });
+    group(ui, "Relleno", true, |ui| {
+        let on = sb("fillOn", true);
+        if switch_row(ui, "Relleno", on) {
+            patch.insert("fillOn".into(), json!(!on));
+        }
+        if on {
+            if let Some(c) = color_pick(ui, "Color de relleno", &ss("fill", "#ffffff")) {
+                patch.insert("fill".into(), json!(c));
+            }
+            let op = st.get("fillOpacity").and_then(Value::as_f64).unwrap_or(1.0);
+            if let Some(v) = range(ui, e, "Opacidad del relleno", op, 0.0, 100.0, 1.0, 0.01, "%") {
+                patch.insert("fillOpacity".into(), json!(v));
+            }
+        }
+    });
+    group(ui, "Borde", true, |ui| {
+        let on = sb("strokeOn", false);
+        if switch_row(ui, "Borde", on) {
+            patch.insert("strokeOn".into(), json!(!on));
+        }
+        if on {
+            if let Some(c) = color_pick(ui, "Color del borde", &ss("stroke", "#000000")) {
+                patch.insert("stroke".into(), json!(c));
+            }
+            kf_range(ui, e, app, clip, "Grosor del borde", "shapeStrokeW", 0.0, 200.0, 1.0, "px");
+        }
+    });
+    group(ui, "Perspectiva", true, |ui| {
+        kf_range(ui, e, app, clip, "Perspectiva horizontal", "shapePersH", -100.0, 100.0, 1.0, "");
+        kf_range(ui, e, app, clip, "Perspectiva vertical", "shapePersV", -100.0, 100.0, 1.0, "");
+        hint(ui, "Inclina la forma hacia dentro o hacia fuera. Pulsa el rombo para animarla con fotogramas clave.");
+    });
+    if kind == "polygon" {
+        group(ui, "Puntos", true, |ui| {
+            let mut pts: Vec<[f64; 2]> = st
+                .get("points")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(|p| Some([p.get(0)?.as_f64()?, p.get(1)?.as_f64()?])).collect())
+                .unwrap_or_else(|| shapes::regular_points(6));
+            let mut changed = false;
+            ui.horizontal_wrapped(|ui| {
+                ui.label(egui::RichText::new(crate::i18n::tr("Lados")).size(11.5).color(theme::MUTED));
+                for n in 3..=8 {
+                    if ui.small_button(n.to_string()).clicked() {
+                        pts = shapes::regular_points(n);
+                        changed = true;
+                    }
+                }
+            });
+            let mut remove = None;
+            let can_remove = pts.len() > 3;
+            for (i, p) in pts.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(format!("{}", i + 1)).size(11.0).color(theme::MUTED));
+                    let (mut x, mut y) = (p[0] * 100.0, p[1] * 100.0);
+                    let rx = num_field(ui, &mut x, "X", -100.0, 100.0, 0.5, 1, "%");
+                    let ry = num_field(ui, &mut y, "Y", -100.0, 100.0, 0.5, 1, "%");
+                    if rx.changed() || ry.changed() {
+                        *p = [(x / 100.0 * 1000.0).round() / 1000.0, (y / 100.0 * 1000.0).round() / 1000.0];
+                        changed = true;
+                    }
+                    if can_remove && ui.small_button("✕").on_hover_text(crate::i18n::tr("Quitar punto")).clicked() {
+                        remove = Some(i);
+                    }
+                });
+            }
+            if let Some(i) = remove {
+                pts.remove(i);
+                changed = true;
+            }
+            if pts.len() < 16 && secondary_button(ui, "+ Añadir punto").clicked() {
+                // Entre el último y el primero, para no cruzar el contorno.
+                let (a, b) = (pts[pts.len() - 1], pts[0]);
+                pts.push([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]);
+                changed = true;
+            }
+            hint(ui, "Las coordenadas van de -50 % a 50 % del ancho y el alto de la forma.");
+            if changed {
+                patch.insert("points".into(), json!(pts));
+            }
+        });
+    }
+    if !patch.is_empty() {
+        cset(e, "sticker", Value::Object(patch));
+    }
 }
 
 fn video_basic(ui: &mut egui::Ui, e: &mut Edit, app: &CupApp, clip: &Clip) -> bool {
@@ -1177,7 +1299,11 @@ fn sample_scene(w: usize, h: usize) -> Vec<u8> {
 /// Vista previa en vivo del efecto al pasar el cursor (los de movimiento y los
 /// animados se ven moverse). Una sola textura compartida.
 fn fx_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
-    let (w, h) = (96usize, 60usize);
+    fx_live_sized(ctx, id, t, 96, 60, "fxlive")
+}
+
+/// Igual que `fx_live` a otro tamaño (vista previa grande al pasar el cursor).
+pub(crate) fn fx_live_sized(ctx: &egui::Context, id: &str, t: f64, w: usize, h: usize, name: &'static str) -> egui::TextureHandle {
     let mut px = sample_scene(w, h);
     let demo = (id == "mov_scaleassist").then(|| json!({ "scale": 150.0 }));
     if let Some(mut wp) = paint::warp_for(id, demo.as_ref()) {
@@ -1195,7 +1321,7 @@ fn fx_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
         }
     }
     let img = egui::ColorImage::from_rgba_unmultiplied([w, h], &px);
-    let key = egui::Id::new("fxlive");
+    let key = egui::Id::new(name);
     ctx.request_repaint();
     match ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
         Some(mut tex) => {
@@ -1203,11 +1329,21 @@ fn fx_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
             tex
         }
         None => {
-            let tex = ctx.load_texture("fxlive", img, egui::TextureOptions::LINEAR);
+            let tex = ctx.load_texture(name, img, egui::TextureOptions::LINEAR);
             ctx.data_mut(|d| d.insert_temp(key, tex.clone()));
             tex
         }
     }
+}
+
+/// Ventana flotante con la vista previa grande y animada de un efecto.
+pub(crate) fn big_preview(ui: &mut egui::Ui, label: &str, live: impl FnOnce(&egui::Context, f64, usize, usize) -> egui::TextureHandle) {
+    let (w, h) = (240usize, 150usize);
+    let tex = live(ui.ctx(), ui.input(|i| i.time), w, h);
+    ui.vertical_centered(|ui| {
+        ui.add(egui::Image::new((tex.id(), Vec2::new(w as f32, h as f32))).corner_radius(6.0));
+        ui.label(egui::RichText::new(crate::i18n::tr(label)).size(12.0).color(theme::TEXT));
+    });
 }
 
 /// Miniatura del efecto: motor geométrico + cadena de color sobre la escena.
@@ -1253,6 +1389,32 @@ pub(crate) fn layer_thumb(ctx: &egui::Context, id: &str) -> egui::TextureHandle 
     t
 }
 
+/// Vista previa animada de una capa de efecto (al pasar el cursor): el mismo
+/// render que la capa real, avanzando con el tiempo. Una textura compartida.
+pub(crate) fn layer_live(ctx: &egui::Context, id: &str, t: f64) -> egui::TextureHandle {
+    layer_live_sized(ctx, id, t, 96, 60, "fxlayerlive")
+}
+
+/// Igual que `layer_live` a otro tamaño (vista previa grande al pasar el cursor).
+pub(crate) fn layer_live_sized(ctx: &egui::Context, id: &str, t: f64, w: usize, h: usize, name: &'static str) -> egui::TextureHandle {
+    let mut px = sample_scene(w, h);
+    crate::services::compose::preview_effect_layer(&mut px, w, h, id, t % 4.0);
+    let img = egui::ColorImage::from_rgba_unmultiplied([w, h], &px);
+    let key = egui::Id::new(name);
+    ctx.request_repaint();
+    match ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
+        Some(mut tex) => {
+            tex.set(img, egui::TextureOptions::LINEAR);
+            tex
+        }
+        None => {
+            let tex = ctx.load_texture(name, img, egui::TextureOptions::LINEAR);
+            ctx.data_mut(|d| d.insert_temp(key, tex.clone()));
+            tex
+        }
+    }
+}
+
 fn effects_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, cat: &str) {
     let active = exs(clip, "effect", "").to_string();
     section(ui, "Biblioteca de efectos");
@@ -1273,7 +1435,12 @@ fn effects_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, cat: &str) {
             let tex = if r.hovered() { fx_live(ui.ctx(), id, ui.input(|i| i.time)) } else { fx_thumb(ui.ctx(), id) };
             p.image(tex.id(), img.shrink(1.0), Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
         }
-        if r.on_hover_text(label).clicked() {
+        let r = if id.is_empty() {
+            r.on_hover_text(label)
+        } else {
+            r.on_hover_ui(|ui| big_preview(ui, label, |ctx, t, w, h| fx_live_sized(ctx, id, t, w, h, "fxlive_big")))
+        };
+        if r.clicked() {
             pick = Some((!id.is_empty()).then_some(id));
         }
     });

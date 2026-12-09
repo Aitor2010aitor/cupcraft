@@ -1,6 +1,6 @@
 //! Servicios nativos que sustituyen a las APIs del navegador de la versión web:
 //!
-//! * `media`   — importación, caché en disco (`%LOCALAPPDATA%\openCUP\media`),
+//! * `media`   — importación, caché en disco (`%LOCALAPPDATA%\cupcraft\media`),
 //!   sondeo con ffprobe y decodificación de audio (sustituye a
 //!   `<input type=file>`, `URL.createObjectURL` y Web Audio).
 //! * `video`   — decodificación de fotogramas con FFmpeg en un hilo de fondo
@@ -11,6 +11,7 @@
 //! * `export`  — hilo de exportación con progreso y cancelación.
 
 pub mod ai_local;
+pub mod chatterbox;
 pub mod compose;
 pub mod preview_comp;
 pub mod export;

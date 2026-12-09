@@ -156,6 +156,10 @@ struct Glyphs {
     items: Vec<(FontArc, ab_glyph::Glyph, bool)>,
     width: f32,
     height: f32,
+    /// Cursiva sintética: desplazamiento horizontal por píxel de altura (0 = recta).
+    slant: f32,
+    /// Negrita sintética: grosor extra en píxeles (0 = sin engordar).
+    bold: f32,
 }
 
 fn layout(text: &str, font: &FontArc, px: f32, letter_spacing: f32, align: &str) -> Glyphs {
@@ -208,7 +212,7 @@ fn layout(text: &str, font: &FontArc, px: f32, letter_spacing: f32, align: &str)
         }
         items.extend(line);
     }
-    Glyphs { items, width: block_w, height: line_h * lines.len() as f32 }
+    Glyphs { items, width: block_w, height: line_h * lines.len() as f32, slant: 0.0, bold: 0.0 }
 }
 
 fn is_emoji_char(ch: char) -> bool {
@@ -290,18 +294,36 @@ fn emoji_colors() -> Option<&'static ColorFont> {
     .as_ref()
 }
 
-fn blend_outline(data: &mut [PremultipliedColorU8], w: i32, h: i32, font: &FontArc, glyph: ab_glyph::Glyph, rgba: [u8; 4]) {
+fn blend_outline(data: &mut [PremultipliedColorU8], w: i32, h: i32, font: &FontArc, glyph: ab_glyph::Glyph, rgba: [u8; 4], slant: f32) {
+    let baseline = glyph.position.y;
     let Some(og) = font.outline_glyph(glyph) else { return };
     let b = og.px_bounds();
     let c = Color::from_rgba8(rgba[0], rgba[1], rgba[2], rgba[3]).premultiply().to_color_u8();
     og.draw(|gx, gy, cov| {
-        let x = b.min.x as i32 + gx as i32;
         let y = b.min.y as i32 + gy as i32;
-        if x < 0 || y < 0 || x >= w || y >= h || cov <= 0.0 {
+        if cov <= 0.0 {
+            return;
+        }
+        if slant == 0.0 {
+            blend_px(data, w, h, b.min.x as i32 + gx as i32, y, c, cov.min(1.0));
+            return;
+        }
+        // Cursiva: cada fila se desplaza según su altura sobre la línea base y la
+        // cobertura se reparte entre los dos píxeles vecinos (sin dientes).
+        let fx = b.min.x + gx as f32 + slant * (baseline - (y as f32 + 0.5));
+        let x0 = fx.floor();
+        let t = fx - x0;
+        blend_px(data, w, h, x0 as i32, y, c, cov.min(1.0) * (1.0 - t));
+        blend_px(data, w, h, x0 as i32 + 1, y, c, cov.min(1.0) * t);
+    });
+}
+
+fn blend_px(data: &mut [PremultipliedColorU8], w: i32, h: i32, x: i32, y: i32, c: tiny_skia::PremultipliedColorU8, a: f32) {
+    {
+        if x < 0 || y < 0 || x >= w || y >= h || a <= 0.0 {
             return;
         }
         let idx = (y * w + x) as usize;
-        let a = cov.min(1.0);
         let src = [c.red() as f32 * a, c.green() as f32 * a, c.blue() as f32 * a, c.alpha() as f32 * a];
         let dst = data[idx];
         let inv = 1.0 - src[3] / 255.0;
@@ -314,7 +336,7 @@ fn blend_outline(data: &mut [PremultipliedColorU8], w: i32, h: i32, font: &FontA
         if let Some(px) = px {
             data[idx] = px;
         }
-    });
+    }
 }
 
 /// Glifos monocromos (contornos, sombras, brillos).
@@ -333,6 +355,15 @@ fn draw_glyphs_impl(pm: &mut Pixmap, g: &Glyphs, ox: f32, oy: f32, color: Color,
     let fg = [fg.red(), fg.green(), fg.blue(), fg.alpha()];
     let colors = if colored { emoji_colors() } else { None };
     let data = pm.pixels_mut();
+    // Negrita sintética: se pinta varias veces desplazada hasta `g.bold` px.
+    let steps = if g.bold > 0.0 { g.bold.ceil().max(1.0) as usize } else { 0 };
+    for i in 0..=steps {
+        let bx = if steps == 0 { 0.0 } else { g.bold * i as f32 / steps as f32 };
+        draw_glyph_pass(data, w, h, g, ox + bx, oy, fg, colors);
+    }
+}
+
+fn draw_glyph_pass(data: &mut [PremultipliedColorU8], w: i32, h: i32, g: &Glyphs, ox: f32, oy: f32, fg: [u8; 4], colors: Option<&ColorFont>) {
     for (font, glyph, is_emoji) in &g.items {
         let mut glyph = glyph.clone();
         glyph.position.x += ox;
@@ -347,12 +378,12 @@ fn draw_glyphs_impl(pm: &mut Pixmap, g: &Glyphs, ox: f32, oy: f32, color: Color,
                         [r, gg, b, ((a as f32) * fg[3] as f32 / 255.0).round() as u8]
                     };
                     let layer = ab_glyph::GlyphId(lg).with_scale_and_position(glyph.scale, glyph.position);
-                    blend_outline(data, w, h, font, layer, col);
+                    blend_outline(data, w, h, font, layer, col, g.slant);
                 }
                 continue;
             }
         }
-        blend_outline(data, w, h, font, glyph, fg);
+        blend_outline(data, w, h, font, glyph, fg, g.slant);
     }
 }
 
@@ -404,12 +435,24 @@ pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
     match st(text, "textCase", "none") {
         "upper" => body = body.to_uppercase(),
         "lower" => body = body.to_lowercase(),
+        "capitalize" => body = crate::paint::capitalize(&body),
         _ => {}
     }
+    let flag = |k: &str| text.get(k).and_then(Value::as_bool).unwrap_or(false);
+    let (bold, italic, underline) = (flag("bold"), flag("italic"), flag("underline"));
     let px = (num(text, "size", 72.0) as f32 * scale).max(6.0);
-    let font = font_for(st(text, "font", "Inter"), num(text, "weight", 800.0))?;
+    let weight = num(text, "weight", 800.0);
+    let font = font_for(st(text, "font", "Inter"), if bold { weight.max(700.0) } else { weight })?;
     let spacing = num(text, "letterSpacing", 0.0) as f32 * px;
     let mut g = layout(&body, &font, px, spacing, st(text, "align", "center"));
+    // Diseño B / I / U: negrita y cursiva sintéticas (valen para cualquier fuente,
+    // tenga o no cara negrita/cursiva instalada).
+    if bold {
+        g.bold = (px * 0.045).max(1.0);
+    }
+    if italic {
+        g.slant = 0.21;
+    }
     // Efectos de texto por letra (`fx_text`): sacudida, transformar, destellos, ruta.
     let gfx_margin = match text.get("_glyphFx") {
         Some(fx) => {
@@ -451,7 +494,7 @@ pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
     let bg = st(text, "background", "transparent");
     let has_bg = bg != "transparent" && !bg.is_empty();
     let pad = if has_bg { num(text, "backgroundPadding", 0.22) as f32 * px } else { 0.0 };
-    let margin = pad + stroke_w + glow_r + px * 0.15 + gfx_margin;
+    let margin = pad + stroke_w + glow_r + px * 0.15 + gfx_margin + g.bold + g.slant * px;
     let w = (g.width + margin * 2.0).ceil().max(1.0) as u32;
     let h = (g.height + margin * 2.0).ceil().max(1.0) as u32;
     let mut pm = Pixmap::new(w, h)?;
@@ -560,7 +603,7 @@ pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
                     rest.push(item.clone());
                 }
             }
-            let mk = |items| Glyphs { items, width: g.width, height: g.height };
+            let mk = |items| Glyphs { items, width: g.width, height: g.height, slant: g.slant, bold: g.bold };
             draw_glyphs_color(&mut pm, &mk(rest), ox, oy, fill);
             draw_glyphs_color(&mut pm, &mk(spoken), ox, oy, dim);
             let lit_g = mk(lit);
@@ -585,7 +628,39 @@ pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
         }
         _ => draw_glyphs_color(&mut pm, &g, ox, oy, fill),
     }
+    if underline {
+        draw_underline(&mut pm, &g, ox, oy, px, fill);
+    }
     Some(pm)
+}
+
+/// Subrayado: una barra por línea, bajo la línea base, del ancho de su texto.
+fn draw_underline(pm: &mut Pixmap, g: &Glyphs, ox: f32, oy: f32, px: f32, color: Color) {
+    let mut lines: Vec<(f32, f32, f32)> = Vec::new(); // (base, x0, x1)
+    for (font, gl, _) in &g.items {
+        let adv = font.as_scaled(gl.scale).h_advance(gl.id);
+        let (x0, x1) = (gl.position.x, gl.position.x + adv);
+        match lines.iter_mut().find(|l| (l.0 - gl.position.y).abs() < 0.5) {
+            Some(l) => {
+                l.1 = l.1.min(x0);
+                l.2 = l.2.max(x1);
+            }
+            None => lines.push((gl.position.y, x0, x1)),
+        }
+    }
+    let th = (px * 0.06).max(1.5);
+    let mut paint = Paint::default();
+    paint.set_color(color);
+    paint.anti_alias = true;
+    for (base, x0, x1) in lines {
+        if x1 - x0 < 1.0 {
+            continue;
+        }
+        let r = tiny_skia::Rect::from_xywh(ox + x0, oy + base + px * 0.1, x1 - x0 + g.bold, th);
+        if let Some(r) = r {
+            pm.fill_rect(r, &paint, Transform::identity(), None);
+        }
+    }
 }
 
 /// Palabra (por orden) a la que pertenece cada glifo que `layout` coloca, o
@@ -618,6 +693,9 @@ fn word_indices(body: &str, glyph_count: usize) -> Option<Vec<usize>> {
 /// Rasteriza un sticker de emoji/texto con las capas de color COLR/CPAL de
 /// Segoe UI Emoji (emoji a todo color, igual que en el navegador).
 pub fn render_sticker(sticker: &Value, scale: f32) -> Option<Pixmap> {
+    if sticker.get("shapeKind").is_some() {
+        return crate::shapes::render(sticker, scale);
+    }
     let content = sticker
         .get("content")
         .or_else(|| sticker.get("emoji"))

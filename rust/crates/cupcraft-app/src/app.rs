@@ -352,7 +352,15 @@ impl CupApp {
         if let Some(dir) = store_path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let store = Store::open(&store_path).ok().or_else(|| Store::open_in_memory().ok());
+        let mut store = Store::open(&store_path).ok().or_else(|| Store::open_in_memory().ok());
+        // Proyectos vacíos que se quedaron de una sesión anterior (cierre sin
+        // guardar, caída…): no se conservan.
+        if let Some(st) = store.as_mut() {
+            let empties: Vec<String> = st.list_projects().unwrap_or_default().iter().filter(|p| project_is_empty(p)).map(|p| p.id.clone()).collect();
+            for id in empties {
+                let _ = st.delete_project(&id);
+            }
+        }
         let (jobs_tx, jobs_rx) = channel();
         let mut app = Self {
             screen: Screen::Home,
@@ -641,7 +649,16 @@ impl CupApp {
     }
 
     pub fn back_home(&mut self) {
-        self.save_current();
+        // Un proyecto nuevo al que no se ha añadido nada no se guarda.
+        let empty_new = self.session_new && self.editor.project().map(project_is_empty).unwrap_or(false);
+        if empty_new {
+            if let (Some(id), Some(store)) = (self.editor.project().map(|p| p.id.clone()), self.store.as_mut()) {
+                let _ = store.delete_project(&id);
+            }
+            self.session_new = false;
+        } else {
+            self.save_current();
+        }
         self.audio_pause();
         self.playing = false;
         self.stop_recording(false);
@@ -1539,7 +1556,14 @@ impl eframe::App for CupApp {
 
     fn on_exit(&mut self) {
         if self.screen == Screen::Editor && !self.skip_save_on_exit {
-            self.save_current();
+            let empty_new = self.session_new && self.editor.project().map(project_is_empty).unwrap_or(false);
+            if empty_new {
+                if let (Some(id), Some(store)) = (self.editor.project().map(|p| p.id.clone()), self.store.as_mut()) {
+                    let _ = store.delete_project(&id);
+                }
+            } else {
+                self.save_current();
+            }
         }
         if let Some(h) = &self.export_handle {
             h.cancel();
@@ -1554,6 +1578,11 @@ impl eframe::App for CupApp {
 /// Carpeta de datos (`%LOCALAPPDATA%\cupcraft`); migra la antigua `openCUP`.
 pub fn app_dir() -> PathBuf {
     cupcraft_tts::data_dir()
+}
+
+/// Proyecto sin medios ni clips: nadie echaría de menos que no se guarde.
+fn project_is_empty(p: &Project) -> bool {
+    p.media.is_empty() && p.tracks.iter().all(|t| t.clips.is_empty())
 }
 
 fn store_path() -> PathBuf {

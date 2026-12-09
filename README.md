@@ -40,7 +40,11 @@ cupcraft is a desktop video editor inspired by the workflow and dark interface o
 - **Self-updating** — new versions published on GitHub are offered inside the app.
 - **Private** — no account, no cloud, no telemetry. The only network traffic is the update check and downloads you start yourself.
 
-## 🆕 What's new in v0.4.12.19
+## 🆕 What's new in v0.4.12.20
+
+- **Fixed: empty projects stayed saved**: if you created a project, added nothing and closed cupcraft (or went back to the home screen) without saving, it still showed up in the project list. Now new projects that are still empty are discarded, and empty leftovers from earlier sessions are cleaned up on startup.
+
+## What's new in v0.4.12.19
 
 - **Big effect preview on hover**: in the Effects panel (and in the clip's Effects tab), hovering over an effect now shows a large floating preview, animated in real time, so you can see what it does before applying it.
 

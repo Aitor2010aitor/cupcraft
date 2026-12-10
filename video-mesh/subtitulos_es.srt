@@ -1,0 +1,2255 @@
+1
+00:00:01,262 --> 00:00:03,640
+¡Hola, bienvenidos y bienvenidas a clase!
+
+2
+00:00:03,640 --> 00:00:07,762
+Soy el profesor Marcos, y hoy vamos a aprender, desde cero, qué es una red
+
+3
+00:00:07,762 --> 00:00:08,501
+WiFi Mesh.
+
+4
+00:00:09,651 --> 00:00:14,340
+Veremos cómo funciona, y en qué se diferencia de otras dos soluciones muy
+
+5
+00:00:14,340 --> 00:00:16,959
+conocidas para mejorar el WiFi de casa:
+
+6
+00:00:16,959 --> 00:00:19,578
+los repetidores y los dispositivos PLC.
+
+7
+00:00:20,714 --> 00:00:24,757
+Esta lección se basa en un artículo de Xataka Basics, pero no vamos a
+
+8
+00:00:24,757 --> 00:00:25,810
+leerlo sin más.
+
+9
+00:00:25,810 --> 00:00:29,964
+Lo vamos a desarrollar con calma, con dibujos, con ejemplos y con mucha
+
+10
+00:00:29,964 --> 00:00:30,739
+paciencia.
+
+11
+00:00:31,847 --> 00:00:34,735
+No necesitas ningún conocimiento previo de redes.
+
+12
+00:00:34,735 --> 00:00:36,479
+Solo tienes que acompañarme.
+
+13
+00:00:36,479 --> 00:00:39,422
+Y para empezar, mira el plan de hoy en la pizarra.
+
+14
+00:00:40,527 --> 00:00:42,132
+Primero, una introducción:
+
+15
+00:00:42,132 --> 00:00:45,662
+qué es el WiFi y por qué a veces no llega bien a toda la casa.
+
+16
+00:00:45,662 --> 00:00:47,427
+Segundo, qué es una red Mesh.
+
+17
+00:00:47,427 --> 00:00:49,567
+Y tercero, cómo funciona por dentro.
+
+18
+00:00:50,758 --> 00:00:53,211
+Cuarto, sus ventajas y desventajas.
+
+19
+00:00:53,211 --> 00:00:55,287
+Quinto, los repetidores WiFi.
+
+20
+00:00:55,287 --> 00:00:57,300
+Sexto, los dispositivos PLC.
+
+21
+00:00:57,300 --> 00:01:01,137
+Y séptimo, una comparación visual de las tres soluciones.
+
+22
+00:01:02,291 --> 00:01:06,270
+Octavo, un ejemplo práctico con una casa de varias habitaciones.
+
+23
+00:01:06,270 --> 00:01:10,307
+Y noveno, un repaso final con un pequeño test de cinco preguntas.
+
+24
+00:01:10,307 --> 00:01:11,184
+¡Empezamos!
+
+25
+00:01:14,348 --> 00:01:15,238
+Bloque uno.
+
+26
+00:01:15,238 --> 00:01:16,247
+Introducción.
+
+27
+00:01:16,247 --> 00:01:20,756
+Antes de hablar de mallas, repetidores y cables, vamos a entender qué es
+
+28
+00:01:20,756 --> 00:01:24,138
+una red WiFi, y por qué a veces falla dentro de casa.
+
+29
+00:01:27,613 --> 00:01:29,459
+Empecemos por lo más básico.
+
+30
+00:01:29,459 --> 00:01:30,902
+¿Qué es una red WiFi?
+
+31
+00:01:30,902 --> 00:01:35,345
+Es una forma de conectar tus dispositivos a Internet sin utilizar cables.
+
+32
+00:01:36,469 --> 00:01:38,154
+Todo empieza en la calle.
+
+33
+00:01:38,154 --> 00:01:42,163
+Tu operadora trae Internet hasta tu casa, y lo recibe un aparato:
+
+34
+00:01:42,163 --> 00:01:44,428
+el módem, o rúter, de la operadora.
+
+35
+00:01:45,539 --> 00:01:48,044
+Ese rúter es el corazón de tu red WiFi.
+
+36
+00:01:48,044 --> 00:01:52,472
+Convierte la conexión en ondas de radio, que viajan por el aire en todas
+
+37
+00:01:52,472 --> 00:01:56,609
+direcciones, como las ondas que se forman al lanzar una piedra a un
+
+38
+00:01:56,609 --> 00:01:57,367
+estanque.
+
+39
+00:01:58,465 --> 00:02:02,771
+El teléfono, el portátil o la televisión inteligente tienen una pequeña
+
+40
+00:02:02,771 --> 00:02:04,608
+antena que capta esas ondas.
+
+41
+00:02:04,608 --> 00:02:07,937
+Así se conectan a Internet, sin enchufar ningún cable.
+
+42
+00:02:09,053 --> 00:02:11,633
+Y todos esos aparatos comparten la misma red.
+
+43
+00:02:11,633 --> 00:02:15,372
+Cuantos más dispositivos hay conectados, más se reparte la conexión
+
+44
+00:02:15,372 --> 00:02:16,794
+disponible entre ellos.
+
+45
+00:02:19,836 --> 00:02:21,154
+Ahora, el problema.
+
+46
+00:02:21,154 --> 00:02:22,528
+Fíjate en esta casa.
+
+47
+00:02:22,528 --> 00:02:26,079
+El rúter está en el salón, que es donde entra la conexión.
+
+48
+00:02:26,079 --> 00:02:28,313
+Y en el salón, el WiFi va perfecto.
+
+49
+00:02:29,419 --> 00:02:33,448
+Pero ella es Lucía, que está en su dormitorio, al otro lado de la casa.
+
+50
+00:02:33,448 --> 00:02:36,779
+Intenta ver un vídeo en el móvil, y apenas le llega señal.
+
+51
+00:02:37,955 --> 00:02:39,215
+¿Por qué ocurre esto?
+
+52
+00:02:39,215 --> 00:02:42,996
+Porque la señal WiFi es una onda de radio, y las ondas pierden fuerza a
+
+53
+00:02:42,996 --> 00:02:44,105
+medida que viajan.
+
+54
+00:02:45,250 --> 00:02:46,312
+Primer enemigo:
+
+55
+00:02:46,312 --> 00:02:47,262
+la distancia.
+
+56
+00:02:47,262 --> 00:02:50,782
+Cuanto más lejos estás del rúter, más débil llega la señal.
+
+57
+00:02:51,858 --> 00:02:52,906
+Segundo enemigo:
+
+58
+00:02:52,906 --> 00:02:53,743
+las paredes.
+
+59
+00:02:53,743 --> 00:02:57,513
+Cada muro que atraviesa la señal le quita fuerza, y si los muros son
+
+60
+00:02:57,513 --> 00:02:58,822
+gruesos, todavía más.
+
+61
+00:02:59,926 --> 00:03:01,125
+Y tercer enemigo:
+
+62
+00:03:01,125 --> 00:03:02,438
+las interferencias.
+
+63
+00:03:02,438 --> 00:03:06,433
+Otras redes WiFi, otros aparatos electrónicos y otras ondas pueden
+
+64
+00:03:06,433 --> 00:03:09,173
+estorbar a la señal, y empeorar la conexión.
+
+65
+00:03:10,298 --> 00:03:11,275
+El resultado:
+
+66
+00:03:11,275 --> 00:03:15,524
+zonas de la casa con una señal estupenda, zonas con una señal justa, y
+
+67
+00:03:15,524 --> 00:03:18,970
+zonas casi sin cobertura, que es justo donde está Lucía.
+
+68
+00:03:20,066 --> 00:03:24,211
+Además, si muchos dispositivos usan la misma red a la vez, a cada uno le
+
+69
+00:03:24,211 --> 00:03:26,610
+toca un trocito más pequeño de conexión.
+
+70
+00:03:26,610 --> 00:03:30,101
+Para resolver todo esto existen tres soluciones principales.
+
+71
+00:03:30,101 --> 00:03:32,010
+Vamos a conocerlas una por una.
+
+72
+00:03:35,233 --> 00:03:36,138
+Bloque dos.
+
+73
+00:03:36,138 --> 00:03:37,646
+¿Qué es una red Mesh?
+
+74
+00:03:37,646 --> 00:03:39,697
+Vamos a explicarlo desde cero.
+
+75
+00:03:43,165 --> 00:03:44,550
+Empecemos por la palabra.
+
+76
+00:03:44,550 --> 00:03:48,230
+Mesh es una palabra inglesa que significa malla, como la malla de una red
+
+77
+00:03:48,230 --> 00:03:50,093
+de pesca o de una red de seguridad.
+
+78
+00:03:51,207 --> 00:03:55,353
+Por eso a las redes mesh también se las llama redes de malla, o redes
+
+79
+00:03:55,353 --> 00:03:56,092
+malladas.
+
+80
+00:03:56,092 --> 00:03:57,455
+Fíjate en el dibujo:
+
+81
+00:03:57,455 --> 00:04:01,090
+muchos puntos, todos conectados entre sí por varios caminos.
+
+82
+00:04:02,364 --> 00:04:04,855
+Una red WiFi mesh aplica esta idea a tu casa.
+
+83
+00:04:04,855 --> 00:04:08,263
+En lugar de un único aparato que emite la señal, utiliza varios
+
+84
+00:04:08,263 --> 00:04:11,365
+dispositivos que trabajan juntos, y forman una única red.
+
+85
+00:04:12,491 --> 00:04:16,159
+Según el artículo de Xataka, un sistema mesh necesita al menos dos
+
+86
+00:04:16,159 --> 00:04:19,879
+dispositivos, y puede tener más, dependiendo del tamaño de tu casa.
+
+87
+00:04:20,982 --> 00:04:22,117
+¿Y por qué varios?
+
+88
+00:04:22,117 --> 00:04:26,037
+Porque un único rúter, por bueno que sea, no llega a todos los rincones.
+
+89
+00:04:26,037 --> 00:04:29,855
+Si repartimos varios puntos de emisión por la casa, la señal llega más
+
+90
+00:04:29,855 --> 00:04:31,351
+cerca de cada habitación.
+
+91
+00:04:34,434 --> 00:04:35,962
+Vamos a verlo en la casa.
+
+92
+00:04:35,962 --> 00:04:40,073
+En el salón colocamos el primer dispositivo, que se conecta al módem de la
+
+93
+00:04:40,073 --> 00:04:40,811
+operadora.
+
+94
+00:04:40,811 --> 00:04:44,183
+Es el nodo principal, también llamado rúter o estación base.
+
+95
+00:04:45,302 --> 00:04:48,199
+El nodo principal recibe Internet de tu operadora.
+
+96
+00:04:48,199 --> 00:04:52,276
+Es el jefe de la red mesh, y el punto por donde entra la conexión a todo
+
+97
+00:04:52,276 --> 00:04:53,080
+el sistema.
+
+98
+00:04:54,144 --> 00:04:57,823
+Después colocamos más dispositivos en otras zonas de la casa.
+
+99
+00:04:57,823 --> 00:05:00,256
+Son los nodos secundarios, o satélites.
+
+100
+00:05:00,256 --> 00:05:03,142
+El artículo también los llama puntos de acceso.
+
+101
+00:05:04,189 --> 00:05:05,942
+Fíjate en algo importante:
+
+102
+00:05:05,942 --> 00:05:10,033
+los satélites no se limitan a recibir la señal del nodo principal.
+
+103
+00:05:10,033 --> 00:05:12,779
+Se comunican con él, y también entre ellos.
+
+104
+00:05:12,779 --> 00:05:13,948
+Esa es la malla.
+
+105
+00:05:15,015 --> 00:05:19,167
+Cada nodo cubre su zona, y las zonas se solapan un poco para que no queden
+
+106
+00:05:19,167 --> 00:05:19,753
+huecos.
+
+107
+00:05:19,753 --> 00:05:22,840
+Así la conexión se reparte por todas las habitaciones.
+
+108
+00:05:24,013 --> 00:05:27,191
+Y ahora Lucía, en su dormitorio, tiene un nodo muy cerca.
+
+109
+00:05:27,191 --> 00:05:30,578
+Ya le llega la señal con fuerza, y el problema está resuelto.
+
+110
+00:05:33,609 --> 00:05:34,969
+Otro concepto clave:
+
+111
+00:05:34,969 --> 00:05:38,424
+todos los nodos usan el mismo SSID y la misma contraseña.
+
+112
+00:05:38,424 --> 00:05:41,484
+El SSID es, simplemente, el nombre de tu red WiFi:
+
+113
+00:05:41,484 --> 00:05:44,883
+el que ves en la lista cuando buscas redes con el móvil.
+
+114
+00:05:45,992 --> 00:05:49,891
+En una red mesh, el nodo principal y todos los satélites comparten ese
+
+115
+00:05:49,891 --> 00:05:51,366
+nombre y esa contraseña.
+
+116
+00:05:51,366 --> 00:05:53,895
+Para tu móvil no hay cuatro redes distintas:
+
+117
+00:05:53,895 --> 00:05:54,790
+hay una sola.
+
+118
+00:05:55,865 --> 00:05:58,325
+Es como un edificio con varias puertas.
+
+119
+00:05:58,325 --> 00:05:59,985
+Da igual por cuál entres:
+
+120
+00:05:59,985 --> 00:06:03,361
+sigues dentro del mismo edificio, y con la misma llave.
+
+121
+00:06:04,477 --> 00:06:08,396
+Por eso, al moverte por casa, no tienes que buscar otra red, ni escribir
+
+122
+00:06:08,396 --> 00:06:09,427
+otra contraseña.
+
+123
+00:06:09,427 --> 00:06:12,985
+Tu dispositivo ve una única red, y la malla se encarga del resto.
+
+124
+00:06:16,154 --> 00:06:16,975
+Bloque tres.
+
+125
+00:06:16,975 --> 00:06:18,616
+¿Cómo funciona una red mesh?
+
+126
+00:06:18,616 --> 00:06:22,359
+Lo vamos a ver paso a paso, desde que Internet llega a casa hasta que
+
+127
+00:06:22,359 --> 00:06:23,436
+llega a tu móvil.
+
+128
+00:06:26,950 --> 00:06:28,195
+Vamos paso a paso.
+
+129
+00:06:28,195 --> 00:06:28,931
+Paso uno:
+
+130
+00:06:28,931 --> 00:06:33,346
+Internet llega a casa a través de la línea de tu operadora, hasta su módem
+
+131
+00:06:33,346 --> 00:06:34,025
+o rúter.
+
+132
+00:06:35,181 --> 00:06:35,881
+Paso dos:
+
+133
+00:06:35,881 --> 00:06:39,057
+ese equipo se conecta al nodo principal de la red mesh.
+
+134
+00:06:39,057 --> 00:06:41,910
+En la práctica suele hacerse con un cable de red.
+
+135
+00:06:41,910 --> 00:06:45,894
+El nodo principal recibe así la conexión, y es la puerta de entrada de
+
+136
+00:06:45,894 --> 00:06:47,347
+Internet a toda tu red.
+
+137
+00:06:48,452 --> 00:06:49,255
+Paso tres:
+
+138
+00:06:49,255 --> 00:06:51,722
+el nodo principal reparte esa conexión.
+
+139
+00:06:51,722 --> 00:06:56,140
+Emite WiFi para los dispositivos que tiene cerca, y además la envía a los
+
+140
+00:06:56,140 --> 00:06:56,943
+satélites.
+
+141
+00:06:58,081 --> 00:07:02,809
+Según el artículo, la comunicación entre el nodo principal y los satélites
+
+142
+00:07:02,809 --> 00:07:07,477
+suele ser inalámbrica, pero no se realiza en las mismas bandas reservadas
+
+143
+00:07:07,477 --> 00:07:08,750
+para tu red WiFi.
+
+144
+00:07:09,900 --> 00:07:13,950
+Eso significa que el tráfico interno de la malla no consume el ancho de
+
+145
+00:07:13,950 --> 00:07:15,570
+banda de tus dispositivos.
+
+146
+00:07:15,570 --> 00:07:17,405
+Esa parte queda libre para ti.
+
+147
+00:07:17,405 --> 00:07:19,565
+Eso sí, depende del modelo concreto.
+
+148
+00:07:20,664 --> 00:07:21,582
+Y paso cuatro:
+
+149
+00:07:21,582 --> 00:07:25,200
+cada satélite emite WiFi en su zona, con el mismo nombre y la misma
+
+150
+00:07:25,200 --> 00:07:29,072
+contraseña, y cada dispositivo se conecta al nodo que mejor le conviene.
+
+151
+00:07:32,153 --> 00:07:35,204
+¿Y cómo decide la red a qué nodo se conecta cada dispositivo?
+
+152
+00:07:35,204 --> 00:07:37,644
+Esta es una de las grandes ventajas de la malla.
+
+153
+00:07:38,756 --> 00:07:42,661
+La red mesh analiza el estado de cada nodo, y decide cuál ofrece la mejor
+
+154
+00:07:42,661 --> 00:07:45,247
+cobertura para cada dispositivo que se conecta.
+
+155
+00:07:46,384 --> 00:07:48,502
+El artículo menciona varios factores.
+
+156
+00:07:48,502 --> 00:07:49,121
+Primero:
+
+157
+00:07:49,121 --> 00:07:51,652
+la distancia a la que estás de cada satélite.
+
+158
+00:07:52,734 --> 00:07:53,327
+Segundo:
+
+159
+00:07:53,327 --> 00:07:55,306
+la potencia de la señal de cada uno.
+
+160
+00:07:56,362 --> 00:07:57,005
+Tercero:
+
+161
+00:07:57,005 --> 00:07:58,666
+la saturación de los nodos.
+
+162
+00:07:58,666 --> 00:08:00,970
+Es decir, lo ocupado que está cada uno.
+
+163
+00:08:02,115 --> 00:08:02,723
+Y cuarto:
+
+164
+00:08:02,723 --> 00:08:05,808
+la cantidad de dispositivos que ya tiene conectados cada nodo.
+
+165
+00:08:06,935 --> 00:08:10,744
+Con todo esto, el sistema elige el mejor nodo para cada dispositivo.
+
+166
+00:08:10,744 --> 00:08:14,341
+Y lo hace de forma automática, sin que tú tengas que hacer nada.
+
+167
+00:08:15,393 --> 00:08:19,038
+Si quieres algo de control, estas redes también permiten, por ejemplo,
+
+168
+00:08:19,038 --> 00:08:22,831
+priorizar un dispositivo concreto para que tenga mejor señal, si la tarea
+
+169
+00:08:22,831 --> 00:08:24,505
+que realiza es más importante.
+
+170
+00:08:27,564 --> 00:08:29,665
+¿Qué pasa si un nodo deja de funcionar?
+
+171
+00:08:29,665 --> 00:08:33,183
+Imagina que Pablo está en el pasillo, conectado al nodo del pasillo.
+
+172
+00:08:34,313 --> 00:08:37,970
+De repente, ese satélite tiene un problema, o pierde la conexión.
+
+173
+00:08:39,065 --> 00:08:42,958
+La red mesh lo detecta, y redirige automáticamente a Pablo hacia el
+
+174
+00:08:42,958 --> 00:08:45,041
+siguiente nodo con mejor conexión.
+
+175
+00:08:46,135 --> 00:08:49,371
+Para Pablo, el cambio puede pasar casi desapercibido.
+
+176
+00:08:49,371 --> 00:08:51,869
+Y para ello no ha tenido que tocar nada:
+
+177
+00:08:51,869 --> 00:08:53,856
+lo ha hecho todo la propia red.
+
+178
+00:08:55,015 --> 00:08:58,813
+Esto lo diferencia mucho de otras soluciones, como veremos enseguida con
+
+179
+00:08:58,813 --> 00:08:59,813
+los repetidores.
+
+180
+00:08:59,813 --> 00:09:00,363
+Eso sí:
+
+181
+00:09:00,363 --> 00:09:04,112
+si el nodo que falla era el único que cubría una zona, esa zona perderá
+
+182
+00:09:04,112 --> 00:09:05,061
+calidad, claro.
+
+183
+00:09:08,100 --> 00:09:10,288
+Y ahora, la demostración más visual.
+
+184
+00:09:10,288 --> 00:09:11,217
+Mira a Lucía:
+
+185
+00:09:11,217 --> 00:09:15,320
+va a recorrer la casa con el móvil en la mano, mientras sigue viendo su
+
+186
+00:09:15,320 --> 00:09:15,867
+vídeo.
+
+187
+00:09:16,966 --> 00:09:20,612
+Empieza en su dormitorio, conectada al nodo más cercano.
+
+188
+00:09:20,612 --> 00:09:22,678
+Fíjate en el cuadro de arriba:
+
+189
+00:09:22,678 --> 00:09:24,987
+el nombre de la red es MiCasaWiFi.
+
+190
+00:09:26,114 --> 00:09:29,958
+Al caminar hacia el pasillo, se aleja de ese nodo y se acerca a otro.
+
+191
+00:09:29,958 --> 00:09:34,012
+En algún momento, el sistema decide que el mejor nodo ya es el siguiente,
+
+192
+00:09:34,012 --> 00:09:35,328
+y su móvil pasa a él.
+
+193
+00:09:36,458 --> 00:09:38,409
+Fíjate en lo que no hace Lucía:
+
+194
+00:09:38,409 --> 00:09:42,367
+no abre los ajustes, no elige otra red, no escribe otra contraseña.
+
+195
+00:09:42,367 --> 00:09:45,767
+Solo camina, y el nombre de la red sigue siendo el mismo.
+
+196
+00:09:46,845 --> 00:09:49,424
+Baja al salón, donde está el nodo principal.
+
+197
+00:09:49,424 --> 00:09:53,400
+Después llega al despacho, y de nuevo su móvil cambia de nodo, sin que
+
+198
+00:09:53,400 --> 00:09:54,420
+ella haga nada.
+
+199
+00:09:55,531 --> 00:09:57,753
+Ahora, una aclaración importante.
+
+200
+00:09:57,753 --> 00:10:01,957
+Según el artículo, al moverte entre habitaciones no deberías notar
+
+201
+00:10:01,957 --> 00:10:02,918
+microcortes.
+
+202
+00:10:02,918 --> 00:10:04,840
+Pero conviene ser prudentes.
+
+203
+00:10:05,958 --> 00:10:10,173
+La calidad de ese cambio depende de tus dispositivos, es decir, de cómo
+
+204
+00:10:10,173 --> 00:10:14,444
+gestione el móvil o el portátil el salto de un nodo a otro, y también de
+
+205
+00:10:14,444 --> 00:10:16,579
+la configuración del sistema mesh.
+
+206
+00:10:17,732 --> 00:10:21,662
+Por tanto, no se puede garantizar una ausencia absoluta de cortes en todos
+
+207
+00:10:21,662 --> 00:10:22,368
+los casos.
+
+208
+00:10:22,368 --> 00:10:25,895
+Lo habitual es que el cambio sea muy suave, pero no es una promesa
+
+209
+00:10:25,895 --> 00:10:26,651
+matemática.
+
+210
+00:10:29,774 --> 00:10:30,817
+Bloque cuatro.
+
+211
+00:10:30,817 --> 00:10:33,426
+Ventajas y desventajas de las redes mesh.
+
+212
+00:10:36,904 --> 00:10:39,109
+Vamos con las ventajas de una red mesh.
+
+213
+00:10:39,109 --> 00:10:41,828
+Son seis, y cada una tendrá su pequeña animación.
+
+214
+00:10:42,925 --> 00:10:44,115
+Primera ventaja:
+
+215
+00:10:44,115 --> 00:10:45,304
+mayor cobertura.
+
+216
+00:10:45,304 --> 00:10:49,824
+Al repartir varios nodos por la casa, la señal llega a zonas que un solo
+
+217
+00:10:49,824 --> 00:10:54,343
+rúter no alcanza, sobre todo las más alejadas del módem de la operadora.
+
+218
+00:10:55,424 --> 00:10:56,111
+Segunda:
+
+219
+00:10:56,111 --> 00:10:58,228
+gestión inteligente de los nodos.
+
+220
+00:10:58,228 --> 00:11:02,176
+La red toma decisiones automáticas y en tiempo real para que cada
+
+221
+00:11:02,176 --> 00:11:04,923
+dispositivo tenga la mejor conexión posible.
+
+222
+00:11:06,003 --> 00:11:06,693
+Tercera:
+
+223
+00:11:06,693 --> 00:11:07,730
+una única red.
+
+224
+00:11:07,730 --> 00:11:12,104
+Todo funciona con un solo nombre y una sola contraseña, así que tu móvil
+
+225
+00:11:12,104 --> 00:11:14,291
+ve una red única por toda la casa.
+
+226
+00:11:15,360 --> 00:11:15,941
+Cuarta:
+
+227
+00:11:15,941 --> 00:11:18,213
+mejor distribución de los dispositivos.
+
+228
+00:11:18,213 --> 00:11:22,282
+La red reparte los dispositivos entre los nodos, en lugar de amontonarlos
+
+229
+00:11:22,282 --> 00:11:23,762
+todos en el mismo punto.
+
+230
+00:11:24,877 --> 00:11:25,471
+Quinta:
+
+231
+00:11:25,471 --> 00:11:27,631
+posibilidad de ampliar la cobertura.
+
+232
+00:11:27,631 --> 00:11:31,627
+Si la casa es grande, o si más adelante necesitas llegar más lejos, en
+
+233
+00:11:31,627 --> 00:11:34,002
+muchos sistemas puedes añadir más nodos.
+
+234
+00:11:35,132 --> 00:11:35,755
+Y sexta:
+
+235
+00:11:35,755 --> 00:11:37,053
+gestión centralizada.
+
+236
+00:11:37,053 --> 00:11:41,052
+Puedes controlar la red desde un único sitio, por ejemplo, para priorizar
+
+237
+00:11:41,052 --> 00:11:44,635
+un dispositivo, en lugar de configurar cada aparato por separado.
+
+238
+00:11:45,733 --> 00:11:48,800
+El artículo destaca además algunos detalles prácticos:
+
+239
+00:11:48,800 --> 00:11:52,765
+los dispositivos mesh suelen ser pequeños, discretos y más sencillos de
+
+240
+00:11:52,765 --> 00:11:53,558
+configurar.
+
+241
+00:11:54,740 --> 00:11:56,208
+Esas son las ventajas.
+
+242
+00:11:56,208 --> 00:11:59,878
+Pero ninguna tecnología es perfecta, así que veamos ahora los
+
+243
+00:11:59,878 --> 00:12:00,951
+inconvenientes.
+
+244
+00:12:03,982 --> 00:12:05,885
+Toca hablar de las desventajas.
+
+245
+00:12:05,885 --> 00:12:09,364
+Son cinco, y es importante conocerlas antes de comprar nada.
+
+246
+00:12:10,475 --> 00:12:11,142
+Primera:
+
+247
+00:12:11,142 --> 00:12:11,920
+el precio.
+
+248
+00:12:11,920 --> 00:12:16,087
+Normalmente, los dispositivos mesh son más caros que un rúter neutro, o
+
+249
+00:12:16,087 --> 00:12:18,699
+que comprar un rúter junto con repetidores.
+
+250
+00:12:18,699 --> 00:12:22,478
+Eso sí, depende siempre de cada modelo y de sus características.
+
+251
+00:12:23,596 --> 00:12:24,214
+Segunda:
+
+252
+00:12:24,214 --> 00:12:26,119
+necesitas colocar bien los nodos.
+
+253
+00:12:26,119 --> 00:12:30,031
+Si están mal distribuidos, puede haber puntos de la casa donde la red no
+
+254
+00:12:30,031 --> 00:12:32,347
+sepa exactamente a qué satélite enviarte.
+
+255
+00:12:33,446 --> 00:12:37,346
+Esa indecisión puede provocar pequeños cortes, o saltos continuos entre
+
+256
+00:12:37,346 --> 00:12:39,790
+nodos, que acaban perjudicando la conexión.
+
+257
+00:12:39,790 --> 00:12:42,962
+La solución suele ser tan fácil como cambiarlos de sitio.
+
+258
+00:12:44,020 --> 00:12:44,670
+Tercera:
+
+259
+00:12:44,670 --> 00:12:45,972
+las paredes gruesas.
+
+260
+00:12:45,972 --> 00:12:49,333
+Los muros muy gruesos pueden limitar el alcance de la red.
+
+261
+00:12:50,470 --> 00:12:51,176
+Cuarta:
+
+262
+00:12:51,176 --> 00:12:52,652
+las interferencias.
+
+263
+00:12:52,652 --> 00:12:57,529
+Algunos tipos de ondas electromagnéticas y otras interferencias externas
+
+264
+00:12:57,529 --> 00:13:02,021
+pueden afectar al rendimiento y a la comunicación entre los nodos.
+
+265
+00:13:03,098 --> 00:13:03,798
+Y quinta:
+
+266
+00:13:03,798 --> 00:13:06,328
+no todos los sistemas mesh funcionan igual.
+
+267
+00:13:06,328 --> 00:13:10,419
+Cada fabricante y cada modelo tiene sus propias características, así que
+
+268
+00:13:10,419 --> 00:13:12,841
+conviene informarse bien antes de elegir.
+
+269
+00:13:14,039 --> 00:13:18,177
+El artículo recuerda que estos problemas no suelen darse muy a menudo, y
+
+270
+00:13:18,177 --> 00:13:21,552
+que, en general, las ventajas son más que las desventajas.
+
+271
+00:13:21,552 --> 00:13:23,839
+Pero lo importante es que tú lo sepas.
+
+272
+00:13:26,987 --> 00:13:28,038
+Bloque cinco.
+
+273
+00:13:28,038 --> 00:13:29,398
+El repetidor WiFi.
+
+274
+00:13:32,829 --> 00:13:36,989
+Ahora vamos con el repetidor WiFi, una solución mucho más sencilla.
+
+275
+00:13:36,989 --> 00:13:37,693
+¿Qué es?
+
+276
+00:13:38,796 --> 00:13:42,578
+Un repetidor es un pequeño aparato que se enchufa a la corriente, y sirve
+
+277
+00:13:42,578 --> 00:13:44,444
+para que tu WiFi llegue más lejos.
+
+278
+00:13:45,560 --> 00:13:46,948
+Funciona en dos pasos.
+
+279
+00:13:46,948 --> 00:13:51,113
+Primero, recibe la señal WiFi del rúter, como si fuera un dispositivo más.
+
+280
+00:13:52,211 --> 00:13:55,606
+Segundo, la amplifica y la vuelve a emitir, como si fuera un eco, para que
+
+281
+00:13:55,606 --> 00:13:56,520
+llegue más lejos.
+
+282
+00:13:57,618 --> 00:14:01,477
+Así consigue que la cobertura se extienda hacia habitaciones a las que el
+
+283
+00:14:01,477 --> 00:14:04,233
+rúter no llegaba bien, como el dormitorio de Lucía.
+
+284
+00:14:05,343 --> 00:14:07,093
+Pero hay un detalle clave:
+
+285
+00:14:07,093 --> 00:14:09,894
+el repetidor depende de la señal que recibe.
+
+286
+00:14:09,894 --> 00:14:14,094
+Si lo colocas demasiado lejos y le llega una señal débil, solo podrá
+
+287
+00:14:14,094 --> 00:14:15,728
+repetir una señal débil.
+
+288
+00:14:16,878 --> 00:14:21,253
+Por eso conviene colocarlo en un punto intermedio, donde todavía reciba
+
+289
+00:14:21,253 --> 00:14:22,770
+buena señal del rúter.
+
+290
+00:14:22,770 --> 00:14:26,445
+Ni demasiado cerca, que no aporta nada, ni demasiado lejos.
+
+291
+00:14:29,501 --> 00:14:32,592
+¿En qué se diferencia el repetidor de una red mesh?
+
+292
+00:14:32,592 --> 00:14:34,616
+El artículo lo explica muy bien.
+
+293
+00:14:34,616 --> 00:14:37,426
+Es verdad que un repetidor hace algo parecido:
+
+294
+00:14:37,426 --> 00:14:41,529
+recibe la señal de tu rúter y la amplifica para que llegue más lejos.
+
+295
+00:14:42,623 --> 00:14:45,147
+Pero cada repetidor tiene su propia señal.
+
+296
+00:14:45,147 --> 00:14:47,836
+Y si tienes varios, no se comunican entre sí.
+
+297
+00:14:48,957 --> 00:14:51,334
+Eso tiene una consecuencia importante.
+
+298
+00:14:51,334 --> 00:14:55,410
+Si uno falla, se crea una zona oscura sin conexión, y tu red WiFi ni
+
+299
+00:14:55,410 --> 00:14:58,976
+siquiera intentará cubrirla con otros repetidores cercanos.
+
+300
+00:14:58,976 --> 00:15:02,712
+En una red mesh, en cambio, los demás nodos asumen el trabajo.
+
+301
+00:15:03,822 --> 00:15:07,659
+Los repetidores son soluciones mucho más económicas, eso es verdad.
+
+302
+00:15:07,659 --> 00:15:10,577
+Pero también son una alternativa mucho más básica:
+
+303
+00:15:10,577 --> 00:15:14,576
+no ofrecen una gestión automática de la red, ni te permiten configurar
+
+304
+00:15:14,576 --> 00:15:15,495
+preferencias.
+
+305
+00:15:16,670 --> 00:15:19,761
+Simplemente amplifican la señal que les llega, y ya está.
+
+306
+00:15:19,761 --> 00:15:23,460
+No se comportan como un todo con el rúter, como sí hace una red mesh.
+
+307
+00:15:24,578 --> 00:15:26,414
+En resumen, sus limitaciones:
+
+308
+00:15:26,414 --> 00:15:30,700
+dependen de una buena señal de entrada, cada uno va por su cuenta, no hay
+
+309
+00:15:30,700 --> 00:15:34,708
+gestión inteligente, y si uno falla, aparece una zona sin cobertura.
+
+310
+00:15:37,806 --> 00:15:39,052
+Bloque seis.
+
+311
+00:15:39,052 --> 00:15:41,000
+Los dispositivos PLC.
+
+312
+00:15:44,480 --> 00:15:46,724
+Llegamos a los dispositivos PLC.
+
+313
+00:15:46,724 --> 00:15:51,525
+Las siglas PLC vienen del inglés Power Line Communications, que significa
+
+314
+00:15:51,525 --> 00:15:53,833
+comunicación por línea eléctrica.
+
+315
+00:15:54,920 --> 00:15:56,646
+El nombre ya nos da una pista:
+
+316
+00:15:56,646 --> 00:16:00,556
+estos dispositivos usan el cableado eléctrico de tu casa para transportar
+
+317
+00:16:00,556 --> 00:16:01,927
+la conexión a Internet.
+
+318
+00:16:03,173 --> 00:16:06,081
+Un sistema PLC necesita, como mínimo, dos aparatos.
+
+319
+00:16:06,081 --> 00:16:10,098
+El primero se conecta con un cable de red al rúter de la operadora, y se
+
+320
+00:16:10,098 --> 00:16:11,314
+enchufa a la pared.
+
+321
+00:16:12,413 --> 00:16:16,525
+El segundo se enchufa a otro enchufe de la casa, en la habitación donde
+
+322
+00:16:16,525 --> 00:16:17,786
+necesitas Internet.
+
+323
+00:16:17,786 --> 00:16:20,143
+Por ejemplo, en el dormitorio de Lucía.
+
+324
+00:16:21,246 --> 00:16:25,530
+Entre los dos aparatos, la información viaja por el cableado eléctrico que
+
+325
+00:16:25,530 --> 00:16:27,507
+ya existe dentro de las paredes.
+
+326
+00:16:27,507 --> 00:16:29,649
+No hace falta tender cables nuevos.
+
+327
+00:16:30,788 --> 00:16:32,679
+Mira el recorrido de los datos:
+
+328
+00:16:32,679 --> 00:16:36,839
+salen del rúter, entran por el primer adaptador, viajan por los cables de
+
+329
+00:16:36,839 --> 00:16:40,945
+la pared, y salen por el segundo adaptador, en la habitación de destino.
+
+330
+00:16:42,074 --> 00:16:46,305
+En el artículo se describe como un dispositivo conectado al módem o rúter,
+
+331
+00:16:46,305 --> 00:16:48,582
+que envía la conexión a sus satélites.
+
+332
+00:16:48,582 --> 00:16:52,542
+La diferencia es que esa conexión se envía por el cableado eléctrico.
+
+333
+00:16:53,730 --> 00:16:57,405
+Y el segundo adaptador, el de la habitación, ofrece entonces la conexión a
+
+334
+00:16:57,405 --> 00:17:00,139
+tus dispositivos, así que Lucía ya puede ver su vídeo.
+
+335
+00:17:03,114 --> 00:17:06,098
+¿Qué factores pueden afectar al rendimiento de un PLC?
+
+336
+00:17:06,098 --> 00:17:09,494
+Como depende del cableado eléctrico de la casa, el primero es,
+
+337
+00:17:09,494 --> 00:17:11,913
+precisamente, el estado de esa instalación.
+
+338
+00:17:13,012 --> 00:17:14,626
+El artículo lo resume así:
+
+339
+00:17:14,626 --> 00:17:18,713
+necesitas una conexión lo más directa y sin interferencias posible, para
+
+340
+00:17:18,713 --> 00:17:20,918
+que no se pierda señal por el camino.
+
+341
+00:17:22,037 --> 00:17:26,202
+En general, también pueden influir el estado del cableado, la distancia
+
+342
+00:17:26,202 --> 00:17:30,535
+que recorre la señal por los cables, y los aparatos eléctricos que generan
+
+343
+00:17:30,535 --> 00:17:32,090
+ruido en la instalación.
+
+344
+00:17:32,090 --> 00:17:34,090
+Esto es una orientación general:
+
+345
+00:17:34,090 --> 00:17:35,534
+cada casa es un mundo.
+
+346
+00:17:36,611 --> 00:17:38,231
+Ahora, dos tipos de PLC.
+
+347
+00:17:38,231 --> 00:17:40,198
+El primero es el PLC con WiFi:
+
+348
+00:17:40,198 --> 00:17:44,478
+el adaptador de la habitación incluye un punto de acceso, que emite su
+
+349
+00:17:44,478 --> 00:17:45,635
+propia red WiFi.
+
+350
+00:17:46,810 --> 00:17:50,196
+El artículo dice que a esa WiFi le puedes poner el mismo nombre y
+
+351
+00:17:50,196 --> 00:17:51,913
+contraseña que a la de tu casa.
+
+352
+00:17:51,913 --> 00:17:52,551
+Pero ojo:
+
+353
+00:17:52,551 --> 00:17:55,888
+ese satélite no forma un todo con el rúter, ni decide a qué nodo
+
+354
+00:17:55,888 --> 00:17:59,224
+conectarte, ni tiene opciones inteligentes de gestión de la red.
+
+355
+00:18:00,334 --> 00:18:03,282
+El segundo tipo es el PLC con conexión Ethernet.
+
+356
+00:18:03,282 --> 00:18:07,703
+Este adaptador tiene un puerto, y conectas un dispositivo directamente con
+
+357
+00:18:07,703 --> 00:18:08,837
+un cable de red.
+
+358
+00:18:08,837 --> 00:18:13,202
+Es muy útil para una televisión, una consola o un ordenador de sobremesa.
+
+359
+00:18:14,327 --> 00:18:18,339
+Y existen aparatos que combinan ambas opciones, con puerto de red y WiFi,
+
+360
+00:18:18,339 --> 00:18:21,517
+aunque conviene mirar las características de cada modelo.
+
+361
+00:18:24,651 --> 00:18:25,598
+Bloque siete.
+
+362
+00:18:25,598 --> 00:18:28,329
+Comparación visual entre las tres soluciones.
+
+363
+00:18:31,867 --> 00:18:34,073
+Vamos a comparar las tres soluciones.
+
+364
+00:18:34,073 --> 00:18:37,785
+Para ello usaremos una tabla que se irá construyendo poco a poco.
+
+365
+00:18:37,785 --> 00:18:41,766
+No voy a dar números de velocidad, porque dependen de cada modelo y de
+
+366
+00:18:41,766 --> 00:18:42,519
+cada casa.
+
+367
+00:18:42,519 --> 00:18:44,886
+Nos fijaremos en cómo funciona cada una.
+
+368
+00:18:45,950 --> 00:18:46,982
+Primera fila:
+
+369
+00:18:46,982 --> 00:18:48,985
+cómo transportan la conexión.
+
+370
+00:18:48,985 --> 00:18:53,355
+La red mesh usa comunicación inalámbrica entre los nodos y el rúter,
+
+371
+00:18:53,355 --> 00:18:57,118
+normalmente en bandas distintas a las de tus dispositivos.
+
+372
+00:18:57,118 --> 00:19:00,699
+El repetidor recibe la señal WiFi y la vuelve a emitir.
+
+373
+00:19:00,699 --> 00:19:03,309
+Y el PLC utiliza el cableado eléctrico.
+
+374
+00:19:04,426 --> 00:19:05,369
+Segunda fila:
+
+375
+00:19:05,369 --> 00:19:07,033
+cómo distribuyen la señal.
+
+376
+00:19:07,033 --> 00:19:10,416
+La red mesh reparte varios nodos que emiten la misma red.
+
+377
+00:19:10,416 --> 00:19:13,188
+El repetidor emite una señal propia, ampliada.
+
+378
+00:19:13,188 --> 00:19:17,292
+Y el PLC ofrece un satélite con su propia WiFi, o un puerto de red por
+
+379
+00:19:17,292 --> 00:19:17,847
+cable.
+
+380
+00:19:18,957 --> 00:19:19,896
+Tercera fila:
+
+381
+00:19:19,896 --> 00:19:22,050
+cómo se comunican los dispositivos.
+
+382
+00:19:22,050 --> 00:19:25,198
+En la mesh, los nodos hablan entre sí y con el rúter.
+
+383
+00:19:25,198 --> 00:19:27,684
+Los repetidores no se comunican entre sí.
+
+384
+00:19:27,684 --> 00:19:31,937
+Y en el PLC, los adaptadores se comunican por el cable eléctrico, pero no
+
+385
+00:19:31,937 --> 00:19:33,760
+forman una malla inteligente.
+
+386
+00:19:34,870 --> 00:19:35,729
+Cuarta fila:
+
+387
+00:19:35,729 --> 00:19:37,287
+facilidad de instalación.
+
+388
+00:19:37,287 --> 00:19:41,476
+La mesh suele ser sencilla de configurar, aunque hay que pensar bien dónde
+
+389
+00:19:41,476 --> 00:19:42,551
+poner los nodos.
+
+390
+00:19:42,551 --> 00:19:44,216
+El repetidor es muy simple:
+
+391
+00:19:44,216 --> 00:19:45,451
+se enchufa y listo.
+
+392
+00:19:45,451 --> 00:19:49,211
+El PLC también se enchufa, pero depende de cómo sea la instalación
+
+393
+00:19:49,211 --> 00:19:49,963
+eléctrica.
+
+394
+00:19:51,069 --> 00:19:51,993
+Quinta fila:
+
+395
+00:19:51,993 --> 00:19:53,264
+gestión de la red.
+
+396
+00:19:53,264 --> 00:19:56,613
+La mesh ofrece una gestión centralizada e inteligente.
+
+397
+00:19:56,613 --> 00:19:59,731
+El repetidor no ofrece ninguna gestión automática.
+
+398
+00:19:59,731 --> 00:20:03,716
+Y el PLC tampoco decide a qué nodo te conectas, ni tiene opciones
+
+399
+00:20:03,716 --> 00:20:04,697
+inteligentes.
+
+400
+00:20:05,851 --> 00:20:06,820
+Última fila:
+
+401
+00:20:06,820 --> 00:20:08,517
+ventajas y limitaciones.
+
+402
+00:20:08,517 --> 00:20:09,063
+Mesh:
+
+403
+00:20:09,063 --> 00:20:13,669
+más cobertura y gestión inteligente, pero normalmente cuesta más y exige
+
+404
+00:20:13,669 --> 00:20:15,305
+colocar bien los nodos.
+
+405
+00:20:15,305 --> 00:20:16,154
+Repetidor:
+
+406
+00:20:16,154 --> 00:20:19,608
+económico, pero básico, y con zonas oscuras si falla.
+
+407
+00:20:19,608 --> 00:20:20,093
+PLC:
+
+408
+00:20:20,093 --> 00:20:24,821
+aprovecha cables que ya existen, pero depende de la instalación eléctrica.
+
+409
+00:20:25,919 --> 00:20:27,483
+Fíjate en la idea de fondo:
+
+410
+00:20:27,483 --> 00:20:31,166
+lo que distingue a la red mesh es que todos sus dispositivos trabajan
+
+411
+00:20:31,166 --> 00:20:33,488
+juntos, como un único sistema inteligente.
+
+412
+00:20:33,488 --> 00:20:37,070
+Los otros dos amplían la cobertura, pero cada uno va un poco por su
+
+413
+00:20:37,070 --> 00:20:37,625
+cuenta.
+
+414
+00:20:40,718 --> 00:20:41,704
+Bloque ocho.
+
+415
+00:20:41,704 --> 00:20:42,997
+Ejemplo práctico:
+
+416
+00:20:42,997 --> 00:20:44,290
+la casa de Lucía.
+
+417
+00:20:47,810 --> 00:20:50,359
+Pongamos todo en práctica con un ejemplo.
+
+418
+00:20:50,359 --> 00:20:52,002
+Esta es la casa de Lucía.
+
+419
+00:20:52,002 --> 00:20:54,607
+El rúter de la operadora está en el salón.
+
+420
+00:20:54,607 --> 00:20:57,157
+Y en su dormitorio, la señal es muy mala.
+
+421
+00:20:58,192 --> 00:21:01,383
+Lucía quiere ver series en su cuarto, pero el vídeo se corta
+
+422
+00:21:01,383 --> 00:21:02,330
+constantemente.
+
+423
+00:21:02,330 --> 00:21:03,377
+¿Qué puede hacer?
+
+424
+00:21:03,377 --> 00:21:06,867
+Te propongo tres soluciones, y vamos a ver qué cambia en cada una.
+
+425
+00:21:07,944 --> 00:21:08,926
+Solución uno:
+
+426
+00:21:08,926 --> 00:21:10,603
+instalar un sistema mesh.
+
+427
+00:21:10,603 --> 00:21:14,650
+Colocamos un nodo principal en el salón, conectado al módem, y dos
+
+428
+00:21:14,650 --> 00:21:15,459
+satélites:
+
+429
+00:21:15,459 --> 00:21:18,350
+uno en el pasillo y otro cerca del dormitorio.
+
+430
+00:21:19,506 --> 00:21:20,354
+¿Qué cambia?
+
+431
+00:21:20,354 --> 00:21:24,224
+Ahora hay una sola red, con varios puntos de emisión que se comunican
+
+432
+00:21:24,224 --> 00:21:24,913
+entre sí.
+
+433
+00:21:24,913 --> 00:21:28,889
+El móvil de Lucía se conecta al nodo con mejor señal, y si se mueve por
+
+434
+00:21:28,889 --> 00:21:31,062
+casa, cambia de nodo automáticamente.
+
+435
+00:21:31,062 --> 00:21:34,879
+A cambio, suele ser la solución más cara, y hay que colocar bien los
+
+436
+00:21:34,879 --> 00:21:35,409
+nodos.
+
+437
+00:21:36,512 --> 00:21:37,483
+Solución dos:
+
+438
+00:21:37,483 --> 00:21:38,912
+colocar un repetidor.
+
+439
+00:21:38,912 --> 00:21:43,311
+Lo enchufamos en el pasillo, en un punto donde todavía llegue buena señal
+
+440
+00:21:43,311 --> 00:21:44,111
+del rúter.
+
+441
+00:21:44,111 --> 00:21:48,396
+El repetidor recoge esa señal y la vuelve a emitir hacia el dormitorio.
+
+442
+00:21:49,607 --> 00:21:50,471
+¿Qué cambia?
+
+443
+00:21:50,471 --> 00:21:54,412
+Es mucho más barato y sencillo, y la señal mejora en la habitación de
+
+444
+00:21:54,412 --> 00:21:54,952
+Lucía.
+
+445
+00:21:54,952 --> 00:21:56,896
+Pero no hay gestión inteligente:
+
+446
+00:21:56,896 --> 00:22:00,838
+el repetidor tiene su propia señal, no se comunica con otros, y si el
+
+447
+00:22:00,838 --> 00:22:02,836
+sitio no es bueno, mejorará poco.
+
+448
+00:22:03,946 --> 00:22:05,044
+Solución tres:
+
+449
+00:22:05,044 --> 00:22:06,019
+usar un PLC.
+
+450
+00:22:06,019 --> 00:22:10,713
+Conectamos un adaptador al rúter y a un enchufe del salón, y colocamos el
+
+451
+00:22:10,713 --> 00:22:13,213
+segundo en un enchufe del dormitorio.
+
+452
+00:22:13,213 --> 00:22:16,139
+La conexión viaja por el cableado eléctrico.
+
+453
+00:22:17,247 --> 00:22:18,081
+¿Qué cambia?
+
+454
+00:22:18,081 --> 00:22:22,147
+Ya no dependemos del aire ni de los muros para llevar la conexión hasta el
+
+455
+00:22:22,147 --> 00:22:23,920
+dormitorio, sino del cableado.
+
+456
+00:22:23,920 --> 00:22:27,986
+Lucía puede usar la WiFi del adaptador, o conectar un aparato con cable de
+
+457
+00:22:27,986 --> 00:22:28,403
+red.
+
+458
+00:22:28,403 --> 00:22:28,976
+Eso sí:
+
+459
+00:22:28,976 --> 00:22:33,042
+depende de la calidad de la instalación eléctrica, y esa WiFi no forma una
+
+460
+00:22:33,042 --> 00:22:33,563
+malla.
+
+461
+00:22:34,635 --> 00:22:35,903
+¿Cuál es la mejor?
+
+462
+00:22:35,903 --> 00:22:39,476
+Depende de la casa, del presupuesto y de lo que necesites.
+
+463
+00:22:39,476 --> 00:22:43,972
+Si quieres una red única, inteligente y con buena cobertura, la mesh es la
+
+464
+00:22:43,972 --> 00:22:44,779
+candidata.
+
+465
+00:22:44,779 --> 00:22:48,468
+Si buscas algo sencillo y barato, un repetidor puede bastar.
+
+466
+00:22:48,468 --> 00:22:52,387
+Y si los muros complican el WiFi, un PLC merece una oportunidad.
+
+467
+00:22:55,542 --> 00:22:56,698
+Bloque nueve.
+
+468
+00:22:56,698 --> 00:22:58,331
+Repaso y evaluación.
+
+469
+00:22:58,331 --> 00:23:00,235
+Ya casi hemos terminado.
+
+470
+00:23:03,694 --> 00:23:05,609
+Hemos llegado al final de la clase.
+
+471
+00:23:05,609 --> 00:23:08,848
+Vamos a hacer un repaso visual de todo lo que hemos aprendido.
+
+472
+00:23:10,131 --> 00:23:14,186
+Una red WiFi mesh es una red formada por varios dispositivos:
+
+473
+00:23:14,186 --> 00:23:18,615
+un nodo principal, conectado al módem, y varios nodos secundarios o
+
+474
+00:23:18,615 --> 00:23:22,420
+satélites, todos con el mismo SSID y la misma contraseña.
+
+475
+00:23:23,519 --> 00:23:27,758
+Los nodos se comunican entre sí y con el nodo principal, analizan el
+
+476
+00:23:27,758 --> 00:23:32,232
+estado de la red, y eligen el mejor nodo para cada dispositivo, teniendo
+
+477
+00:23:32,232 --> 00:23:36,471
+en cuenta la distancia, la potencia de la señal, la saturación y los
+
+478
+00:23:36,471 --> 00:23:38,120
+dispositivos conectados.
+
+479
+00:23:39,237 --> 00:23:40,235
+Sus ventajas:
+
+480
+00:23:40,235 --> 00:23:44,404
+más cobertura, gestión inteligente, una única red, mejor reparto de
+
+481
+00:23:44,404 --> 00:23:48,162
+dispositivos, posibilidad de ampliar y gestión centralizada.
+
+482
+00:23:48,162 --> 00:23:49,336
+Sus desventajas:
+
+483
+00:23:49,336 --> 00:23:53,739
+el precio, la colocación, las paredes gruesas, las interferencias y las
+
+484
+00:23:53,739 --> 00:23:55,501
+diferencias entre modelos.
+
+485
+00:23:56,631 --> 00:24:00,115
+Un repetidor recibe la señal del rúter y la vuelve a emitir.
+
+486
+00:24:00,115 --> 00:24:02,183
+Es más económico, pero más básico:
+
+487
+00:24:02,183 --> 00:24:06,320
+cada repetidor tiene su propia señal, no se comunican entre sí, y si uno
+
+488
+00:24:06,320 --> 00:24:08,170
+falla se crea una zona oscura.
+
+489
+00:24:09,310 --> 00:24:12,856
+Un PLC usa el cableado eléctrico para llevar la conexión a otra
+
+490
+00:24:12,856 --> 00:24:13,649
+habitación.
+
+491
+00:24:13,649 --> 00:24:17,459
+Puede ofrecer WiFi o puerto Ethernet, pero depende de la instalación
+
+492
+00:24:17,459 --> 00:24:19,840
+eléctrica y no forma una red inteligente.
+
+493
+00:24:20,992 --> 00:24:22,601
+Y la diferencia fundamental:
+
+494
+00:24:22,601 --> 00:24:26,472
+la mesh es la única de las tres en la que todos los dispositivos trabajan
+
+495
+00:24:26,472 --> 00:24:28,584
+juntos, como una sola red inteligente.
+
+496
+00:24:32,494 --> 00:24:35,138
+Y ahora, la parte de la clase que más gusta:
+
+497
+00:24:35,138 --> 00:24:36,130
+el test final.
+
+498
+00:24:36,130 --> 00:24:37,452
+Son cinco preguntas.
+
+499
+00:24:37,452 --> 00:24:41,694
+Después de cada una te daré unos segundos para pensar, y luego te diré la
+
+500
+00:24:41,694 --> 00:24:42,961
+respuesta correcta.
+
+501
+00:24:42,961 --> 00:24:43,787
+¡Prepárate!
+
+502
+00:24:46,504 --> 00:24:47,594
+Pregunta uno.
+
+503
+00:24:47,594 --> 00:24:52,338
+¿Qué sistema crea una única red formada por un nodo principal y varios
+
+504
+00:24:52,338 --> 00:24:54,902
+satélites que se comunican entre sí?
+
+505
+00:24:54,902 --> 00:24:56,504
+A, el repetidor WiFi.
+
+506
+00:24:56,504 --> 00:24:57,722
+B, la red mesh.
+
+507
+00:24:57,722 --> 00:24:58,620
+C, el PLC.
+
+508
+00:24:59,767 --> 00:25:01,463
+Tienes unos segundos para pensarlo.
+
+509
+00:25:08,471 --> 00:25:10,369
+La respuesta correcta es la B:
+
+510
+00:25:10,369 --> 00:25:11,262
+la red mesh.
+
+511
+00:25:11,262 --> 00:25:12,992
+Sus nodos forman una malla:
+
+512
+00:25:12,992 --> 00:25:16,396
+se comunican con el nodo principal y también entre ellos.
+
+513
+00:25:19,339 --> 00:25:20,388
+Pregunta dos.
+
+514
+00:25:20,388 --> 00:25:25,012
+En una casa con varios repetidores, si uno de ellos falla, ¿qué ocurre?
+
+515
+00:25:25,012 --> 00:25:28,772
+A, los otros repetidores cubren esa zona automáticamente.
+
+516
+00:25:28,772 --> 00:25:31,485
+B, se crea una zona oscura sin conexión.
+
+517
+00:25:31,485 --> 00:25:34,136
+C, la red se convierte en una red mesh.
+
+518
+00:25:35,270 --> 00:25:36,967
+Tienes unos segundos para pensarlo.
+
+519
+00:25:43,989 --> 00:25:45,912
+La respuesta correcta es la B.
+
+520
+00:25:45,912 --> 00:25:50,325
+Los repetidores no se comunican entre sí, así que, si uno falla, queda una
+
+521
+00:25:50,325 --> 00:25:53,775
+zona sin conexión y la red no intenta cubrirla con otros.
+
+522
+00:25:56,745 --> 00:25:57,801
+Pregunta tres.
+
+523
+00:25:57,801 --> 00:26:02,321
+¿Por dónde viaja la conexión entre los dos adaptadores de un sistema PLC?
+
+524
+00:26:02,321 --> 00:26:04,904
+A, por el cableado eléctrico de la casa.
+
+525
+00:26:04,904 --> 00:26:07,134
+B, por ondas de radio entre nodos.
+
+526
+00:26:07,134 --> 00:26:09,188
+C, por un cable de fibra nuevo.
+
+527
+00:26:10,284 --> 00:26:11,980
+Tienes unos segundos para pensarlo.
+
+528
+00:26:19,042 --> 00:26:21,021
+La respuesta correcta es la A.
+
+529
+00:26:21,021 --> 00:26:23,989
+PLC significa comunicación por línea eléctrica:
+
+530
+00:26:23,989 --> 00:26:27,248
+usa el cableado que ya existe dentro de las paredes.
+
+531
+00:26:30,150 --> 00:26:31,300
+Pregunta cuatro.
+
+532
+00:26:31,300 --> 00:26:35,270
+¿Qué comparten el nodo principal y los satélites de una red mesh?
+
+533
+00:26:35,270 --> 00:26:37,744
+A, el mismo SSID y la misma contraseña.
+
+534
+00:26:37,744 --> 00:26:40,160
+B, un nombre de red distinto cada uno.
+
+535
+00:26:40,160 --> 00:26:41,656
+C, ninguna contraseña.
+
+536
+00:26:42,772 --> 00:26:44,468
+Tienes unos segundos para pensarlo.
+
+537
+00:26:51,485 --> 00:26:53,261
+La respuesta correcta es la A.
+
+538
+00:26:53,261 --> 00:26:57,334
+Por eso tu móvil ve una única red en toda la casa, y no tienes que cambiar
+
+539
+00:26:57,334 --> 00:26:58,483
+de red al moverte.
+
+540
+00:27:01,409 --> 00:27:02,465
+Pregunta cinco.
+
+541
+00:27:02,465 --> 00:27:06,802
+¿Qué factores puede tener en cuenta una red mesh para elegir el mejor nodo
+
+542
+00:27:06,802 --> 00:27:08,137
+para un dispositivo?
+
+543
+00:27:08,137 --> 00:27:10,917
+A, el color de los nodos y la marca del móvil.
+
+544
+00:27:10,917 --> 00:27:15,253
+B, la distancia, la potencia de la señal, la saturación y los dispositivos
+
+545
+00:27:15,253 --> 00:27:16,087
+conectados.
+
+546
+00:27:16,087 --> 00:27:18,645
+C, la hora del día y la tarifa contratada.
+
+547
+00:27:19,757 --> 00:27:21,454
+Tienes unos segundos para pensarlo.
+
+548
+00:27:28,482 --> 00:27:30,370
+La respuesta correcta es la B.
+
+549
+00:27:30,370 --> 00:27:34,425
+La red analiza el estado de cada nodo, y elige el que ofrece la mejor
+
+550
+00:27:34,425 --> 00:27:36,368
+conexión para cada dispositivo.
+
+551
+00:27:39,518 --> 00:27:42,466
+Si has acertado las cinco preguntas, enhorabuena:
+
+552
+00:27:42,466 --> 00:27:46,694
+ya sabes qué es una red mesh, cómo funciona y en qué se diferencia de un
+
+553
+00:27:46,694 --> 00:27:48,140
+repetidor y de un PLC.
+
+554
+00:27:48,140 --> 00:27:50,476
+Y si has fallado alguna, no pasa nada:
+
+555
+00:27:50,476 --> 00:27:53,758
+puedes volver a ver la parte que quieras de esta clase.
+
+556
+00:27:54,965 --> 00:27:57,113
+Recuerda las tres ideas básicas.
+
+557
+00:27:57,113 --> 00:27:59,857
+La mesh forma una red única e inteligente.
+
+558
+00:27:59,857 --> 00:28:03,914
+El repetidor amplifica la señal, pero cada uno va por su cuenta.
+
+559
+00:28:03,914 --> 00:28:08,031
+Y el PLC usa el cableado eléctrico para llevar la conexión a otra
+
+560
+00:28:08,031 --> 00:28:08,925
+habitación.
+
+561
+00:28:10,000 --> 00:28:13,410
+Esta lección se ha basado en un artículo de Xataka Basics.
+
+562
+00:28:13,410 --> 00:28:15,335
+Muchas gracias por tu atención.
+
+563
+00:28:15,335 --> 00:28:18,635
+Soy el profesor Marcos, y nos vemos en la próxima clase.
+
+564
+00:28:18,635 --> 00:28:19,625
+¡Hasta pronto!

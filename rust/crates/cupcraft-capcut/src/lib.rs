@@ -1045,8 +1045,43 @@ pub fn effect_id(name: &str) -> Option<&'static str> {
         .map(|(_, id)| *id)
 }
 
-/// Traduce el nombre de una transición de CapCut al tipo equivalente de cupcraft.
+/// Ids de la biblioteca de transiciones (`gl-<nombre>`), uno por línea.
+const LIBRARY_TRANSITIONS: &str = include_str!("transition_ids.txt");
+
+/// Transición de la biblioteca que se llama igual que la de CapCut, si la hay.
+fn library_transition(name: &str) -> Option<&'static str> {
+    let mut slug = String::from("gl");
+    let mut gap = true;
+    for c in name.to_lowercase().chars() {
+        let c = match c {
+            'á' | 'à' | 'ä' => 'a',
+            'é' | 'è' | 'ë' => 'e',
+            'í' | 'ì' | 'ï' => 'i',
+            'ó' | 'ò' | 'ö' => 'o',
+            'ú' | 'ù' | 'ü' => 'u',
+            'ñ' => 'n',
+            'ç' => 'c',
+            c => c,
+        };
+        if c.is_ascii_alphanumeric() {
+            if gap {
+                slug.push('-');
+            }
+            slug.push(c);
+            gap = false;
+        } else {
+            gap = true;
+        }
+    }
+    LIBRARY_TRANSITIONS.lines().find(|id| *id == slug)
+}
+
+/// Traduce el nombre de una transición de CapCut al tipo equivalente de cupcraft:
+/// la del mismo nombre si está en la biblioteca; si no, la más parecida.
 pub fn transition_kind(name: &str) -> &'static str {
+    if let Some(id) = library_transition(name) {
+        return id;
+    }
     let n = name.to_lowercase();
     let has = |keys: &[&str]| keys.iter().any(|k| n.contains(k));
     let dir = |l: &'static str, r: &'static str, u: &'static str, d: &'static str| -> &'static str {
@@ -1545,7 +1580,7 @@ mod tests {
         assert!((clip["animOutDur"].as_f64().unwrap() - 0.7).abs() < 1e-9);
         let mut clips = vec![std::mem::take(&mut clip), json!({"id":"B"})];
         apply_transitions(&mut clips);
-        assert_eq!(clips[1]["transition"], "slide-right");
+        assert_eq!(clips[1]["transition"], "gl-deslizar-a-la-derecha");
         assert!((clips[1]["transitionDuration"].as_f64().unwrap() - 0.4).abs() < 1e-9);
         assert!(clips[0].get("_transOut").is_none());
     }
@@ -1589,7 +1624,8 @@ mod tests {
         assert_eq!(clip["effect"], "sty_glow");
         assert_eq!(clip["mask"]["shape"], "rounded");
         assert!((clip["mask"]["scale"].as_f64().unwrap() - 0.5).abs() < 1e-9);
-        assert_eq!(transition_kind("Abrir"), "barn");
+        assert_eq!(transition_kind("Abrir"), "gl-abrir");
+        assert_eq!(transition_kind("Aluvión de confeti"), "gl-aluvion-de-confeti");
         assert_eq!(transition_kind("Empujar a la izquierda"), "push-left");
         assert!(effect_id("Disolución de corazón").is_none());
     }

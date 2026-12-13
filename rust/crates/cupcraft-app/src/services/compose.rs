@@ -30,6 +30,19 @@ pub fn rank(kind: ClipKind) -> i32 {
     }
 }
 
+/// Grupo de apilado de un clip según su pista: lo que está en una pista de texto
+/// va siempre delante; el resto se ordena por la posición de la pista (la de
+/// arriba se pinta encima), así un sticker en una pista inferior queda detrás.
+pub fn layer_group(kind: ClipKind, track_type: TrackType) -> i32 {
+    match kind {
+        ClipKind::Effect => 4,
+        ClipKind::Audio => -1,
+        ClipKind::Text => 3,
+        _ if track_type == TrackType::Text => 3,
+        _ => 1,
+    }
+}
+
 // ── Fotogramas clave (`keyframes.js`: `keyframeValue`/`transformAt`) ──
 /// Valor de una propiedad en el instante `time` (tiempo absoluto del proyecto),
 /// interpolando linealmente sus fotogramas clave. `fallback` si no tiene.
@@ -116,7 +129,7 @@ pub fn clip_alpha(clip: &Clip, local: f64) -> f32 {
 
 /// Capas activas en `t`, ordenadas para pintar.
 pub fn active_layers(project: &Project, t: f64) -> Vec<(&Clip, f64)> {
-    let mut out = Vec::new();
+    let mut out: Vec<(&Clip, f64, i32)> = Vec::new();
     // La pista de arriba de la línea de tiempo se pinta encima (como en CapCut).
     for track in project.tracks.iter().rev() {
         if track.hidden {
@@ -124,12 +137,13 @@ pub fn active_layers(project: &Project, t: f64) -> Vec<(&Clip, f64)> {
         }
         for clip in &track.clips {
             if t >= clip.start - 0.0001 && t < clip.start + clip.duration {
-                out.push((clip, (t - clip.start).max(0.0)));
+                out.push((clip, (t - clip.start).max(0.0), layer_group(clip.kind, track.kind)));
             }
         }
     }
-    out.sort_by_key(|(c, _)| rank(c.kind));
-    out
+    // Orden estable: dentro de cada grupo se mantiene el orden de pistas.
+    out.sort_by_key(|(_, _, g)| *g);
+    out.into_iter().map(|(c, l, _)| (c, l)).collect()
 }
 
 /// Tamaño del lienzo para una proporción y una altura base.
@@ -478,7 +492,7 @@ fn box_blur_region(buf: &mut [u8], w: usize, _h: usize, z: Zone) {
 /// Desenfoque gaussiano separable sobre un búfer RGBA de 8 bits (4 canales).
 /// Aproxima el `blur(σpx)` de `ctx.filter` del original. Opera igual sobre los
 /// cuatro canales, así vale tanto para RGBA directo como premultiplicado.
-fn gaussian_blur(buf: &mut [u8], w: usize, h: usize, sigma: f32) {
+pub(super) fn gaussian_blur(buf: &mut [u8], w: usize, h: usize, sigma: f32) {
     if sigma < 0.05 || w < 2 || h < 2 {
         return;
     }
@@ -4071,6 +4085,8 @@ pub struct Compositor {
     // inicializa la GPU en exportaciones sin filtros GL). `None` = reserva CPU.
     gpu: Option<super::gpu::GpuCtx>,
     gpu_tried: bool,
+    // Biblioteca de transiciones `gl-…` (shaders), creada al usar la primera.
+    trans_gl: Option<super::trans_gl::TransGl>,
 }
 
 impl Compositor {
@@ -4089,6 +4105,7 @@ impl Compositor {
             matte_bg: HashMap::new(),
             gpu: None,
             gpu_tried: false,
+            trans_gl: None,
         }
     }
 
@@ -4244,7 +4261,10 @@ impl Compositor {
         }
         if !early.is_empty() {
             layers.extend(early);
-            layers.sort_by_key(|(c, _)| rank(c.kind));
+            layers.sort_by_key(|(c, _)| {
+                let tt = project.find_clip(&c.id).map(|(tr, _)| tr.kind).unwrap_or(TrackType::Video);
+                layer_group(c.kind, tt)
+            });
         }
         // Destello blanco de transición (`renderFrame`): se pinta DETRÁS de las
         // capas, por lo que va antes del bucle.
@@ -4263,6 +4283,10 @@ impl Compositor {
             // dibuja debajo, a su último fotograma, sin fundidos ni transición;
             // los `push` lo desplazan (`transitionPreviousOffset`).
             if let Some(anim) = transition_state(&clip, local) {
+                if super::trans_gl::is_gl(&anim.kind) && clip.kind != ClipKind::Effect {
+                    self.draw_gl_transition(&mut canvas, project, clip, local, t, alpha, &anim);
+                    continue;
+                }
                 if !fade_kind(&anim.kind) {
                     if let Some(prev) = previous_clip_on_track(project, &clip) {
                         let prev = prev.clone();
@@ -4295,6 +4319,35 @@ impl Compositor {
         }
         // Lienzo opaco: premultiplicado == sin premultiplicar.
         canvas.take()
+    }
+
+    /// ¿El shader de la transición `id` ya se compiló bien? (pruebas)
+    #[cfg(test)]
+    pub fn gl_transition_ready(&self, id: &str) -> bool {
+        self.trans_gl.as_ref().is_some_and(|t| t.ready(id))
+    }
+
+    /// Transición de la biblioteca (`gl-…`): el clip anterior y el entrante se
+    /// dibujan cada uno en su propio lienzo transparente y el shader los mezcla;
+    /// el resultado se compone sobre lo que haya debajo (otras pistas).
+    #[allow(clippy::too_many_arguments)]
+    fn draw_gl_transition(&mut self, canvas: &mut Pixmap, project: &Project, clip: Clip, local: f64, t: f64, alpha: f32, anim: &Anim) {
+        let (w, h) = (self.w as f32, self.h as f32);
+        let (Some(mut a), Some(mut b)) = (Pixmap::new(self.w, self.h), Pixmap::new(self.w, self.h)) else { return };
+        if let Some(prev) = previous_clip_on_track(project, &clip).cloned() {
+            // Antes del corte el saliente sigue en movimiento; después, su último fotograma.
+            let last = (prev.duration - 0.001).max(0.0);
+            let plocal = if local < 0.0 { (t - prev.start).clamp(0.0, last) } else { last };
+            let palpha = kf_value(&prev, "opacity", prev.start + plocal, 1.0).clamp(0.0, 1.0) as f32;
+            self.draw_clip_layer(&mut a, prev, plocal, w, h, palpha, false, (0.0, 0.0));
+        }
+        self.draw_clip_layer(&mut b, clip, local, w, h, alpha, false, (0.0, 0.0));
+        let mixed = self.gpu.as_ref().and_then(|g| {
+            self.trans_gl.get_or_insert_with(|| super::trans_gl::TransGl::new(g)).render(g, &anim.kind, &a, &b, anim.p)
+        });
+        if let Some(out) = mixed.or_else(|| super::trans_gl::crossfade(&a, &b, anim.p)) {
+            canvas.draw_pixmap(0, 0, out.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+        }
     }
 
     /// Dibuja una capa (medio/texto/sticker) en el lienzo. Es el cuerpo del bucle

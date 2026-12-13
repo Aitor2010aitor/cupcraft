@@ -71,7 +71,7 @@ fn init() -> Option<State> {
     project.ratio = "16:9".into();
     let video = project.tracks.iter_mut().find(|t| t.id == "track_video")?;
     video.clips.push(clip("A", "pvA", 0.0, CUT, json!({}))?);
-    video.clips.push(clip("B", "pvB", CUT, 4.0, json!({}))?);
+    video.clips.push(clip("B", "pvB", CUT, 6.0, json!({}))?);
     Some(State { comp: Compositor::new(W, H, paths, dims), project, tex: None })
 }
 
@@ -86,7 +86,7 @@ pub fn frame(ctx: &egui::Context, kind: &str, dur: f64) -> Option<egui::TextureI
     STATE.with(|cell| {
     let mut slot = cell.borrow_mut();
     let st = slot.get_or_insert_with(init).as_mut()?;
-    let dur = dur.clamp(0.2, 2.4);
+    let dur = dur.clamp(0.2, 3.0);
     let (fi, fo) = crate::panels::transition_fades(kind);
     if let Some(b) = st.project.find_clip_mut("B") {
         b.extra.insert("transition".into(), json!(kind));
@@ -182,6 +182,72 @@ mod tests {
         }
         assert!(quietos.is_empty(), "sin cambio visible: {quietos:?}");
         assert!(!crate::panels::LAYER_FX_CATS.contains(&"Movimiento"), "Movimiento va en Animación del clip");
+    }
+
+    /// Las 479 de la biblioteca, por el mismo camino que visor y exportación:
+    /// empiezan en A, acaban en B, a mitad no son ni una ni otra ni un color
+    /// plano, y ninguna cae en la reserva de CPU.
+    #[test]
+    fn la_biblioteca_de_transiciones_funciona_entera() {
+        use crate::services::{gpu::GpuCtx, trans_gl};
+        let all = trans_gl::all();
+        assert_eq!(all.len(), 479);
+        let mut ids = std::collections::HashSet::new();
+        assert!(crate::panels::all_transitions().iter().all(|(i, _, _)| ids.insert(*i)), "ids repetidos");
+        // El importador de CapCut conoce todas por su nombre.
+        assert!(all.iter().all(|t| cupcraft_capcut::transition_kind(&t.label) == t.id), "importador sin alguna transición");
+        if GpuCtx::new().is_none() {
+            eprintln!("sin GPU: solo se comprueba el catálogo");
+            return;
+        }
+        let mut st = init().expect("mini proyecto");
+        let dist = |a: &[u8], b: &[u8]| a.iter().zip(b).map(|(x, y)| x.abs_diff(*y) as f64).sum::<f64>() / a.len() as f64;
+        let a = st.comp.frame(&st.project, CUT - 0.2);
+        let b = st.comp.frame(&st.project, CUT + 5.0);
+        let sheet = std::env::var("CUPCRAFT_SHEET").ok();
+        let cols = 24u32;
+        let (tw, th) = (W / 2, H / 2);
+        let mut img = image::RgbaImage::new(cols * tw, (all.len() as u32 * 2).div_ceil(cols) * th);
+        let (mut bad, mut times) = (vec![], vec![]);
+        for (i, t) in all.iter().enumerate() {
+            let c = st.project.find_clip_mut("B").unwrap();
+            c.extra.insert("transition".into(), json!(t.id));
+            c.extra.insert("transitionDuration".into(), json!(1.0));
+            let t0 = std::time::Instant::now();
+            let start = st.comp.frame(&st.project, CUT);
+            times.push((t0.elapsed().as_secs_f64() * 1000.0, t.id.as_str()));
+            let end = st.comp.frame(&st.project, CUT + 1.0);
+            let mids: Vec<Vec<u8>> = [0.35, 0.6].iter().map(|o| st.comp.frame(&st.project, CUT + o)).collect();
+            if dist(&start, &a) > 2.5 {
+                bad.push(format!("{} no empieza en A ({:.1})", t.id, dist(&start, &a)));
+            }
+            if dist(&end, &b) > 2.5 {
+                bad.push(format!("{} no acaba en B ({:.1})", t.id, dist(&end, &b)));
+            }
+            if mids.iter().all(|m| dist(m, &a) < 0.5 || dist(m, &b) < 0.5) {
+                bad.push(format!("{} no se ve a mitad", t.id));
+            }
+            if !st.comp.gl_transition_ready(&t.id) {
+                bad.push(format!("{} no compila", t.id));
+            }
+            for (k, m) in mids.iter().enumerate() {
+                let n = i as u32 * 2 + k as u32;
+                let f = image::RgbaImage::from_raw(W, H, m.clone()).unwrap();
+                let f = image::imageops::thumbnail(&f, tw, th);
+                image::imageops::replace(&mut img, &f, (n % cols * tw) as i64, (n / cols * th) as i64);
+            }
+        }
+        times.sort_by(|a, b| b.0.total_cmp(&a.0));
+        eprintln!(
+            "primer fotograma: media {:.1} ms, p50 {:.1}, peores {:?}",
+            times.iter().map(|t| t.0).sum::<f64>() / times.len() as f64,
+            times[times.len() / 2].0,
+            &times[..8]
+        );
+        if let Some(p) = sheet {
+            img.save(p).unwrap();
+        }
+        assert!(bad.is_empty(), "{} fallos: {bad:#?}", bad.len());
     }
 
     #[test]

@@ -1032,7 +1032,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
             }
             Row::Transitions => {
                 for (id, tid, start, d, locked) in &trans_entries {
-                    let label = crate::panels::TRANSITIONS.iter().find(|(i, _, _)| i == tid).map(|(_, l, _)| *l).unwrap_or(tid.as_str());
+                    let label = crate::panels::transition_label(tid).unwrap_or(tid.as_str());
                     let r = Rect::from_min_size(Pos2::new(time_x(*start), y + 5.0), Vec2::new((*d as f32 * px).max(46.0), ROW_H - 12.0));
                     if r.right() < lane.left() || r.left() > lane.right() {
                         continue;

@@ -1,4 +1,6 @@
-## What's new in v0.4.12.12
+## What's new in v0.4.12.21
 
-- **Fixed: no admin prompt when installing the captions engine on Linux** ([#7](https://github.com/Aitor2010aitor/cupcraft/issues/7)): the build only asked for administrator rights when cmake, make or g++ were missing, so a missing C compiler made cmake fail with no prompt. Now the C compiler is checked too, and if cmake still fails cupcraft asks for administrator rights, installs/repairs the build tools and retries. Fedora (dnf), Arch (pacman) and openSUSE (zypper) are supported besides Debian/Ubuntu, and the error message now shows cmake's real error.
-- **Fixed: an image "duplicated" when moved on a clip with a single keyframe**: moving it at another moment created a second keyframe, so it slid from one place to the other. With only one keyframe, moving the layer now edits that keyframe.
+- **479 new transitions**: the Transitions panel now has a large library of original GPU transitions, sorted into new categories. Hover over any of them to see it animated before applying it, and search by name or by category.
+- **Transition duration**: each new transition comes with its own recommended duration, the slider now goes up to 3 seconds, and moving it changes the transition already applied to the selected clip.
+- **Better CapCut import**: transitions in imported drafts are now matched by name with their cupcraft equivalent; before, many ended up as a similar but different one.
+- **Layer order follows the tracks**: the track that is higher on the timeline is drawn in front, so a sticker placed on a track below the video stays behind it. Text always stays on top. If an older project relied on stickers always being in front, move them to a higher track.

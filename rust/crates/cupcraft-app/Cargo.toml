@@ -27,7 +27,7 @@ rayon = "1.12"
 # Compositing en GPU (Fase B): `wgpu` headless para ejecutar los shaders de
 # textura por cómputo. Mismo backend que ya usa eframe; sin privilegios de admin.
 # Hay reserva en CPU (rayon) si no hay adaptador GPU disponible.
-wgpu = "30"
+wgpu = { version = "30", features = ["glsl"] }
 pollster = "0.4"
 bytemuck = { version = "1", features = ["derive"] }
 # Matting IA (recorte de fondo): inferencia ONNX en Rust puro, sin biblioteca

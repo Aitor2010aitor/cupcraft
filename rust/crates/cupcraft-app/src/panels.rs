@@ -55,6 +55,35 @@ pub const CAPCUT_FX: &[(&str, &str, &str)] = &[
 
 pub const TRANSITION_CATS: &[&str] = &["Todos", "Básicas", "Movimiento", "Zoom", "Cortinilla", "Estilizada", "Impacto", "Elementos", "Tendencia", "Distorsión", "Luz", "Formas", "Drift"];
 
+/// Todas las transiciones del panel: las de siempre más la biblioteca de
+/// shaders (`services::trans_gl`).
+pub fn all_transitions() -> &'static [(&'static str, &'static str, &'static str)] {
+    static ALL: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        let gl = crate::services::trans_gl::all();
+        TRANSITIONS.iter().copied().chain(gl.iter().map(|t| (t.id.as_str(), t.label.as_str(), t.category.as_str()))).collect()
+    })
+}
+
+/// Categorías del panel: las fijas y, detrás, las que aporta la biblioteca.
+fn transition_cats() -> &'static [&'static str] {
+    static CATS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    CATS.get_or_init(|| {
+        let mut cats = TRANSITION_CATS.to_vec();
+        for (_, _, c) in all_transitions() {
+            if !cats.contains(c) {
+                cats.push(c);
+            }
+        }
+        cats
+    })
+}
+
+/// Nombre visible de una transición por su id.
+pub fn transition_label(id: &str) -> Option<&'static str> {
+    all_transitions().iter().find(|(i, _, _)| *i == id).map(|(_, l, _)| *l)
+}
+
 /// (id, etiqueta, categoría) — idéntico a `TRANSITIONS` de `src/filtros/library.js`.
 pub const TRANSITIONS: &[(&str, &str, &str)] = &[
     ("fade", "Fundido", "Básicas"),
@@ -273,6 +302,10 @@ pub fn secondary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
 pub(crate) fn card(ui: &mut egui::Ui, w: f32, h: f32, label: &str, active: bool) -> (Rect, egui::Response) {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h + 18.0), Sense::click());
     let img = Rect::from_min_size(rect.min, Vec2::new(w, h));
+    // Fuera de la vista no se maqueta el texto (hay rejillas de cientos de tarjetas).
+    if !ui.is_rect_visible(rect) {
+        return (img, resp);
+    }
     let p = ui.painter();
     p.rect_filled(img, 6.0, theme::PANEL3);
     if active {
@@ -1670,6 +1703,15 @@ pub(crate) fn transition_patch(clip: &cupcraft_core::Clip, tid: &str, d: f64) ->
     patch
 }
 
+/// Duración al elegir `id`: las de la biblioteca traen la suya (un latigazo es
+/// corto, una caída de confeti larga); si ya está puesta manda el deslizador.
+fn pick_duration(id: &str, current: &str, slider: f64) -> f64 {
+    match crate::services::trans_gl::find(id) {
+        Some(t) if id != current => t.duration,
+        _ => slider,
+    }
+}
+
 /// Última transición elegida (para «Aplicar a todos» sin clip seleccionado).
 static LAST_TRANSITION: Mutex<String> = Mutex::new(String::new());
 
@@ -1677,16 +1719,18 @@ fn transitions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     search_box(ui, &mut app.transition_search, "Buscar transiciones");
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
-        for c in TRANSITION_CATS {
+        for c in transition_cats() {
             if chip(ui, c, app.transition_category == *c).clicked() {
                 app.transition_category = c.to_string();
             }
         }
     });
     ui.add_space(4.0);
+    let mut dur_changed = false;
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(crate::i18n::tr("Duración")).color(theme::MUTED));
-        ui.add(egui::Slider::new(&mut app.transition_duration, 0.3..=2.0).step_by(0.1).suffix(" s"));
+        let r = ui.add(egui::Slider::new(&mut app.transition_duration, 0.3..=3.0).step_by(0.1).suffix(" s"));
+        dur_changed = r.drag_stopped() || (r.changed() && !r.dragged());
     });
     let sel = selected_clip(app);
     let current = sel
@@ -1702,14 +1746,26 @@ fn transitions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         },
     );
     ui.add_space(4.0);
-    let q = app.transition_search.to_lowercase();
-    let list: Vec<&(&str, &str, &str)> = TRANSITIONS
+    // Mover la duración con una transición puesta la cambia en el propio clip.
+    if let (true, Some((cid, _))) = (dur_changed && !current.is_empty() && current != "none", &sel) {
+        let d = app.transition_duration as f64;
+        app.mutate_project(|p| {
+            if let Some(patch) = p.find_clip(cid).map(|(_, c)| transition_patch(c, &current, d)) {
+                p.update_clip(cid, patch);
+            }
+        });
+    }
+    let q = app.transition_search.trim().to_lowercase();
+    let list: Vec<&(&str, &str, &str)> = all_transitions()
         .iter()
-        .filter(|(_, l, c)| if q.is_empty() { app.transition_category == "Todos" || *c == app.transition_category } else { l.to_lowercase().contains(&q) })
+        .filter(|(_, l, c)| if q.is_empty() { app.transition_category == "Todos" || *c == app.transition_category } else { l.to_lowercase().contains(&q) || c.to_lowercase().contains(&q) })
         .collect();
     let mut pick = None;
     grid(ui, &list, 80.0, |ui, (id, label, _), w| {
         let (img, resp) = card(ui, w, w * 0.62, label, current == *id);
+        if !ui.is_rect_visible(img) {
+            return;
+        }
         let p = ui.painter_at(img);
         // Miniatura: dos bloques que se cruzan.
         let half = Rect::from_min_max(img.min, egui::pos2(img.center().x, img.max.y));
@@ -1719,7 +1775,7 @@ fn transitions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         icons::paint(&p, "transition", img.center(), 16.0, Color32::WHITE);
         // Al pasar el cursor: la transición real animada en la propia tarjeta.
         if resp.hovered() {
-            if let Some(tex) = crate::trans_preview::frame(ui.ctx(), id, app.transition_duration as f64) {
+            if let Some(tex) = crate::trans_preview::frame(ui.ctx(), id, pick_duration(id, &current, app.transition_duration as f64)) {
                 let r = img.shrink(1.0);
                 p.rect_filled(r, 4.0, Color32::BLACK);
                 let fit = (r.width() / 16.0).min(r.height() / 9.0);
@@ -1739,7 +1795,8 @@ fn transitions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     if let Some((tid, label)) = pick {
         match sel {
             Some((cid, _)) => {
-                let d = app.transition_duration as f64;
+                let d = pick_duration(&tid, &current, app.transition_duration as f64);
+                app.transition_duration = d as _;
                 app.mutate_project(|p| {
                     if let Some(patch) = p.find_clip(&cid).map(|(_, c)| transition_patch(c, &tid, d)) {
                         p.update_clip(&cid, patch);
@@ -1759,7 +1816,7 @@ fn transitions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     };
     if !all_tid.is_empty() {
         ui.add_space(6.0);
-        let label = TRANSITIONS.iter().find(|(i, _, _)| *i == all_tid).map(|(_, l, _)| *l).unwrap_or("");
+        let label = transition_label(&all_tid).unwrap_or("");
         if primary_button(ui, &format!("Aplicar a todos · {label}")).clicked() {
             let d = app.transition_duration as f64;
             let tid = all_tid.clone();

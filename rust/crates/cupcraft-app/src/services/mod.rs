@@ -20,6 +20,7 @@ pub mod gpu;
 pub mod matte;
 pub mod media;
 pub mod raster;
+pub mod trans_gl;
 pub mod updater;
 pub mod video;
 pub mod voices;

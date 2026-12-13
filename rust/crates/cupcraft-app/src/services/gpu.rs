@@ -102,8 +102,8 @@ struct Pool {
 /// dos pipelines y los búferes de datos (Paso B3): quedan residentes en la GPU y
 /// solo se recrean si un clip mayor necesita más capacidad.
 pub struct GpuCtx {
-    device: wgpu::Device,
-    queue: wgpu::Queue,
+    pub(super) device: wgpu::Device,
+    pub(super) queue: wgpu::Queue,
     tex_pipeline: wgpu::ComputePipeline,
     tex_layout: wgpu::BindGroupLayout,
     col_pipeline: wgpu::ComputePipeline,
@@ -390,7 +390,7 @@ impl GpuCtx {
 
     /// Mapea los primeros `bytes` del búfer de lectura (residente, puede ser mayor
     /// que el fotograma actual) y copia en `out`. `false` si falla.
-    fn finish_readback(&self, readback: &wgpu::Buffer, bytes: u64, out: &mut [u8]) -> bool {
+    pub(super) fn finish_readback(&self, readback: &wgpu::Buffer, bytes: u64, out: &mut [u8]) -> bool {
         let slice = readback.slice(..bytes);
         let (tx, rx) = std::sync::mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |res| {

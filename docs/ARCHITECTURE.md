@@ -40,4 +40,4 @@ rust/crates/
 
 ## Data folders
 
-`%LOCALAPPDATA%\openCUP` (Windows), `~/Library/Application Support/openCUP` (macOS) or `~/.local/share/openCUP` (Linux).
+`%LOCALAPPDATA%\cupcraft` (Windows), `~/Library/Application Support/cupcraft` (macOS) or `~/.local/share/cupcraft` (Linux).

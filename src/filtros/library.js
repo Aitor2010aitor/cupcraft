@@ -1,4 +1,5 @@
 /* Catálogo local de efectos, stickers, transiciones, subtítulos y avatares. */
+import { GL_TRANSITIONS } from './transitions-data.js';
 
 /* Crea una ficha de efecto. `css` se aplica al clip, el resto lo interpreta
    el motor procedural de renderer.js (partículas, marcos, luz y movimiento). */
@@ -411,9 +412,61 @@ export const TRANSITIONS = [
   { id: 'drift-bubbles', label: 'Bubbling Dissolve', category: 'Drift', className: 'tr-drift-bubbles' },
   { id: 'drift-vhs', label: 'VHS Scanline', category: 'Drift', className: 'tr-drift-vhs' },
   { id: 'drift-swirl', label: 'Cross Zoom Swirl', category: 'Drift', className: 'tr-drift-swirl' },
+
+  /* Esquinas, geometría y cortes (al estilo de FFmpeg xfade / gl-transitions) */
+  { id: 'wipe-tl', label: 'Esquina ↖', category: 'Esquinas', className: 'tr-wipetl' },
+  { id: 'wipe-tr', label: 'Esquina ↗', category: 'Esquinas', className: 'tr-wipetr' },
+  { id: 'wipe-bl', label: 'Esquina ↙', category: 'Esquinas', className: 'tr-wipebl' },
+  { id: 'wipe-br', label: 'Esquina ↘', category: 'Esquinas', className: 'tr-wipebr' },
+
+  { id: 'iris-close', label: 'Iris cerrado', category: 'Cortinilla', className: 'tr-irisclose' },
+  { id: 'curtain-v', label: 'Cortina vertical', category: 'Cortinilla', className: 'tr-curtainv' },
+  { id: 'doors-v', label: 'Puertas verticales', category: 'Cortinilla', className: 'tr-doorsv' },
+  { id: 'slices-h', label: 'Tiras verticales', category: 'Cortinilla', className: 'tr-slicesh' },
+  { id: 'slices-v', label: 'Tiras horizontales', category: 'Cortinilla', className: 'tr-slicesv' },
+  { id: 'checker', label: 'Tablero', category: 'Cortinilla', className: 'tr-checker' },
+  { id: 'zigzag', label: 'Zigzag', category: 'Cortinilla', className: 'tr-zigzag' },
+  { id: 'wave', label: 'Ola', category: 'Cortinilla', className: 'tr-wave' },
+  { id: 'fan', label: 'Abanico', category: 'Cortinilla', className: 'tr-fan' },
+
+  { id: 'diamond', label: 'Diamante', category: 'Formas', className: 'tr-diamond' },
+  { id: 'plus', label: 'Cruz', category: 'Formas', className: 'tr-plus' },
+  { id: 'rect-iris', label: 'Rectángulo', category: 'Formas', className: 'tr-rectiris' },
+  { id: 'triangle-iris', label: 'Triángulo', category: 'Formas', className: 'tr-triangleiris' },
+
+  { id: 'squeeze-h', label: 'Comprimir ↕', category: 'Zoom', className: 'tr-squeezeh' },
+  { id: 'squeeze-v', label: 'Comprimir ↔', category: 'Zoom', className: 'tr-squeezev' },
+  { id: 'elastic-in', label: 'Elástico', category: 'Zoom', className: 'tr-elastic' },
+
+  { id: 'door', label: 'Abrir puerta', category: 'Movimiento', className: 'tr-door' },
+  { id: 'pendulum', label: 'Péndulo', category: 'Movimiento', className: 'tr-pendulum' },
+  { id: 'drop-bounce', label: 'Caída con rebote', category: 'Movimiento', className: 'tr-dropbounce' },
+  { id: 'roll-in', label: 'Rodar', category: 'Movimiento', className: 'tr-rollin' },
+  { id: 'skew-slide', label: 'Deslizar inclinado', category: 'Movimiento', className: 'tr-skewslide' },
+
+  { id: 'gray', label: 'Fundido a gris', category: 'Básicas', className: 'tr-gray' },
+  { id: 'sunset', label: 'Atardecer', category: 'Básicas', className: 'tr-sunset' },
+
+  /* Volteos, cubo, cuadrículas, luz y partículas (inspiradas en lo más repetido del catálogo de CapCut) */
+  { id: 'flip-x', label: 'Volteo ↔', category: 'Volteo y cubo', className: 'tr-flipx' },
+  { id: 'flip-y', label: 'Volteo ↕', category: 'Volteo y cubo', className: 'tr-flipy' },
+  { id: 'cube-left', label: 'Cubo ←', category: 'Volteo y cubo', className: 'tr-cubeleft' },
+  { id: 'cube-right', label: 'Cubo →', category: 'Volteo y cubo', className: 'tr-cuberight' },
+  { id: 'grid', label: 'Cuadrícula', category: 'Cortinilla', className: 'tr-grid' },
+  { id: 'puzzle', label: 'Rompecabezas', category: 'Cortinilla', className: 'tr-puzzle' },
+  { id: 'hex-iris', label: 'Obturador', category: 'Formas', className: 'tr-hexiris' },
+  { id: 'scan', label: 'Escaneo', category: 'Luz', className: 'tr-scan' },
+  { id: 'glow', label: 'Brillo', category: 'Luz', className: 'tr-glow' },
+  { id: 'snow', label: 'Nieve', category: 'Partículas', className: 'tr-snow' },
+  { id: 'dust', label: 'Polvo', category: 'Partículas', className: 'tr-dust' },
+  { id: 'blink', label: 'Parpadeo', category: 'Estilizada', className: 'tr-blink' },
+  { id: 'negative', label: 'Negativo', category: 'Estilizada', className: 'tr-negative' },
+  ...GL_TRANSITIONS,
 ];
 
 export const TRANSITION_IDS = TRANSITIONS.map((item) => item.id);
+
+export const transitionDuration = (id) => TRANSITIONS.find((item) => item.id === id)?.duration || 0.6;
 
 /* Presets de ajuste originales de cupcraft. Cada uno fija valores de
    brillo/contraste/saturación/gris/sepia/tono sobre el clip seleccionado. */

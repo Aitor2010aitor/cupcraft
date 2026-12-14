@@ -209,13 +209,15 @@ Get the latest build from the [**Releases page**](https://github.com/Aitor2010ai
 |---|---|---|
 | Windows (x64) | `cupcraft-setup-windows-x86_64.exe` | Installer, no administrator rights needed. |
 | Windows (x64) | `cupcraft-windows-x86_64.exe` | Portable executable. |
-| macOS (Apple Silicon) | `cupcraft-macos-aarch64.tar.gz` | |
-| macOS (Intel) | `cupcraft-macos-x86_64.tar.gz` | |
+| macOS (Apple Silicon) | `cupcraft-macos-aarch64.dmg` | Installer with FFmpeg bundled. |
+| macOS (Apple Silicon) | `cupcraft-macos-aarch64.tar.gz` | Portable, without FFmpeg. |
+| macOS (Intel) | `cupcraft-macos-x86_64.dmg` | Installer with FFmpeg bundled. |
+| macOS (Intel) | `cupcraft-macos-x86_64.tar.gz` | Portable, without FFmpeg. |
 | Linux (x64) | `cupcraft-linux-x86_64.deb` | Installer for Debian / Ubuntu / Linux Mint (double-click, or `sudo apt install ./cupcraft-linux-x86_64.deb`). Adds cupcraft to the app menu. |
 | Linux (x64) | `cupcraft-linux-x86_64.tar.gz` | Portable: extract and run `./cupcraft`. |
 
 > [!WARNING]
-> The macOS and Linux builds are **experimental**. Some tools (Piper voices and CapCut draft import) still rely on Windows components and are not available there yet.
+> macOS and Linux builds are **experimental**. CapCut drafts are only detected automatically on Windows.
 
 > [!IMPORTANT]
 > The binaries are not code-signed yet. On Windows, SmartScreen may show a warning (**More info → Run anyway**). On macOS, remove the quarantine flag once:

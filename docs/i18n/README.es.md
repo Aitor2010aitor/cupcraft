@@ -31,7 +31,8 @@ cupcraft es un editor de vídeo de escritorio inspirado en el flujo de trabajo y
 
 - **Línea de tiempo multipista** — vídeo, audio, texto, stickers, efectos y filtros. Dividir, recortar, duplicar, imán, fotogramas clave y 80 pasos de deshacer/rehacer.
 - **Composición en GPU** — shaders `wgpu` para efectos, filtros LUT, ajustes y transiciones, con reserva en CPU.
-- **Texto y stickers** — estilos de texto, fuentes del sistema e importadas, stickers animados (GIF / WebP) y animaciones de clip.
+- **Filtros, efectos y transiciones** — 476 filtros en 38 categorías, 479 transiciones nuevas y efectos combinados, 3D y de movimiento, con vista previa animada.
+- **Texto y stickers** — 249 estilos de texto, 150 estilos de subtítulos, fuentes del sistema e importadas, más de 2.000 stickers y animaciones de clip.
 - **Audio** — mezcla multipista en tiempo real con fundidos, formas de onda y voz sintética local.
 - **IA local** — eliminación de fondo (ONNX) y subtítulos automáticos (Whisper), todo en tu ordenador.
 - **Exportación** — MP4 (H.264 / H.265) y WebM (VP9) con FFmpeg, usando codificadores por hardware (NVENC, QSV, AMF) si hay.
@@ -40,22 +41,33 @@ cupcraft es un editor de vídeo de escritorio inspirado en el flujo de trabajo y
 - **Se actualiza solo** — las nuevas versiones publicadas en GitHub se ofrecen dentro de la app.
 - **Privado** — sin cuenta, sin nube, sin telemetría. El único tráfico de red es la comprobación de actualizaciones y las descargas que tú inicies.
 
-## 🆕 Novedades de la v0.4.12
+## 🆕 Novedades de la v0.4.12.22
 
-- **Rombos de keyframes** — Escala, Posición X/Y, Rotación y Opacidad tienen un botón ◆: púlsalo para añadir un keyframe en el cursor y animar la propiedad en el tiempo. La vista previa y el arrastre en el escenario siguen los keyframes.
-- **Idioma de la app** — selector en Ajustes con español, inglés, francés, alemán, portugués (Brasil), ruso, japonés y chino.
-- **Tu propio idioma** — exporta una plantilla JSON con todos los textos, tradúcela (a mano o con una IA) e impórtala para cambiar toda la app.
+- **476 filtros en 38 categorías**: antes eran 130. Los looks antiguos también se han reajustado, así que pueden verse un poco distintos en proyectos existentes. Ahora hay barra lateral de categorías, miniaturas de muestra y una vista previa grande de antes y después al pasar el ratón.
+- **Efectos nuevos**: 96 efectos combinados listos para usar en 12 grupos, además de nuevos efectos 3D y de movimiento, todos con vista previa animada.
+- **Texto**: 249 estilos, 102 efectos de texto, 51 burbujas y 41 plantillas, con un dibujado más nítido y vistas previas animadas.
+- **Subtítulos**: 150 estilos y 30 modos de animación palabra por palabra.
+- **Línea de tiempo**: pista principal rehecha con imán (activado por defecto: cierra los huecos entre los clips de la pista principal y se apaga con su botón), fotogramas reales en los clips, capa nueva al arrastrar un clip por encima de la pista superior e iconos más claros.
+- **Arreglado**: el panel izquierdo ya no se ensancha al seleccionar un vídeo, los nombres largos se cortan con puntos suspensivos y los filtros se aplican al clip que está bajo el cursor cuando hay un audio seleccionado.
+- Todo es original de cupcraft: no se usan filtros, shaders ni portadas de terceros.
 
-## 🆕 Novedades de la v0.4.11.1
+## 🆕 Novedades de la v0.4.12.21
 
-- **Ventana del generador de subtítulos con IA** — el nuevo botón **Generar subtítulos con IA…** abre una ventana donde eliges el clip, el idioma de la voz y un efecto karaoke (cada uno con vista previa animada), decides si reemplazas los subtítulos actuales y ves si el modelo Whisper está listo.
-- **Descarga de Whisper arriba del todo** — el botón para descargar el motor/modelo está ahora en lo más alto del panel de Subtítulos.
-- **Panel de voz arreglado** — siempre puedes escribir el texto, elegir un estilo de voz y añadir subtítulos karaoke automáticos. Si falta el motor Piper, un botón lo descarga con una voz en español.
-- **Más efectos karaoke y cualquier color** — color, salto, palabra grande, caja de color, caja + salto, subrayado y progresivo, cada uno con vista previa animada, más un selector de color.
-- **Arreglo: algunas voces Piper fallaban** con un error de fonemas — Amy, Joe y Ald ya funcionan.
-- **Más voces** — voces de español de España y tres presets estilo Loquendo (una aproximación: las voces reales de Loquendo son comerciales y no se pueden incluir).
-- **Idioma de la app** — cambia la interfaz entre español e inglés en Ajustes; tu elección se recuerda.
-- **Subtítulos más precisos** — modelo Whisper Base, audio más limpio y tiempos más ajustados. El texto a voz ahora se marca como Beta.
+- **479 transiciones nuevas**: una gran biblioteca de transiciones originales por GPU, ordenadas en categorías. Pasa el ratón por encima para verlas animadas antes de aplicarlas y búscalas por nombre o categoría.
+- **Duración de la transición**: cada una trae su duración recomendada, el control llega hasta 3 segundos y al moverlo cambia la transición ya aplicada al clip.
+- **Mejor importación de CapCut**: las transiciones de los borradores se emparejan por nombre con su equivalente en cupcraft.
+- **El orden de las capas sigue a las pistas**: la pista más alta se dibuja delante y el texto queda siempre encima. Si en un proyecto antiguo los stickers debían ir delante, súbelos a una pista superior.
+
+## Versiones anteriores
+
+- **0.4.12.20**: los proyectos nuevos y vacíos ya no se quedan guardados al cerrar sin guardar.
+- **0.4.12.19**: vista previa grande y animada al pasar el ratón por un efecto.
+- **0.4.12.18**: formas con puntos editables, medidor de decibelios, más atajos de teclado, tus propios filtros, biblioteca personal y favoritos, efectos de sonido y 10 pistas de música sin derechos.
+- **0.4.12.16**: más de 2.000 stickers y stickers propios.
+- **0.4.12.13 a 0.4.12.15**: texto a voz en macOS y Linux, voces integradas de macOS y clonación de voz opcional con Chatterbox.
+- **0.4.12.5 a 0.4.12.11**: FFmpeg incluido en los instaladores, curvas de velocidad, croma, control por IA y más estilos de subtítulos, transiciones y efectos.
+
+La lista completa está en el [README en inglés](../../README.md) y en la [página de Releases](https://github.com/Aitor2010aitor/cupcraft/releases).
 
 ## 📦 Descarga
 
@@ -65,13 +77,15 @@ Descarga la última versión desde la [**página de Releases**](https://github.c
 |---|---|---|
 | Windows (x64) | `cupcraft-setup-windows-x86_64.exe` | Instalador, sin permisos de administrador. |
 | Windows (x64) | `cupcraft-windows-x86_64.exe` | Ejecutable portátil. |
-| macOS (Apple Silicon) | `cupcraft-macos-aarch64.tar.gz` | |
-| macOS (Intel) | `cupcraft-macos-x86_64.tar.gz` | |
+| macOS (Apple Silicon) | `cupcraft-macos-aarch64.dmg` | Instalador con FFmpeg incluido. |
+| macOS (Apple Silicon) | `cupcraft-macos-aarch64.tar.gz` | Portátil, sin FFmpeg. |
+| macOS (Intel) | `cupcraft-macos-x86_64.dmg` | Instalador con FFmpeg incluido. |
+| macOS (Intel) | `cupcraft-macos-x86_64.tar.gz` | Portátil, sin FFmpeg. |
 | Linux (x64) | `cupcraft-linux-x86_64.deb` | Instalador para Debian / Ubuntu / Linux Mint (doble clic, o `sudo apt install ./cupcraft-linux-x86_64.deb`). Añade cupcraft al menú de aplicaciones. |
 | Linux (x64) | `cupcraft-linux-x86_64.tar.gz` | Portátil: extrae y ejecuta `./cupcraft`. |
 
 > [!WARNING]
-> Las versiones de macOS y Linux son **experimentales**. Algunas herramientas (voces Piper e importación de CapCut) todavía dependen de componentes de Windows y no están disponibles allí.
+> Las versiones de macOS y Linux son **experimentales**. Los borradores de CapCut solo se detectan automáticamente en Windows.
 
 > [!IMPORTANT]
 > Los binarios aún no están firmados. En Windows, SmartScreen puede mostrar un aviso (**Más información → Ejecutar de todos modos**). En macOS, quita la marca de cuarentena una vez:
@@ -81,14 +95,14 @@ Descarga la última versión desde la [**página de Releases**](https://github.c
 
 ### FFmpeg
 
-Para exportar necesitas [FFmpeg](https://ffmpeg.org/download.html) en tu `PATH` (o en la carpeta de datos de cupcraft).
+Los instaladores (`.exe` de Windows, `.dmg` de macOS y `.deb` de Linux) ya **incluyen FFmpeg**, así que no hace falta instalar nada más. Si usas el ejecutable portátil o el `.tar.gz`, cupcraft busca [FFmpeg](https://ffmpeg.org/download.html) junto al propio programa y después en tu `PATH`.
 
 ## 🔄 Actualizaciones
 
 Cuando publicas una nueva release, cupcraft la detecta al arrancar y muestra una tarjeta con **Actualizar ahora / Más tarde**. La descarga se verifica con SHA-256, se reemplaza el ejecutable, se guarda tu proyecto y la app se reinicia.
 
 > [!TIP]
-> Funciona sin la API de GitHub y sin tokens: la app solo lee archivos públicos de la última release. Detalles en [docs/RELEASING.md](../docs/RELEASING.md).
+> Funciona sin la API de GitHub y sin tokens: la app solo lee archivos públicos de la última release. Detalles en [docs/RELEASING.md](../RELEASING.md).
 
 ## 🛠️ Compilar desde el código
 
@@ -113,7 +127,7 @@ El binario se crea en `rust/target/release/cupcraft-app`. En Windows también pu
 
 ## 🧱 Arquitectura
 
-Un workspace de Rust dividido en crates pequeños (`cupcraft-core`, `-persist`, `-render`, `-media`, `-audio`, `-capcut`, `-tts`, `-bridge` y el binario `-app`). Consulta [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
+Un workspace de Rust dividido en crates pequeños (`cupcraft-core`, `-persist`, `-render`, `-media`, `-audio`, `-capcut`, `-tts`, `-bridge` y el binario `-app`). Consulta [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## 🤝 Créditos
 
@@ -121,6 +135,8 @@ Un workspace de Rust dividido en crates pequeños (`cupcraft-core`, `-persist`, 
 |---|---|
 | [**AITOR2010**](https://github.com/Aitor2010aitor) | Creador y mantenedor |
 | [**Claude**](https://www.anthropic.com/claude) (Anthropic) | Coautor — programador en pareja con IA |
+
+Emojis a color: [Twemoji Mozilla](https://github.com/mozilla/twemoji-colr) (gráficos © Twitter, Inc. y otros colaboradores, con licencia CC-BY 4.0).
 
 ## 📄 Licencia
 

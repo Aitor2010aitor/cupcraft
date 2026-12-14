@@ -31,7 +31,8 @@ cupcraft est un éditeur vidéo de bureau inspiré du flux de travail et de l'in
 
 - **Timeline multipiste** — vidéo, audio, texte, stickers, effets et filtres. Découpe, ajustement, duplication, magnétisme, images clés et 80 niveaux d'annulation/rétablissement.
 - **Composition GPU** — shaders `wgpu` pour les effets, filtres LUT, réglages et transitions, avec repli sur le CPU.
-- **Texte et stickers** — styles de texte, polices système et importées, stickers animés (GIF / WebP) et animations de clips.
+- **Filtres, effets et transitions** — 476 filtres dans 38 catégories, 479 nouvelles transitions et des effets combinés, 3D et de mouvement, avec aperçu animé.
+- **Texte et stickers** — 249 styles de texte, 150 styles de sous-titres, polices système et importées, plus de 2 000 stickers et animations de clips.
 - **Audio** — mixage multipiste en temps réel avec fondus, formes d'onde et synthèse vocale locale.
 - **IA locale** — suppression d'arrière-plan (ONNX) et sous-titres automatiques (Whisper), directement sur votre ordinateur.
 - **Export** — MP4 (H.264 / H.265) et WebM (VP9) via FFmpeg, avec encodeurs matériels (NVENC, QSV, AMF) si disponibles.
@@ -40,22 +41,33 @@ cupcraft est un éditeur vidéo de bureau inspiré du flux de travail et de l'in
 - **Mise à jour automatique** — les nouvelles versions publiées sur GitHub sont proposées dans l'application.
 - **Privé** — pas de compte, pas de cloud, pas de télémétrie. Le seul trafic réseau est la vérification des mises à jour et les téléchargements que vous lancez vous-même.
 
-## 🆕 Nouveautés de la v0.4.12
+## 🆕 Nouveautés de la v0.4.12.22
 
-- **Losanges d'images clés** — Échelle, Position X/Y, Rotation et Opacité ont un bouton ◆ : cliquez pour ajouter une image clé à la tête de lecture et animer la propriété dans le temps. L'aperçu et le déplacement sur la scène suivent les images clés.
-- **Langue de l'app** — sélecteur dans les Réglages : espagnol, anglais, français, allemand, portugais (Brésil), russe, japonais et chinois.
-- **Votre propre langue** — exportez un modèle JSON avec tous les textes, traduisez-le (à la main ou avec une IA) puis importez-le pour changer toute l'app.
+- **476 filtres dans 38 catégories**, contre 130 auparavant. Les anciens looks ont aussi été réétalonnés : ils peuvent paraître légèrement différents dans les projets existants. Les filtres ont désormais une barre latérale de catégories, des vignettes d'exemple et un grand aperçu avant/après au survol.
+- **Nouveaux effets** : 96 effets combinés prêts à l'emploi dans 12 groupes, ainsi que de nouveaux effets 3D et de mouvement, tous avec un aperçu animé.
+- **Texte** : 249 styles, 102 effets de texte, 51 bulles et 41 modèles, avec un rendu plus net et des aperçus animés.
+- **Sous-titres** : 150 styles et 30 modes d'animation mot à mot.
+- **Timeline** : piste principale retravaillée avec un aimant (activé par défaut : il supprime les vides entre les clips de la piste principale et se désactive avec son bouton), vraies images sur les clips, nouveau calque en glissant un clip au-dessus de la piste supérieure et icônes plus claires.
+- **Corrigé** : le panneau de gauche ne s'élargit plus quand une vidéo est sélectionnée, les libellés longs sont coupés par des points de suspension et les filtres s'appliquent au clip sous la tête de lecture quand un clip audio est sélectionné.
+- Tout est propre à cupcraft : aucun filtre, shader ni visuel tiers n'est utilisé.
 
-## 🆕 Nouveautés de la v0.4.11.1
+## 🆕 Nouveautés de la v0.4.12.21
 
-- **Fenêtre du générateur de sous-titres IA** — le nouveau bouton **Générer des sous-titres avec l'IA…** ouvre une fenêtre où vous choisissez le clip, la langue de la voix et un effet karaoké (chacun avec un aperçu animé), décidez de remplacer ou non les sous-titres actuels et voyez si le modèle Whisper est prêt.
-- **Téléchargement de Whisper tout en haut** — le bouton de téléchargement du moteur/modèle se trouve désormais tout en haut du panneau Sous-titres.
-- **Panneau voix corrigé** — vous pouvez toujours saisir le texte, choisir un style de voix et ajouter des sous-titres karaoké automatiques. Si le moteur Piper est absent, un bouton le télécharge avec une voix espagnole.
-- **Plus d'effets karaoké et n'importe quelle couleur** — couleur, saut, gros mot, boîte de couleur, boîte + saut, soulignement et progressif, chacun avec un aperçu animé, plus un sélecteur de couleur.
-- **Correctif : certaines voix Piper échouaient** avec une erreur de phonèmes — Amy, Joe et Ald fonctionnent maintenant.
-- **Plus de voix** — voix espagnoles d'Espagne et trois préréglages de style Loquendo (une approximation : les vraies voix Loquendo sont commerciales et ne peuvent pas être incluses).
-- **Langue de l'application** — basculez l'interface entre l'espagnol et l'anglais dans les Réglages ; votre choix est mémorisé.
-- **Sous-titres plus précis** — modèle Whisper Base, audio plus propre et synchronisation plus fine. La synthèse vocale est désormais marquée Bêta.
+- **479 nouvelles transitions** : une grande bibliothèque de transitions GPU originales, classées par catégories. Survolez-les pour les voir animées avant de les appliquer, et cherchez-les par nom ou par catégorie.
+- **Durée des transitions** : chacune a sa durée recommandée, le curseur va jusqu'à 3 secondes et modifie la transition déjà appliquée au clip.
+- **Meilleur import CapCut** : les transitions des brouillons sont associées par leur nom à leur équivalent dans cupcraft.
+- **L'ordre des calques suit les pistes** : la piste la plus haute est dessinée devant et le texte reste toujours au-dessus. Si un ancien projet comptait sur des stickers au premier plan, placez-les sur une piste plus haute.
+
+## Versions précédentes
+
+- **0.4.12.20** : les nouveaux projets vides ne restent plus enregistrés si vous fermez sans sauvegarder.
+- **0.4.12.19** : grand aperçu animé au survol d'un effet.
+- **0.4.12.18** : formes à points modifiables, indicateur de décibels, davantage de raccourcis clavier, vos propres filtres, bibliothèque personnelle et favoris, effets sonores et 10 morceaux libres de droits.
+- **0.4.12.16** : plus de 2 000 stickers et vos propres stickers.
+- **0.4.12.13 à 0.4.12.15** : synthèse vocale sous macOS et Linux, voix intégrées de macOS et clonage de voix facultatif avec Chatterbox.
+- **0.4.12.5 à 0.4.12.11** : FFmpeg inclus dans les installateurs, courbes de vitesse, incrustation chroma, contrôle par IA et davantage de styles de sous-titres, de transitions et d'effets.
+
+La liste complète se trouve dans le [README en anglais](../../README.md) et sur la [page des Releases](https://github.com/Aitor2010aitor/cupcraft/releases).
 
 ## 📦 Téléchargement
 
@@ -65,13 +77,15 @@ Téléchargez la dernière version sur la [**page des Releases**](https://github
 |---|---|---|
 | Windows (x64) | `cupcraft-setup-windows-x86_64.exe` | Installateur, sans droits administrateur. |
 | Windows (x64) | `cupcraft-windows-x86_64.exe` | Exécutable portable. |
-| macOS (Apple Silicon) | `cupcraft-macos-aarch64.tar.gz` | |
-| macOS (Intel) | `cupcraft-macos-x86_64.tar.gz` | |
+| macOS (Apple Silicon) | `cupcraft-macos-aarch64.dmg` | Installateur avec FFmpeg inclus. |
+| macOS (Apple Silicon) | `cupcraft-macos-aarch64.tar.gz` | Version portable, sans FFmpeg. |
+| macOS (Intel) | `cupcraft-macos-x86_64.dmg` | Installateur avec FFmpeg inclus. |
+| macOS (Intel) | `cupcraft-macos-x86_64.tar.gz` | Version portable, sans FFmpeg. |
 | Linux (x64) | `cupcraft-linux-x86_64.deb` | Installateur pour Debian / Ubuntu / Linux Mint (double-clic, ou `sudo apt install ./cupcraft-linux-x86_64.deb`). Ajoute cupcraft au menu des applications. |
 | Linux (x64) | `cupcraft-linux-x86_64.tar.gz` | Portable : extrayez et lancez `./cupcraft`. |
 
 > [!WARNING]
-> Les versions macOS et Linux sont **expérimentales**. Certains outils (voix Piper et import CapCut) dépendent encore de composants Windows et n'y sont pas disponibles.
+> Les versions macOS et Linux sont **expérimentales**. Les brouillons CapCut ne sont détectés automatiquement que sous Windows.
 
 > [!IMPORTANT]
 > Les binaires ne sont pas encore signés. Sous Windows, SmartScreen peut afficher un avertissement (**Informations complémentaires → Exécuter quand même**). Sous macOS, retirez une fois l'indicateur de quarantaine :
@@ -81,14 +95,14 @@ Téléchargez la dernière version sur la [**page des Releases**](https://github
 
 ### FFmpeg
 
-Pour exporter, [FFmpeg](https://ffmpeg.org/download.html) doit être dans votre `PATH` (ou dans le dossier de données de cupcraft).
+Les installateurs (`.exe` Windows, `.dmg` macOS et `.deb` Linux) **incluent déjà FFmpeg** : rien d'autre à installer. Avec l'exécutable portable ou le `.tar.gz`, cupcraft cherche [FFmpeg](https://ffmpeg.org/download.html) à côté du programme, puis dans votre `PATH`.
 
 ## 🔄 Mises à jour
 
 Quand vous publiez une nouvelle release, cupcraft la détecte au démarrage et affiche une carte **Mettre à jour / Plus tard**. Le téléchargement est vérifié par SHA-256, l'exécutable est remplacé, votre projet est enregistré et l'application redémarre.
 
 > [!TIP]
-> Cela fonctionne sans l'API GitHub et sans jeton : l'application lit seulement des fichiers publics de la dernière release. Détails dans [docs/RELEASING.md](../docs/RELEASING.md).
+> Cela fonctionne sans l'API GitHub et sans jeton : l'application lit seulement des fichiers publics de la dernière release. Détails dans [docs/RELEASING.md](../RELEASING.md).
 
 ## 🛠️ Compiler depuis les sources
 
@@ -113,7 +127,7 @@ Le binaire est créé dans `rust/target/release/cupcraft-app`. Sous Windows, vou
 
 ## 🧱 Architecture
 
-Un workspace Rust découpé en petits crates (`cupcraft-core`, `-persist`, `-render`, `-media`, `-audio`, `-capcut`, `-tts`, `-bridge` et le binaire `-app`). Voir [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
+Un workspace Rust découpé en petits crates (`cupcraft-core`, `-persist`, `-render`, `-media`, `-audio`, `-capcut`, `-tts`, `-bridge` et le binaire `-app`). Voir [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## 🤝 Crédits
 
@@ -121,6 +135,8 @@ Un workspace Rust découpé en petits crates (`cupcraft-core`, `-persist`, `-ren
 |---|---|
 | [**AITOR2010**](https://github.com/Aitor2010aitor) | Créateur et mainteneur |
 | [**Claude**](https://www.anthropic.com/claude) (Anthropic) | Co-auteur — programmeur IA en binôme |
+
+Emojis en couleur : [Twemoji Mozilla](https://github.com/mozilla/twemoji-colr) (graphismes © Twitter, Inc. et autres contributeurs, sous licence CC-BY 4.0).
 
 ## 📄 Licence
 

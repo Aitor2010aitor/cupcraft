@@ -3,6 +3,8 @@ import { EFFECTS } from '../library.js';
 import { textAnimationById } from '../text-catalog.js';
 import { transformAt, keyframeValue } from '../keyframes.js';
 import { stickerAnimation, stickerAnimationFrame } from '../sticker-animation.js';
+import { glTransition } from '../filtros/transitions-data.js';
+import { renderTransition } from '../filtros/transitions-gl.js';
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 
@@ -30,9 +32,21 @@ export function activeLayers(project, time) {
       }
     }
   }
+  // Orden de apilado: el texto y la pista de texto van siempre delante, luego las
+  // pistas de superposición y después el resto. Dentro de un mismo grupo manda la
+  // posición de la pista en la línea de tiempo: la pista de arriba se dibuja delante
+  // (así un sticker colocado en una pista por debajo del vídeo queda detrás).
+  const tracks = project.tracks || [];
+  const group = ({ clip, track }) => {
+    if (clip.kind === 'audio') return -1;
+    if (clip.kind === 'text' || track.type === 'text') return 3;
+    if (track.type === 'overlay') return 2;
+    return 1;
+  };
   layers.sort((a, b) => {
-    const rank = (kind) => (kind === 'text' ? 3 : kind === 'sticker' ? 2 : kind === 'audio' ? -1 : 1);
-    return rank(a.clip.kind) - rank(b.clip.kind);
+    const diff = group(a) - group(b);
+    if (diff) return diff;
+    return tracks.indexOf(b.track) - tracks.indexOf(a.track);
   });
   return layers;
 }
@@ -818,7 +832,48 @@ function transitionAlpha(anim) {
     case 'drift-swirl':
     case 'drift-honeycomb':
     case 'drift-vhs':
+    case 'wipe-tl':
+    case 'wipe-tr':
+    case 'wipe-bl':
+    case 'wipe-br':
+    case 'iris-close':
+    case 'curtain-v':
+    case 'doors-v':
+    case 'slices-h':
+    case 'slices-v':
+    case 'checker':
+    case 'diamond':
+    case 'fan':
+    case 'zigzag':
+    case 'wave':
+    case 'plus':
+    case 'rect-iris':
+    case 'triangle-iris':
+    case 'squeeze-h':
+    case 'squeeze-v':
+    case 'door':
+    case 'pendulum':
+    case 'drop-bounce':
+    case 'roll-in':
+    case 'skew-slide':
+    case 'cube-left':
+    case 'cube-right':
+    case 'grid':
+    case 'puzzle':
+    case 'hex-iris':
+    case 'scan':
+    case 'blink':
       return 1;
+    case 'flip-x':
+    case 'flip-y':
+      return p < 0.5 ? 0 : 1;
+    case 'glow':
+    case 'snow':
+    case 'dust':
+    case 'negative':
+      return clamp01(0.25 + p * 0.9);
+    case 'elastic-in':
+      return clamp01(p * 2.5);
     case 'fire-burst':
     case 'lightning-flash':
     case 'lens-flare':
@@ -933,7 +988,68 @@ function applyEntrance(ctx, anim, width, height) {
   } else if (anim.type === 'drift-vhs') {
     const shift = Math.sin(p * 50) * gap * 16;
     ctx.translate(shift, (hash01(Math.floor(p * 20)) - 0.5) * gap * 10);
+  } else if (anim.type === 'squeeze-h') {
+    ctx.scale(1, Math.max(0.002, easeOutCubic(p)));
+  } else if (anim.type === 'squeeze-v') {
+    ctx.scale(Math.max(0.002, easeOutCubic(p)), 1);
+  } else if (anim.type === 'door') {
+    /* La puerta se abre girando sobre el borde izquierdo. */
+    ctx.translate(-width / 2, 0);
+    ctx.scale(Math.max(0.002, easeOutCubic(p)), 1);
+    ctx.translate(width / 2, 0);
+  } else if (anim.type === 'pendulum') {
+    ctx.translate(-width / 2, height / 2);
+    ctx.rotate(-Math.pow(gap, 1.6) * 0.9);
+    ctx.translate(width / 2, -height / 2);
+  } else if (anim.type === 'drop-bounce') {
+    ctx.translate(0, -height * (1 - easeOutBounce(p)));
+  } else if (anim.type === 'roll-in') {
+    const roll = easeOutCubic(p);
+    ctx.translate(-width * (1 - roll), 0);
+    ctx.rotate(-(1 - roll) * Math.PI * 2);
+  } else if (anim.type === 'skew-slide') {
+    const slide = Math.pow(gap, 1.5);
+    ctx.translate(width * slide, 0);
+    ctx.transform(1, 0, -slide * 0.45, 1, 0, 0);
+  } else if (anim.type === 'flip-x') {
+    ctx.scale(Math.max(0.001, 2 * p - 1), 1);
+  } else if (anim.type === 'flip-y') {
+    ctx.scale(1, Math.max(0.001, 2 * p - 1));
+  } else if (anim.type === 'cube-left' || anim.type === 'cube-right') {
+    const cube = cubeGeometry(anim, width);
+    ctx.translate(cube.incomingX, 0);
+    ctx.scale(cube.incomingSx, 1);
+  } else if (anim.type === 'elastic-in') {
+    const elastic = p >= 1 ? 1 : 1 - Math.pow(2, -9 * p) * Math.cos(p * Math.PI * 4.5);
+    const s = Math.max(0.01, elastic);
+    ctx.scale(s, s);
   }
+}
+
+function easeOutBounce(t) {
+  const n = 7.5625;
+  const d = 2.75;
+  if (t < 1 / d) return n * t * t;
+  if (t < 2 / d) { t -= 1.5 / d; return n * t * t + 0.75; }
+  if (t < 2.5 / d) { t -= 2.25 / d; return n * t * t + 0.9375; }
+  t -= 2.625 / d;
+  return n * t * t + 0.984375;
+}
+
+/* Barrido desde una esquina: la arista diagonal avanza hasta cubrir el cuadro.
+   fx/fy indican la esquina de origen (0 = izquierda/arriba, 1 = derecha/abajo). */
+function cornerWipePath(ctx, p, width, height, fx, fy) {
+  const t = clamp01(p) * 2;
+  const pts = t <= 1
+    ? [[0, 0], [t, 0], [0, t]]
+    : [[0, 0], [1, 0], [1, t - 1], [t - 1, 1], [0, 1]];
+  pts.forEach(([u, v], index) => {
+    const x = (fx ? 1 - u : u) * width - width / 2;
+    const y = (fy ? 1 - v : v) * height - height / 2;
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
 }
 
 function transitionPreviousOffset(anim, width, height) {
@@ -943,7 +1059,29 @@ function transitionPreviousOffset(anim, width, height) {
   if (anim.type === 'push-right') return { x: width * p, y: 0 };
   if (anim.type === 'push-up') return { x: 0, y: -height * p };
   if (anim.type === 'push-down') return { x: 0, y: height * p };
+  if (anim.type === 'flip-x') return { x: 0, y: 0, sx: Math.max(0.001, 1 - 2 * p), sy: 1 };
+  if (anim.type === 'flip-y') return { x: 0, y: 0, sx: 1, sy: Math.max(0.001, 1 - 2 * p) };
+  if (anim.type === 'cube-left' || anim.type === 'cube-right') {
+    const cube = cubeGeometry(anim, width);
+    return { x: cube.previousX, y: 0, sx: cube.previousSx, sy: 1 };
+  }
   return null;
+}
+
+/* Cubo giratorio simulado: las dos caras comparten la arista central y se
+   estrechan a medida que giran, como si estuvieran en perspectiva. */
+function cubeGeometry(anim, width) {
+  const p = easeOutCubic(anim.p);
+  const dir = anim.type === 'cube-left' ? 1 : -1;
+  const seam = dir * (width / 2 - width * p);
+  const prevW = width * (1 - 0.4 * p);
+  const nextW = width * (0.6 + 0.4 * p);
+  return {
+    previousX: seam - dir * (prevW / 2),
+    previousSx: prevW / width,
+    incomingX: seam + dir * (nextW / 2),
+    incomingSx: nextW / width,
+  };
 }
 
 function wipeClip(ctx, anim, width, height) {
@@ -1056,6 +1194,166 @@ function wipeClip(ctx, anim, width, height) {
       const prog = easeOutCubic(p) * reach;
       ctx.rotate(Math.PI / 6);
       ctx.rect(-reach / 2, -reach / 2 + reach - prog, reach, prog);
+      break;
+    }
+    case 'grid':
+    case 'puzzle': {
+      const cols = anim.type === 'grid' ? 16 : 6;
+      const rows = anim.type === 'grid' ? 9 : 4;
+      const cellW = width / cols;
+      const cellH = height / rows;
+      const eased = easeOutCubic(p) * 1.02;
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const threshold = hash01(col * 17.3 + row * 5.9 + (anim.type === 'puzzle' ? 3 : 0)) * 0.7;
+          const grow = anim.type === 'grid' ? (eased >= threshold ? 1 : 0) : clamp01((eased - threshold) / 0.3);
+          if (grow <= 0) continue;
+          const w = cellW * grow;
+          const h = cellH * grow;
+          ctx.rect(-width / 2 + col * cellW + (cellW - w) / 2, -height / 2 + row * cellH + (cellH - h) / 2, w + 0.4, h + 0.4);
+        }
+      }
+      break;
+    }
+    case 'hex-iris': {
+      const r = Math.max(0.01, Math.hypot(width, height) * 0.58 * easeOutCubic(p));
+      for (let index = 0; index < 6; index += 1) {
+        const angle = (index * Math.PI) / 3 + (1 - p) * 0.9;
+        if (index === 0) ctx.moveTo(Math.cos(angle) * r, Math.sin(angle) * r);
+        else ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+      }
+      ctx.closePath();
+      break;
+    }
+    case 'scan': {
+      ctx.rect(-width / 2, -height / 2, width * p, height);
+      break;
+    }
+    case 'wipe-tl': cornerWipePath(ctx, p, width, height, 0, 0); break;
+    case 'wipe-tr': cornerWipePath(ctx, p, width, height, 1, 0); break;
+    case 'wipe-bl': cornerWipePath(ctx, p, width, height, 0, 1); break;
+    case 'wipe-br': cornerWipePath(ctx, p, width, height, 1, 1); break;
+    case 'iris-close': {
+      /* El círculo se cierra hacia el centro y deja ver el clip nuevo por fuera. */
+      const radius = Math.max(0.01, Math.hypot(width, height) * 0.52 * (1 - easeOutCubic(p)));
+      ctx.rect(-width / 2 - 2, -height / 2 - 2, width + 4, height + 4);
+      ctx.moveTo(radius, 0);
+      ctx.arc(0, 0, radius, 0, Math.PI * 2, true);
+      break;
+    }
+    case 'curtain-v': {
+      const size = height * easeOutCubic(p);
+      ctx.rect(-width / 2, -size / 2, width, size);
+      break;
+    }
+    case 'doors-v': {
+      const half = (height / 2) * easeOutCubic(p);
+      ctx.rect(-width / 2, -height / 2, width, half);
+      ctx.rect(-width / 2, height / 2 - half, width, half);
+      break;
+    }
+    case 'slices-h':
+    case 'slices-v': {
+      const count = 10;
+      const eased = easeOutCubic(p);
+      for (let index = 0; index < count; index += 1) {
+        const delay = (index / count) * 0.45;
+        const local = clamp01((eased - delay) / 0.55);
+        if (anim.type === 'slices-h') {
+          const w = width / count;
+          const h = height * local;
+          const y = index % 2 === 0 ? -height / 2 : height / 2 - h;
+          ctx.rect(-width / 2 + index * w, y, w + 0.5, h);
+        } else {
+          const h = height / count;
+          const w = width * local;
+          const x = index % 2 === 0 ? -width / 2 : width / 2 - w;
+          ctx.rect(x, -height / 2 + index * h, w, h + 0.5);
+        }
+      }
+      break;
+    }
+    case 'checker': {
+      const cols = 10;
+      const rows = 6;
+      const cellW = width / cols;
+      const cellH = height / rows;
+      const eased = clamp01(p) * 2;
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const phase = (row + col) % 2 === 0 ? 0 : 1;
+          const grow = clamp01(eased - phase);
+          if (grow <= 0) continue;
+          const w = cellW * grow;
+          const h = cellH * grow;
+          ctx.rect(-width / 2 + col * cellW + (cellW - w) / 2, -height / 2 + row * cellH + (cellH - h) / 2, w + 0.3, h + 0.3);
+        }
+      }
+      break;
+    }
+    case 'diamond': {
+      const reach = (width / 2 + height / 2) * 1.02 * easeOutCubic(p);
+      ctx.moveTo(0, -reach);
+      ctx.lineTo(reach, 0);
+      ctx.lineTo(0, reach);
+      ctx.lineTo(-reach, 0);
+      ctx.closePath();
+      break;
+    }
+    case 'fan': {
+      const reach = Math.hypot(width, height);
+      ctx.moveTo(0, height / 2);
+      ctx.arc(0, height / 2, reach, -Math.PI / 2 - (Math.PI / 2) * easeOutCubic(p) - 0.02, -Math.PI / 2 + (Math.PI / 2) * easeOutCubic(p) + 0.02);
+      ctx.closePath();
+      break;
+    }
+    case 'zigzag': {
+      const teeth = 9;
+      const edge = -width / 2 + (width + width * 0.12) * easeOutCubic(p);
+      const step = height / teeth;
+      ctx.moveTo(-width / 2, -height / 2);
+      ctx.lineTo(edge, -height / 2);
+      for (let index = 1; index <= teeth; index += 1) {
+        ctx.lineTo(edge - (index % 2 ? width * 0.06 : 0), -height / 2 + index * step);
+      }
+      ctx.lineTo(-width / 2, height / 2);
+      ctx.closePath();
+      break;
+    }
+    case 'wave': {
+      const edge = -width / 2 + (width + width * 0.2) * easeOutCubic(p);
+      const amp = width * 0.05 * Math.sin(Math.PI * clamp01(p));
+      ctx.moveTo(-width / 2, -height / 2);
+      for (let y = -height / 2; y <= height / 2 + 1; y += height / 24) {
+        ctx.lineTo(edge + Math.sin((y / height) * Math.PI * 4 + p * 8) * amp, y);
+      }
+      ctx.lineTo(-width / 2, height / 2);
+      ctx.closePath();
+      break;
+    }
+    case 'plus': {
+      const eased = easeOutCubic(p);
+      const armW = width * eased * 1.05;
+      const armH = height * eased * 1.05;
+      ctx.rect(-armW / 2, -height / 2, armW, height);
+      ctx.rect(-width / 2, -armH / 2, width, armH);
+      break;
+    }
+    case 'rect-iris': {
+      const eased = easeOutCubic(p) * 1.02;
+      ctx.rect(-(width * eased) / 2, -(height * eased) / 2, width * eased, height * eased);
+      break;
+    }
+    case 'triangle-iris': {
+      const r = Math.hypot(width, height) * 0.78 * easeOutCubic(p);
+      for (let index = 0; index < 3; index += 1) {
+        const angle = -Math.PI / 2 + (index * Math.PI * 2) / 3;
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
       break;
     }
     case 'drift-honeycomb': {
@@ -3620,6 +3918,126 @@ function drawDriftLiquidOverlay(ctx, anim, width, height) {
   ctx.restore();
 }
 
+/* Capas de luz y partículas de las transiciones nuevas (escaneo, brillo, nieve,
+   polvo, parpadeo y negativo). Se dibujan sobre el cuadro ya compuesto. */
+function drawExtraTransitionOverlays(ctx, animFor, width, height) {
+  const scan = animFor('scan');
+  if (scan) {
+    const x = width * scan.p;
+    const bar = Math.max(8, width * 0.07);
+    const grad = ctx.createLinearGradient(x - bar, 0, x + bar, 0);
+    grad.addColorStop(0, 'rgba(120, 240, 255, 0)');
+    grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.95)');
+    grad.addColorStop(1, 'rgba(120, 240, 255, 0)');
+    ctx.save();
+    ctx.globalAlpha = 1 - Math.pow(scan.p, 4);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - bar, 0, bar * 2, height);
+    ctx.restore();
+  }
+  const glow = animFor('glow');
+  if (glow) {
+    const amount = Math.sin(Math.PI * glow.p);
+    const grad = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.hypot(width, height) * 0.6);
+    grad.addColorStop(0, `rgba(255, 236, 170, ${amount * 0.95})`);
+    grad.addColorStop(1, `rgba(255, 150, 80, ${amount * 0.35})`);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+  const snow = animFor('snow');
+  if (snow) {
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    for (let index = 0; index < 90; index += 1) {
+      const speed = 0.6 + hash01(index + 7) * 0.9;
+      const x = hash01(index) * width + Math.sin(snow.p * 6 + index) * width * 0.02;
+      const y = (hash01(index + 99) * height + snow.p * height * speed) % height;
+      ctx.globalAlpha = Math.min(1, (1 - snow.p) * 1.4) * (0.5 + hash01(index + 3) * 0.5);
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(1.5, width * (0.002 + hash01(index + 11) * 0.004)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  const dust = animFor('dust');
+  if (dust) {
+    ctx.save();
+    ctx.fillStyle = '#ffd9a0';
+    for (let index = 0; index < 70; index += 1) {
+      const x = (hash01(index + 21) * width + dust.p * width * (hash01(index + 5) - 0.3) * 0.5 + width) % width;
+      const y = (hash01(index + 55) * height - dust.p * height * 0.35 * (0.4 + hash01(index)) + height) % height;
+      ctx.globalAlpha = Math.sin(Math.PI * dust.p) * (0.35 + hash01(index + 8) * 0.5);
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(1, width * (0.0015 + hash01(index + 13) * 0.003)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  const blink = animFor('blink');
+  if (blink) {
+    const open = easeOutCubic(blink.p);
+    const bar = (height / 2) * (1 - open);
+    ctx.save();
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, width, bar);
+    ctx.fillRect(0, height - bar, width, bar);
+    ctx.restore();
+  }
+  const negative = animFor('negative');
+  if (negative) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'difference';
+    ctx.globalAlpha = Math.sin(Math.PI * negative.p);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+}
+
+/* Transiciones WebGL: se dibuja el clip saliente y el entrante en dos lienzos
+   al tamaño real de salida y el motor los mezcla según la receta. */
+const transitionBuffers = [null, null];
+function transitionBuffer(index, pixelWidth, pixelHeight, width, height) {
+  const canvas = transitionBuffers[index] || (transitionBuffers[index] = document.createElement('canvas'));
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+  ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+  return { canvas, ctx };
+}
+
+function drawGlTransition(ctx, recipe, layer, progress, width, height, pool, options) {
+  const matrix = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+  const pixelWidth = Math.max(2, Math.round(width * (matrix ? Math.hypot(matrix.a, matrix.b) || 1 : 1)));
+  const pixelHeight = Math.max(2, Math.round(height * (matrix ? Math.hypot(matrix.c, matrix.d) || 1 : 1)));
+  const from = transitionBuffer(0, pixelWidth, pixelHeight, width, height);
+  const to = transitionBuffer(1, pixelWidth, pixelHeight, width, height);
+  const previous = previousClipOnTrack(layer.track, layer.clip);
+  if (previous) {
+    const under = { ...previous, opacity: 1, fadeIn: 0, fadeOut: 0, transition: null, effect: previous.effect || 'none' };
+    drawVisualLayer(from.ctx, { clip: under, track: layer.track, local: Math.max(0, previous.duration - 0.001) }, width, height, pool, { ignoreFades: true, ignoreTransition: true });
+  }
+  drawVisualLayer(to.ctx, layer, width, height, pool, { ...options, ignoreTransition: true });
+  const mixed = renderTransition(recipe, from.canvas, to.canvas, progress, pixelWidth, pixelHeight);
+  ctx.save();
+  if (mixed) {
+    ctx.drawImage(mixed, 0, 0, width, height);
+  } else {
+    // Sin WebGL2: fundido normal entre los dos clips.
+    ctx.drawImage(from.canvas, 0, 0, width, height);
+    ctx.globalAlpha = progress;
+    ctx.drawImage(to.canvas, 0, 0, width, height);
+  }
+  ctx.restore();
+}
+
 export function renderFrame(ctx, width, height, project, pool, time, { background = '#000000', animClock = 0, showCutoutChecker = false } = {}) {
   ctx.save();
   ctx.clearRect(0, 0, width, height);
@@ -3648,7 +4066,14 @@ export function renderFrame(ctx, width, height, project, pool, time, { backgroun
   for (const layer of layers) {
     if (layer.clip.kind === 'audio') continue;
     const anim = transitionState(layer.clip, layer.local);
-    if (anim && !['black', 'white', 'fade'].includes(anim.type)) {
+    const layerOptions = { ...(animClock ? { animClock } : {}), ...(showCutoutChecker ? { showCutoutChecker: true } : {}) };
+    const gl = anim ? glTransition(anim.type) : null;
+    if (gl) {
+      drawGlTransition(ctx, gl.recipe, layer, anim.p, width, height, pool, layerOptions);
+      visual += 1;
+      continue;
+    }
+    if (anim && !['black', 'white', 'fade', 'gray', 'sunset'].includes(anim.type)) {
       const previous = previousClipOnTrack(layer.track, layer.clip);
       if (previous) {
         const under = {
@@ -3661,12 +4086,18 @@ export function renderFrame(ctx, width, height, project, pool, time, { backgroun
         };
         const push = transitionPreviousOffset(anim, width, height);
         ctx.save();
-        if (push) ctx.translate(push.x, push.y);
+        if (push) {
+          ctx.translate(push.x || 0, push.y || 0);
+          if (push.sx !== undefined || push.sy !== undefined) {
+            ctx.translate(width / 2, height / 2);
+            ctx.scale(push.sx ?? 1, push.sy ?? 1);
+            ctx.translate(-width / 2, -height / 2);
+          }
+        }
         drawVisualLayer(ctx, { clip: under, track: layer.track, local: Math.max(0, previous.duration - 0.001) }, width, height, pool, { ignoreFades: true, ignoreTransition: true });
         ctx.restore();
       }
     }
-    const layerOptions = { ...(animClock ? { animClock } : {}), ...(showCutoutChecker ? { showCutoutChecker: true } : {}) };
     drawVisualLayer(ctx, layer, width, height, pool, layerOptions);
     visual += 1;
   }
@@ -3680,6 +4111,28 @@ export function renderFrame(ctx, width, height, project, pool, time, { backgroun
     ctx.fillRect(0, 0, width, height);
     ctx.restore();
   }
+  const grayFade = layers.find((layer) => transitionState(layer.clip, layer.local)?.type === 'gray');
+  if (grayFade) {
+    const anim = transitionState(grayFade.clip, grayFade.local);
+    ctx.save();
+    ctx.globalAlpha = (1 - anim.p) * 0.6;
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+  const sunsetFade = layers.find((layer) => transitionState(layer.clip, layer.local)?.type === 'sunset');
+  if (sunsetFade) {
+    const anim = transitionState(sunsetFade.clip, sunsetFade.local);
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, '#ff9a3c');
+    grad.addColorStop(0.55, '#ff4f7b');
+    grad.addColorStop(1, '#5b2a86');
+    ctx.save();
+    ctx.globalAlpha = (1 - anim.p) * 0.7;
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
   const flash = layers.find((layer) => transitionState(layer.clip, layer.local)?.type === 'flash');
   if (flash) {
     const anim = transitionState(flash.clip, flash.local);
@@ -3690,6 +4143,7 @@ export function renderFrame(ctx, width, height, project, pool, time, { backgroun
     ctx.restore();
   }
 
+  drawExtraTransitionOverlays(ctx, animFor, width, height);
   const glitchAnim = animFor('glitch');
   if (glitchAnim) drawGlitchOverlay(ctx, glitchAnim, width, height);
   const burnAnim = animFor('film-burn');

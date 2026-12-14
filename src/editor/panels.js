@@ -101,6 +101,18 @@ const CAPCUT_TRANSITION_MAP = [
   [/panal|honeycomb|hexagon/i, 'drift-honeycomb'],
   [/burbuja|bubble/i, 'drift-bubbles'],
   [/vhs|scanline/i, 'drift-vhs'],
+  [/ajedrez|tablero|checker/i, 'checker'],
+  [/diamante|rombo|diamond/i, 'diamond'],
+  [/zigzag|zig-zag/i, 'zigzag'],
+  [/ola\b|onda|wave/i, 'wave'],
+  [/puerta|door/i, 'door'],
+  [/pendulo|péndulo|columpio/i, 'pendulum'],
+  [/elastic|elástic/i, 'elastic-in'],
+  [/rodar|roll/i, 'roll-in'],
+  [/abanico|fan\b/i, 'fan'],
+  [/tira|slice|persiana v/i, 'slices-h'],
+  [/atardecer|sunset/i, 'sunset'],
+  [/gris|gray|grey/i, 'gray'],
   [/negro/i, 'black'],
   [/blanco/i, 'white'],
   [/fundid|fade/i, 'fade'],
@@ -112,6 +124,48 @@ const CAPCUT_TRANSITION_MAP = [
   [/flash|destello/i, 'flash'],
   [/disolv|dissolv/i, 'dissolve'],
   [/cortinilla|wipe/i, 'wipe-left'],
+  /* Resto del catálogo de CapCut: se agrupa por la palabra más repetida del nombre. */
+  [/cubo|cube/i, 'cube-left'],
+  [/volte|flip|girar carta|carta|tarjeta/i, 'flip-x'],
+  [/cuadr[ií]cula|grid|mosaico/i, 'grid'],
+  [/rompecabezas|puzzle|fragmento|pieza/i, 'puzzle'],
+  [/obturador|shutter|diafragma|apertura|agujero/i, 'hex-iris'],
+  [/escane|scan|haz\b|rayo l/i, 'scan'],
+  [/brillo|brillante|glow|neón|neon|luz|dorado|magic|mágic/i, 'glow'],
+  [/nieve|snow|copos/i, 'snow'],
+  [/polvo|dust|chispa|arena|part[ií]cula|confeti/i, 'dust'],
+  [/parpade|blink|ojo/i, 'blink'],
+  [/negativo|invert|negative/i, 'negative'],
+  [/ca[ií]da|drop|caer|rebote|cae\b/i, 'drop-bounce'],
+  [/explosi[oó]n|explot|boom|impacto/i, 'slam-hit'],
+  [/temblor|tembl|vibr|sismo/i, 'earthquake'],
+  [/se[ñn]al|est[aá]tica|ruido|error|fallo|falla|distorsi[oó]n|digital|pantalla estrop/i, 'glitch-rgb'],
+  [/retro|cinta|vhs|vintage|rec\b/i, 'drift-vhs'],
+  [/matriz|matrix|c[oó]digo/i, 'drift-matrix'],
+  [/espiral|spiral|v[oó]rtice|remol/i, 'swirl-warp'],
+  [/agua|ondulaci|l[ií]quid/i, 'drift-liquid'],
+  [/pincel|tinta|acuarela|mancha/i, 'drift-ink'],
+  [/arco[ií]ris|rainbow|cromátic|cromatic/i, 'rgb-pulse'],
+  [/amor|rosa\b|love|romant|coraz/i, 'heart-iris'],
+  [/papel|p[aá]gina|libro|hoja/i, 'page-curl'],
+  [/deformaci|warp|estir|el[aá]stic/i, 'warp'],
+  [/empuj|push|desplaz/i, 'push-left'],
+  [/circular|c[ií]rculo|anillo|radial|reloj/i, 'iris'],
+  [/marco|polaroid|foto|recuadro|cuadro|caja|pantalla/i, 'rect-iris'],
+  [/panel|persiana|franja|l[ií]nea|tiras|corte/i, 'slices-h'],
+  [/divisi[oó]n|split|dividir|abrir|puertas/i, 'doors-v'],
+  [/fusi[oó]n|combinaci|capas|pila|mezcla|superpos/i, 'dissolve'],
+  [/desvanec|aparici|desaparic|revela|revelad|fundir|suave/i, 'dissolve'],
+  [/enfoque|borros|vidrio|cristal|desenfoc/i, 'blur'],
+  [/zoom|acerca|ampli|lupa/i, 'zoom-in'],
+  [/arriba|ascenso|sube/i, 'slide-up'],
+  [/abajo|baja|descenso/i, 'slide-down'],
+  [/derecha/i, 'slide-right'],
+  [/izquierda|lateral/i, 'slide-left'],
+  [/giro|rota|balanceo|gira/i, 'spin'],
+  [/pulso|latido|ritmo/i, 'pulse'],
+  [/destell|rel[aá]mp|flash|parpad/i, 'flash'],
+  [/sombra|oscur|noche|negra/i, 'black'],
 ];
 
 function capcutTransitionToLocal(name) {
@@ -119,17 +173,25 @@ function capcutTransitionToLocal(name) {
   return hit ? hit[1] : 'fade';
 }
 
-/* Portada de un elemento CapCut: intenta la carátula local y, si no está (los packs
-   grandes no se empaquetan), cae a la URL remota; sin red queda el fondo de respaldo
-   en vez de una imagen rota. */
 const IMG_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
+/* Tarjeta de un elemento del catálogo de CapCut. Solo se usa el NOMBRE: no se
+   descargan ni muestran portadas de CapCut (salvo los stickers, que son la
+   imagen que se coloca en el vídeo). La miniatura de las transiciones es la
+   de nuestra propia transición equivalente; el resto usa un mosaico propio. */
 function capcutCard(item, attr) {
-  const remote = item.url ? String(item.url).replace(/'/g, '%27') : '';
-  const onerror = remote
-    ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${remote}'}else{this.onerror=null;this.src='${IMG_BLANK}'}`
-    : `this.onerror=null;this.src='${IMG_BLANK}'`;
+  let thumb;
+  if (attr === 'data-capcut-sticker') {
+    thumb = `<img class="effect-thumb capcut" src="${item.img}" alt="${escapeHtml(item.name)}" draggable="false" loading="lazy" decoding="async" />`;
+  } else if (attr === 'data-capcut-transition') {
+    const local = TRANSITIONS.find((entry) => entry.id === capcutTransitionToLocal(item.name));
+    thumb = `<div class="effect-thumb capcut capcut-own"><div class="transition-preview ${local ? local.className : ''}"><i></i></div></div>`;
+  } else {
+    const hue = [...String(item.name)].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 360, 7);
+    thumb = `<div class="effect-thumb capcut capcut-own capcut-glyph" style="--h:${hue}"><span>${escapeHtml(String(item.name).trim().charAt(0).toUpperCase())}</span></div>`;
+  }
   return `<button class="effect-card" ${attr}="${item.id}" data-capcut-name="${escapeHtml(item.name)}" title="${escapeHtml(item.name)}">
-              <img class="effect-thumb capcut" src="${item.img}" onerror="${onerror}" alt="${escapeHtml(item.name)}" draggable="false" loading="lazy" decoding="async" />
+              ${thumb}
               <div class="filter-name"><span>${escapeHtml(item.name)}</span></div>
             </button>`;
 }
@@ -3279,7 +3341,7 @@ export function mountDetailsPanel(host) {
         </button>
         ${list.map((item) => `
           <button type="button" class="fx-tile${activeName === item.name ? ' active' : ''}" data-anim-kind="${sub}" data-anim-effect="${escapeHtml(item.name)}" data-anim-id="${item.id}" title="${escapeHtml(item.name)}">
-            <img class="fx-thumb" src="${item.img}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement('span'),{className:'fx-thumb anim-none',textContent:'✦'}))" />
+            <span class="fx-thumb anim-none">✦</span>
             <span>${escapeHtml(item.name)}</span>
           </button>`).join('')}
       </div>`;

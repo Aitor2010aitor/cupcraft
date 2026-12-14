@@ -1,809 +1,204 @@
 <!doctype html>
-<html lang="es" data-type="software" data-radius="round" data-ground="sage" data-buttons="tonal" data-motion>
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>cupcraft: el editor de vídeo gratis y open source</title>
-<meta name="description" content="Corta, compone y exporta vídeo con tu GPU. Un solo ejecutable de 46 MB, sin conexión, gratis y sin cuenta.">
+<title>cupcraft: editor de vídeo gratis para Windows, macOS y Linux</title>
+<meta name="description" content="Editor de vídeo gratis y de código abierto. 476 filtros, 479 transiciones, títulos y subtítulos automáticos, sin cuenta y sin conexión.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="cupcraft: el editor de vídeo gratis y open source">
-<meta property="og:description" content="Un editor de vídeo de 46 MB que funciona sin conexión en tu PC.">
-<meta property="og:image" content="share.jpg">
+<meta property="og:url" content="https://aitor2010aitor.github.io/cupcraft/">
+<meta property="og:title" content="cupcraft: editor de vídeo gratis">
+<meta property="og:description" content="476 filtros, 479 transiciones, títulos y subtítulos automáticos. Sin cuenta y sin conexión.">
+<meta property="og:image" content="https://aitor2010aitor.github.io/cupcraft/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="logo.png" type="image/png"><link rel="apple-touch-icon" href="logo.png">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://aitor2010aitor.github.io/cupcraft/">
-<meta name="site-kind" content="software">
-<meta name="page-type" content="software">
-<link rel="preload" href="assets/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/fonts/fonts.css">
-<link rel="stylesheet" href="assets/system.css">
-<link rel="stylesheet" href="assets/ui/cards.css">
-<link rel="stylesheet" href="assets/motion/motion.css">
-<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
-<link rel="stylesheet" href="assets/layout/layout.css">
-<link rel="stylesheet" href="assets/icons/icon.css">
-<style>
-:root {
-  --p-bg: #ffffff; --p-surface: #f4f4f4; --p-ink: #111111; --p-muted: #6b6b6b;
-  --p-accent: #1a4be0; --p-accent-ink: #ffffff; --p-action: #1a4be0; --p-action-ink: #ffffff;
-  --p-inv-bg: #111111; --p-inv-surface: #1e1e1e; --p-inv-ink: #ffffff; --p-inv-muted: #9a9a9a;
-  --p-inv-accent: #ffffff; --p-inv-accent-ink: #111111; --p-inv-action: #ffffff; --p-inv-action-ink: #111111;
-  --font-display: "Gabarito", system-ui, sans-serif;
-  --font-text: "Figtree", system-ui, sans-serif;
-  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --display-weight: 400;
-  --display-tracking: -0.03em;
-  --display-tracking-xl: -0.04em;
-  --ly-scale: 0.98;
-}
-  .brand-logo { width: 28px; height: 28px; border-radius: 7px; flex: none; }
-  .shot { border-radius: var(--r-lg, 14px); overflow: hidden; background: #0d1117; box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 24px 60px -20px rgb(0 0 0 / .35); }
-  .shot img { display: block; width: 100%; height: auto; }
-  .shot--hero { align-self: center; }
-  .gal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6, 32px) var(--s-5, 24px); margin-top: var(--s-7, 48px); }
-  .gal__item { margin: 0; }
-  .gal__item .shot { display: block; }
-  .gal__item figcaption { margin-top: 12px; }
-  .gal__item figcaption b { display: block; font: 600 18px/1.25 var(--font-display); color: var(--ink, inherit); }
-  .gal__item figcaption b + span { display: block; margin-top: 2px; color: var(--muted, #6b6b6b); font-size: 15px; }
-  @media (max-width: 720px) { .gal { grid-template-columns: 1fr; } }
-  .shot--editor { margin-top: var(--s-7, 48px); }
-  .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5, 24px); margin-top: var(--s-7, 48px); }
-  .tools__group { background: var(--surface); border-radius: var(--r-lg, 14px); padding: var(--s-6, 32px); }
-  .tools__group h3 { margin: 0; font: 600 20px/1.2 var(--font-display); }
-  .tools__group > p { margin: 4px 0 var(--s-5, 20px); font-size: 15px; }
-  .tools__group ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
-  .tools__group li { display: flex; gap: 12px; align-items: flex-start; }
-  .tools__group li b { display: block; font-weight: 600; font-size: 15px; }
-  .tools__group li div > span { display: block; color: var(--muted); font-size: 14px; line-height: 1.4; }
-  .tools__ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in oklab, var(--accent) 12%, transparent); color: var(--accent); }
-  .tools__ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  @media (max-width: 1023px) { .tools { grid-template-columns: 1fr; } }
-  @media (max-width: 559px) { .tools__group { padding: var(--s-5, 20px); } .tools__group ul { grid-template-columns: 1fr; } }
-  /* modo oscuro */
-  html[data-theme="dark"] {
-    color-scheme: dark;
-    --p-bg: #0e1013; --p-surface: #181b20; --p-ink: #eef0f3; --p-muted: #a3a9b2;
-    --p-accent: #6d8dff; --p-accent-ink: #0e1013; --p-action: #4f74ff; --p-action-ink: #ffffff;
-    --p-inv-bg: #f4f4f4; --p-inv-surface: #ffffff; --p-inv-ink: #111111; --p-inv-muted: #555b63;
-    --p-inv-accent: #111111; --p-inv-accent-ink: #ffffff; --p-inv-action: #111111; --p-inv-action-ink: #ffffff;
-    --ground-bg: #1c231b; --ground-surface: #242c23; --ground-ink: #e6ece3; --ground-muted: #a8b2a4; --ground-accent: #8fb286;
-  }
-  html[data-theme="dark"] body { background: var(--p-bg); color: var(--p-ink); }
-  html[data-theme="dark"] .hero__art::after { mix-blend-mode: screen; opacity: .08; }
-  .theme-toggle { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent); background: transparent; color: var(--ink); cursor: pointer; transition: background .2s, transform .15s; }
-  .theme-toggle:hover { background: color-mix(in oklab, var(--ink) 7%, transparent); }
-  .theme-toggle:active { transform: scale(.94); }
-  .theme-toggle svg { width: 18px; height: 18px; }
-  .theme-toggle .i-sun { display: none; }
-  html[data-theme="dark"] .theme-toggle .i-sun { display: block; }
-  html[data-theme="dark"] .theme-toggle .i-moon { display: none; }
-</style>
-<script>(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t})()</script>
-<link rel="stylesheet" href="assets/ui/base.css">
-<link rel="stylesheet" href="assets/ui/window/fragment.css">
-<link rel="stylesheet" href="assets/diagrams/diagram.css">
-<link rel="stylesheet" href="assets/moments/counter-rolls/moment.css">
-<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
-<script src="assets/backgrounds/backgrounds.js"></script>
-<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
-<link rel="modulepreload" href="assets/moments/moments.js">
-<link rel="modulepreload" href="assets/moments/lib.js">
-<link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
-<!-- page CSS: only inside visuals (the hero's art, the editor window, the cards' small UI, the lit panels) -->
-<style>
-  /* the lit sage ground of the hero's art and the export panel */
-  .hero__art { background:
-      radial-gradient(70% 60% at 18% 12%, color-mix(in oklab, var(--ground-surface) 80%, white), transparent 70%),
-      radial-gradient(60% 50% at 90% 100%, color-mix(in oklab, var(--ground-bg) 80%, var(--ground-accent)), transparent 70%),
-      var(--ground-bg); }
-  .lit { background: var(--ground-surface); color: var(--ground-ink); --ink: var(--ground-ink); --muted: var(--ground-muted); }
-  .hero__art::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .22; mix-blend-mode: multiply;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .3 0 0 0 0 .3 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-  .hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 300px; z-index: 2; }
-  .hero__proof { font-size: var(--t-small); color: var(--muted); }
-  @media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 270px; } }
-
-  /* the small hand-drawn UI (window, rows, chips, cards) */
-  .d-win { background: #fff; color: #16181a; border-radius: 12px; overflow: hidden; font: 400 14px/1.4 var(--font-text);
-           box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 24px 60px -28px rgb(0 0 0 / .45); text-align: left; }
-  .d-win__bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-bottom: 1px solid rgb(0 0 0 / .07); font-size: 13px; color: #5d6268; }
-  .d-win__dots { display: flex; gap: 6px; } .d-win__dots i { width: 10px; height: 10px; border-radius: 50%; background: #dcdfe2; }
-  .d-win__body { display: grid; grid-template-columns: 150px 1fr; min-height: 420px; }
-  .d-side { padding: 14px 10px; border-right: 1px solid rgb(0 0 0 / .07); display: grid; align-content: start; gap: 2px; font-size: 13px; color: #4d5257; }
-  .d-side > span { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 7px; }
-  .d-side > span.is-on { background: rgb(26 75 224 / .08); color: #1a4be0; font-weight: 500; }
-  .d-side > span i { width: 14px; height: 14px; border-radius: 4px; background: currentColor; opacity: .3; flex: none; }
-  .d-side .d-side__label { font-size: 13px; color: #6b7076; height: 26px; margin-top: 8px; }
-  .d-main { padding: 16px 18px; display: grid; align-content: start; gap: 12px; min-width: 0; padding-right: var(--ly-cut-room); }
-  .d-main__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .d-main__head h4 { font: 600 16px/1.2 var(--font-text); letter-spacing: -0.01em; margin: 0; color: inherit; }
-  .d-btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: #1a4be0; color: #fff; font-size: 13px; font-weight: 500; }
-  .d-tabs { display: flex; gap: 4px; font-size: 13px; } .d-tabs span { padding: 4px 10px; border-radius: 99px; color: #5d6268; } .d-tabs span.is-on { background: rgb(0 0 0 / .06); color: #16181a; font-weight: 500; }
-  .d-rows { display: grid; border-top: 1px solid rgb(0 0 0 / .07); }
-  .d-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 56px 96px; align-items: center; gap: 12px; padding: 9px 2px; border-bottom: 1px solid rgb(0 0 0 / .07); font-size: 13px; }
-  .d-thumb { width: 36px; height: 36px; border-radius: 8px; }
-  .d-row b { display: block; font-weight: 500; color: #16181a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .d-row small { color: #5d6268; font-size: 13px; }
-  .d-row .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .d-chip { justify-self: end; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 13px; font-weight: 500; background: #e7f4ec; color: #17673f; white-space: nowrap; }
-  .d-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .d-chip--blue { background: #e6ecfc; color: #1a3fb8; }
-  .d-chip--low { background: #fdf0dc; color: #8a5300; }
-  .d-card { background: #fff; color: #16181a; border-radius: 12px; padding: 14px 16px; font: 400 14px/1.4 var(--font-text); text-align: left;
-            box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 18px 44px -20px rgb(0 0 0 / .45); }
-  .d-card h5 { margin: 0 0 4px; font: 600 14px/1.3 var(--font-text); }
-  .d-card p { margin: 0; color: #5d6268; font-size: 13px; }
-  .d-card__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .d-bar { height: 6px; border-radius: 99px; background: #eceeed; overflow: hidden; margin-top: 10px; }
-  .d-bar > i { display: block; height: 100%; width: var(--v, 40%); border-radius: inherit; background: #1a4be0; }
-  .d-note__line { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: #3d4247; border-top: 1px solid rgb(0 0 0 / .06); }
-  .d-note__line:first-of-type { border-top: 0; }
-  .d-note__line i { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #e6ecfc; color: #1a3fb8; font-style: normal; font-size: 12px; font-weight: 700; }
-  .d-note__line b { font-weight: 500; color: #16181a; }
-  .d-note__line code { font: 500 12px/1 var(--font-mono); color: #5d6268; }
-  @media (max-width: 1279px) { .hero__art .d-main__head .d-btn { display: none; } }
-  @media (max-width: 1023px) { .hero__art .d-row:nth-child(n+5) { display: none; } }
-  @media (max-width: 639px) { .hero__art .d-row:nth-child(n+3), .hero__art .d-row .d-chip { display: none; } .hero__art .d-row { grid-template-columns: 36px minmax(0, 1fr) !important; } .d-win__body { grid-template-columns: 1fr; } .d-side { display: none; } .d-row { grid-template-columns: 36px minmax(0, 1fr) 96px; } .d-row .num { display: none; } }
-
-  /* the editor window (app-frame): the media list beside the preview and the timeline */
-  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
-  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
-  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
-  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
-  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
-  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
-  @media (max-width: 1023px) {
-    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .app > .app__pane--list { max-height: 252px; }
-    .app > .app__pane--list::after { display: none; }
-    .app .ui-win__side { display: none; }
-    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
-    .app .ui-win__row:nth-child(n+6) { display: none; }
-    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
-  }
-  @media (max-width: 639px) {
-    .app.ui { grid-template-rows: minmax(0, 1fr); }
-    .app > .app__pane--list { display: none; }
-    .app > .app__pane + .app__pane { border-top: 0; }
-  }
-  .ed { display: grid; grid-template-rows: auto auto auto 1fr; font: 400 13px/1.4 var(--font-text); color: var(--u-ink, #16181a); }
-  .ed__bar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--u-line); color: #5d6268; }
-  .ed__bar b { color: #16181a; font-weight: 600; }
-  .ed__bar .ed__sp { flex: 1; }
-  .ed__exp { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 8px; background: #1a4be0; color: #fff; font-weight: 500; }
-  .ed__view { margin: 16px auto 0; width: min(78%, 480px); aspect-ratio: 16 / 9; border-radius: 10px; position: relative; overflow: hidden;
-    background: linear-gradient(180deg, #24476b 0%, #4f7aa3 44%, #7a5a36 45%, #4a3520 100%); }
-  .ed__view::before { content: ""; position: absolute; right: 12%; top: 14%; width: 14%; aspect-ratio: 1; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 10px rgb(255 240 200 / .7); }
-  .ed__view::after { content: ""; position: absolute; inset: 40% -10% auto -10%; height: 14%; background: #5f8fb8; border-radius: 50%; opacity: .55; }
-  .ed__title { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font: 700 clamp(14px, 2.2vw, 24px)/1.1 var(--font-display); color: #fff; text-shadow: 0 2px 10px rgb(0 0 0 / .35); z-index: 1; }
-  .ed__tc { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 0 12px; font: 500 13px/1 var(--font-mono); color: #3d4247; border-bottom: 1px solid var(--u-line); }
-  .ed__tc i { width: 0; height: 0; border-left: 10px solid #16181a; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
-  .ed__tl { position: relative; padding: 12px 16px 80px 64px; display: grid; gap: 8px; }
-  .ed__ruler { display: flex; justify-content: space-between; font: 400 11px/1 var(--font-mono); color: #6b7076; padding-bottom: 4px; }
-  .ed__trk { position: relative; height: 34px; border-radius: 6px; background: #f3f4f6; }
-  .ed__trk::before { content: attr(data-t); position: absolute; left: -48px; top: 50%; transform: translateY(-50%); font: 500 12px/1 var(--font-mono); color: #5d6268; }
-  .ed__clip { position: absolute; top: 3px; bottom: 3px; left: var(--x); width: var(--w); border-radius: 5px; padding: 0 8px; display: flex; align-items: center; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; }
-  .ed__clip--v { background: #1a4be0; color: #fff; }
-  .ed__clip--t { background: #f2c94c; color: #3a2c00; }
-  .ed__clip--a { background: #2f9e6b; color: #fff; }
-  .ed__clip--m { background: #c9d4f6; color: #1a3fb8; }
-  .ed__clip--a::after, .ed__clip--m::after { content: ""; position: absolute; inset: 55% 8px 6px 8px; opacity: .45;
-    background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); }
-  .ed__head { position: absolute; top: 4px; bottom: 60px; left: calc(64px + 38%); width: 2px; background: #e5484d; border-radius: 2px; }
-  .ed__head::before { content: ""; position: absolute; top: 0; left: -5px; width: 12px; height: 12px; border-radius: 3px; background: #e5484d; }
-  @media (max-width: 1023px) { .ed__view { width: min(56%, 360px); margin-top: 12px; } .ed__tl { padding-bottom: 40px; } }
-  @media (max-width: 639px) { .ed__clip { font-size: 0; } }
-  @media (prefers-reduced-motion: no-preference) {
-    .ed__head { animation: ed-play 4s cubic-bezier(.4, 0, .2, 1) .6s 1 both; }
-    @keyframes ed-play { from { left: calc(64px + 6%); } to { left: calc(64px + 38%); } }
-  }
-
-  /* the three AI cards */
-  .open-cards .panel { --p-h: 248px; }
-  .open-cards .stage > .at-rise { --ax: 20px; --ay: 28px; --fit-max: 300px; }
-  .open-cards .d-note__line:first-of-type { border-top: 1px solid rgb(0 0 0 / .06); }
-  .open-cards > .card { grid-column: 1 / -1; }
-  @media (min-width: 1024px) { .open-cards > .card { grid-column: auto / span 4; } }
-  @media (min-width: 640px) and (max-width: 1023px) {
-    .open-cards > .card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-auto-rows: min-content; column-gap: var(--s-6); align-content: start; }
-    .open-cards > .card > :not(.panel) { grid-column: 1; }
-    .open-cards > .card > .panel { grid-column: 2; grid-row: 1 / span 4; --p-h: 208px; margin: calc(var(--c-gap) - var(--c-pad)) calc(var(--c-gap) - var(--c-pad)) calc(var(--c-gap) - var(--c-pad)) 0; border-radius: calc(var(--c-r) - var(--c-gap)); }
-  }
-  @media (max-width: 639px) { .open-cards .panel { --p-h: 148px; } .open-cards > .card > .panel { margin-top: var(--s-5); } .open-cards .d-note__line:nth-of-type(n+3) { display: none; } }
-
-  /* the export diagram and the story timeline on lit panels */
-  .pad { padding: var(--s-6); display: grid; align-content: center; }
-  .pad > .d-card { width: 100%; }
-  .log .d-note__line { padding: 10px 0; }
-  .log .d-note__line code { width: 52px; flex: none; color: #1a3fb8; }
-  #exportar .panel, #historia .panel { --p-h: 440px; border-radius: var(--r-lg); }
-  @media (max-width: 639px) { #exportar .panel { --p-h: 340px; } }
-
-  .community { --p-h: auto; margin-top: var(--s-5); padding: var(--s-5); }
-  @media (max-width: 1023px) { .community .d-note__line:nth-of-type(n+3) { display: none; } }
-  .community .d-card__row { justify-content: flex-start; } .community .d-card__row .d-chip { margin-left: auto; }
-  .community .d-note__line:first-of-type { border-top: 1px solid rgb(0 0 0 / .06); }
-  /* the figures */
-  .stats { display: grid; gap: var(--s-6); align-content: start; margin-top: var(--s-8); }
-  .stat { border-top: 1px solid var(--line); padding-top: var(--s-4); display: grid; gap: var(--s-2); }
-  @media (min-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (min-width: 1024px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
-  /* the download list */
-  .dl a { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: var(--s-4); min-height: 64px; padding: 10px 16px; border-top: 1px solid rgb(0 0 0 / .07); color: #16181a; text-decoration: none; }
-  .dl .d-win__bar + a { border-top: 0; }
-  .dl code { color: #4d5257 !important; }
-  .dl a:hover b, .dl a:focus-visible b { color: var(--p-accent); }
-  .dl b { display: block; font-weight: 500; }
-  .dl code { font: 400 13px/1.4 var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
-</style>
+<link rel="stylesheet" href="site.css">
+<script>
+(function () {
+  var d = document.documentElement, t; d.classList.add('js');
+  try { t = localStorage.getItem('theme'); } catch (e) {}
+  if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  d.setAttribute('data-theme', t);
+})();
+</script>
 </head>
-<body>
-<!-- type: software (an app, a desktop video editor; site-kind software)
-     deal: hero collage, palette white-link-blue (a plain white tool page with one link blue: a free open-source
-     editor reads honest and technical, not a brand campaign), type gabarito, radius round, nav nav-centre,
-     close close-word, footer footer-columns, rhythm space, buttons tonal, mark stack, ground sage
-     moments: counter-rolls (the #cifras statement: 46 MB, 0 €, 3 systems, 0 accounts)
-     plan: hero (the editor window cut by the frame, an export note looping three steps) / #editor app-frame
-     (media list beside the preview and timeline) / #funciones three open cards (voice, background, subtitles) /
-     #exportar split with a lanes diagram (project -> FFmpeg -> video, audio, text) / #historia split with a changelog card
-     (Cacup to v0.4.12) / #cifras statement with counter-rolls / #descargar split with the five files /
-     #faq split / footer.closing (close-word, columns) -->
-
-<header class="nav nav--centre">
-  <div class="wrap nav__bar">
-    <a class="skip-link" href="#editor">Saltar al contenido</a>
-    <a class="nav__logo" href="#top"><img class="brand-logo" src="logo.png" alt="" width="28" height="28">cupcraft</a>
-    <nav class="nav__links" aria-label="Principal">
-      <div class="nav__item"><a class="nav__link" href="#editor">Editor</a></div>
-      <div class="nav__item"><a class="nav__link" href="#herramientas">Herramientas</a></div>
-      <div class="nav__item"><a class="nav__link" href="#historia">Historia</a></div>
-      <div class="nav__item"><a class="nav__link" href="#versiones">Versiones</a></div>
-      <div class="nav__item"><a class="nav__link" href="#faq">Preguntas</a></div>
-    </nav>
-    <div class="nav__actions">
-      <div class="lang">
-        <button class="theme-toggle lang__btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Idioma" title="Idioma">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>ES</span>
-        </button>
-        <div class="lang__menu" hidden>
-          <button type="button" data-lang="es" lang="es">Español</button>
-          <button type="button" data-lang="en" lang="en">English</button>
-          <button type="button" data-lang="fr" lang="fr">Français</button>
-        </div>
-      </div>
-      <button class="theme-toggle" type="button" aria-label="Cambiar entre modo claro y oscuro" onclick="var d=document.documentElement,t=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}">
-        <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-        <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-      </button>
-      <a class="nav__link" href="https://discord.gg/N2kfVGjeZ7" rel="noopener">Discord</a>
-      <a class="theme-toggle" href="https://github.com/Aitor2010aitor/cupcraft" rel="noopener" aria-label="Repositorio de cupcraft en GitHub" title="GitHub">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
-      </a>
-      <a class="btn btn--primary" href="#descargar">Descargar gratis</a>
+<body id="top">
+<a class="skip" href="#main">Saltar al contenido</a>
+<header class="nav">
+  <nav class="nav__in" aria-label="Principal">
+    <a class="nav__logo" href="#top"><img src="logo.png" alt="" width="28" height="28">cupcraft</a>
+    <div class="nav__links">
+      <a href="#herramientas">Funciones</a>
+      <a href="#versiones">Novedades</a>
+      <a href="#faq">Preguntas</a>
+      <a href="https://discord.gg/N2kfVGjeZ7" rel="noopener">Discord</a>
+      <a href="https://github.com/Aitor2010aitor/cupcraft" rel="noopener">GitHub</a>
     </div>
-    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menú">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-    </button>
-  </div>
+    <div class="lang">
+      <button class="nav__btn lang__btn" type="button" aria-expanded="false" aria-label="Cambiar idioma"><span>ES</span></button>
+      <div class="lang__menu" hidden><button type="button" data-lang="es">Español</button><button type="button" data-lang="en">English</button><button type="button" data-lang="fr">Français</button></div>
+    </div>
+    <button class="nav__btn" id="theme" type="button" aria-label="Cambiar entre claro y oscuro"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg></button>
+    <a class="btn" href="#descargar">Descargar</a>
+  </nav>
 </header>
 
-<main id="top">
-  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
-    <div class="wrap"><div class="hero-text grid hero__grid">
-      <div class="hero__text span-5">
-        <h1 id="hero-h">La alternativa gratis y open source al editor de vídeo que te cobra</h1>
-        <p class="hero__lead">cupcraft corta, compone y exporta tus vídeos con la tarjeta gráfica, sin cuenta ni nube. Es un solo ejecutable de 46 MB que funciona sin conexión.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="#descargar">Descargar gratis<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#editor">Ver el editor</a></div>
-        <p class="hero__proof">Windows, macOS y Linux · Código abierto con licencia MIT</p>
-      </div>
-      <div class="span-7 start-6 shot shot--hero"><img src="img/inicio.jpg" alt="Pantalla de inicio de cupcraft: botón Crear proyecto y la lista de proyectos" width="1460" height="1080" fetchpriority="high"></div>
-    </div></div>
-  </section>
-
-  <section class="section" id="editor" aria-labelledby="editor-h">
-    <div class="wrap">
-      <div class="grid">
-        <h2 class="span-5" id="editor-h">El editor: clips, vista previa y timeline juntos</h2>
-        <div class="span-6 start-7 stack-4">
-          <p>Arrastra los clips de la lista al timeline, coloca texto y audio en sus pistas y mira el resultado al momento: la GPU compone cada fotograma.</p>
-          <a class="link" href="#herramientas">Ver todas las herramientas</a>
-        </div>
-      </div>
-      <div class="shot shot--editor"><img src="img/editor.jpg" alt="El editor de cupcraft: archivos multimedia a la izquierda, reproductor en el centro, propiedades del proyecto a la derecha y la línea de tiempo con pistas de texto, vídeo y audio" width="1920" height="1080" loading="lazy"></div>
+<main id="main">
+<section class="hero" id="editor">
+  <div class="hero__txt">
+    <h1>Tu editor de vídeo. Gratis de verdad.</h1>
+    <p class="lead">Cortes, títulos, subtítulos y efectos en un programa rápido que funciona en tu ordenador. Sin cuenta y sin marcas de agua.</p>
+    <div class="acts">
+      <a class="btn" id="dl-main" href="#descargar"><span data-os="win">Descargar para Windows</span><span data-os="mac" hidden>Descargar para Mac</span><span data-os="linux" hidden>Descargar para Linux</span><span data-os="none" hidden>Ver descargas</span></a>
+      <a class="more" href="#herramientas">Ver qué hace</a>
     </div>
-  </section>
+    <p class="small">Versión 0.4.12.22 para Windows, macOS y Linux</p>
+  </div>
+  <img class="shot" src="img/app/editor.jpg" width="2000" height="1250" alt="La ventana de cupcraft con un vídeo de montañas, un título encima y la línea de tiempo debajo" fetchpriority="high">
+</section>
 
-  <section class="section" id="capturas" aria-labelledby="capturas-h">
-    <div class="wrap">
-      <div class="grid">
-        <h2 class="span-5" id="capturas-h">Así se ve cupcraft</h2>
-        <div class="span-6 start-7 stack-4"><p>Capturas reales de la versión 0.4.12. Pulsa una para verla en grande.</p></div>
-      </div>
-      <div class="gal">
-        <figure class="gal__item"><a class="shot" href="img/capturas/plantillas.jpg" target="_blank" rel="noopener"><img src="img/capturas/plantillas.jpg" alt="Ventana de plantillas de cupcraft" width="1600" height="900" loading="lazy"></a><figcaption><b>Plantillas</b><span>Empieza desde un formato ya montado.</span></figcaption></figure>
-        <figure class="gal__item"><a class="shot" href="img/capturas/nuevo-proyecto.jpg" target="_blank" rel="noopener"><img src="img/capturas/nuevo-proyecto.jpg" alt="Diálogo de nuevo proyecto" width="1600" height="900" loading="lazy"></a><figcaption><b>Nuevo proyecto</b><span>Elige resolución, formato y FPS.</span></figcaption></figure>
-        <figure class="gal__item"><a class="shot" href="img/capturas/texto.jpg" target="_blank" rel="noopener"><img src="img/capturas/texto.jpg" alt="Pestaña de texto con estilos de título" width="1600" height="900" loading="lazy"></a><figcaption><b>Texto</b><span>Estilos de título listos para usar.</span></figcaption></figure>
-        <figure class="gal__item"><a class="shot" href="img/capturas/efectos.jpg" target="_blank" rel="noopener"><img src="img/capturas/efectos.jpg" alt="Pestaña de efectos" width="1600" height="900" loading="lazy"></a><figcaption><b>Efectos</b><span>Desenfoque, luz, grano, 3D y más.</span></figcaption></figure>
-        <figure class="gal__item"><a class="shot" href="img/capturas/transiciones.jpg" target="_blank" rel="noopener"><img src="img/capturas/transiciones.jpg" alt="Pestaña de transiciones" width="1600" height="900" loading="lazy"></a><figcaption><b>Transiciones</b><span>Entre dos clips de la misma pista.</span></figcaption></figure>
-        <figure class="gal__item"><a class="shot" href="img/capturas/subtitulos.jpg" target="_blank" rel="noopener"><img src="img/capturas/subtitulos.jpg" alt="Pestaña de subtítulos" width="1600" height="900" loading="lazy"></a><figcaption><b>Subtítulos</b><span>Genéralos solos con IA, en tu equipo.</span></figcaption></figure>
-        <figure class="gal__item"><a class="shot" href="img/capturas/filtros.jpg" target="_blank" rel="noopener"><img src="img/capturas/filtros.jpg" alt="Pestaña de filtros de color" width="1600" height="900" loading="lazy"></a><figcaption><b>Filtros</b><span>Familias de color y LUT.</span></figcaption></figure>
-        <figure class="gal__item"><a class="shot" href="img/capturas/propiedades-clip.jpg" target="_blank" rel="noopener"><img src="img/capturas/propiedades-clip.jpg" alt="Panel de propiedades de un clip seleccionado" width="1600" height="900" loading="lazy"></a><figcaption><b>Ajustes del clip</b><span>Escala, posición, opacidad y más.</span></figcaption></figure>
-        <figure class="gal__item"><a class="shot" href="img/capturas/menu.jpg" target="_blank" rel="noopener"><img src="img/capturas/menu.jpg" alt="Menú principal de cupcraft" width="1600" height="900" loading="lazy"></a><figcaption><b>Menú</b><span>Proyecto, edición, vista y ayuda.</span></figcaption></figure>
-        <figure class="gal__item"><a class="shot" href="img/capturas/exportar.jpg" target="_blank" rel="noopener"><img src="img/capturas/exportar.jpg" alt="Diálogo de exportar" width="1600" height="900" loading="lazy"></a><figcaption><b>Exportar</b><span>MP4 o WebM, hasta 4K.</span></figcaption></figure>
-      </div>
-    </div>
-  </section>
+<section class="sec" id="cifras" aria-label="cupcraft en cifras">
+  <dl class="nums in">
+    <div><dt>filtros</dt><dd>476</dd></div>
+    <div><dt>transiciones</dt><dd>479</dd></div>
+    <div><dt>estilos de texto</dt><dd>249</dd></div>
+    <div><dt>estilos de subtítulos</dt><dd>150</dd></div>
+  </dl>
+</section>
 
-  <section class="section" style="--hm: 2" id="herramientas" aria-labelledby="herramientas-h">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="herramientas-h">Todas las herramientas de cupcraft</h2>
-        <p class="t-lead muted">Lo que ya trae el editor para cortar, montar y exportar.</p>
-      </div>
-      <div class="tools">
-        <div class="tools__group"><h3>Panel de recursos</h3><p class="muted">Las pestañas de la izquierda del editor.</p><ul>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg></span><div><b>Archivos multimedia</b><span>Importa vídeo, imagen y audio, o arrástralos a la ventana.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><div><b>Audio</b><span>Música, efectos de sonido y voz grabada con el micrófono.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></span><div><b>Voz</b><span>Escribe un texto y cupcraft lo lee con voces locales (Beta).</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></span><div><b>Texto</b><span>Estilos de título, fuentes del sistema y fuentes importadas.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/></svg></span><div><b>Stickers</b><span>Por categorías, también GIF y WebP animados.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></span><div><b>Efectos</b><span>Desenfoque, luz, grano, viñeta, espejo, vibración y 3D.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="9" height="12" rx="1.5"/><rect x="13" y="6" width="9" height="12" rx="1.5"/><path d="M9 12h6"/></svg></span><div><b>Transiciones</b><span>En el corte entre dos clips de la misma pista.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/></svg></span><div><b>Subtítulos</b><span>A mano, desde un SRT o generados solos, con karaoke.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a2 2 0 0 1 0-4h2a3 3 0 0 0 3-3"/></svg></span><div><b>Filtros</b><span>Familias de color y LUT, incluidas al exportar.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span><div><b>Ajuste</b><span>Brillo, contraste, saturación, opacidad, escala y giro.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span><div><b>Plantillas</b><span>Un proyecto nuevo con texto y formato ya puestos.</span></div></li>
-        </ul></div>
-        <div class="tools__group"><h3>Voz y subtítulos</h3><p class="muted">Todo se hace en tu ordenador.</p><ul>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/></svg></span><div><b>Generador de subtítulos</b><span>Elige el clip, el idioma y el efecto, con vistas previas animadas.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span><div><b>Karaoke estilo TikTok</b><span>La línea entera visible y la palabra que suena resaltada.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a2 2 0 0 1 0-4h2a3 3 0 0 0 3-3"/></svg></span><div><b>Efectos y color a elegir</b><span>Color, salto, palabra grande, caja, subrayado y progresivo.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4M22 12h-1"/></svg></span><div><b>Tiempos precisos</b><span>Modelo Whisper Base, audio más limpio y sincronía ajustada.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></span><div><b>Texto a voz (Beta)</b><span>Voces locales en español e inglés, sin enviar nada a internet.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg></span><div><b>Estilos de voz</b><span>Ardilla, joven, grave, gigante, robot, radio y eco.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span><div><b>Más voces</b><span>Descarga voces extra (España incluida) solo cuando tú lo pides.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/></svg></span><div><b>Subtítulos de la voz</b><span>Añade subtítulos karaoke en el mismo paso.</span></div></li>
-        </ul></div>
-        <div class="tools__group"><h3>Línea de tiempo</h3><p class="muted">Para cortar y ordenar los clips.</p><ul>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg></span><div><b>Dividir</b><span>Corta el clip justo en el cursor.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M20 4v16M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3"/></svg></span><div><b>Recortar al cursor</b><span>El inicio con Q y el final con W.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></span><div><b>Duplicar y eliminar</b><span>Copia un clip o quítalo del proyecto.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/></svg></span><div><b>Imán de ajuste</b><span>Los clips se pegan a los bordes y al cursor.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 10-8 10-8-10z"/></svg></span><div><b>Fotogramas clave</b><span>Anima posición, escala, giro y opacidad.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></span><div><b>Deshacer y rehacer</b><span>Hasta 80 pasos, con Ctrl+Z y Ctrl+Y.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5M2 17l10 5 10-5"/></svg></span><div><b>Multipista</b><span>Vídeo, audio, texto, stickers y efectos en pistas.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h10M3 18h10M17 14l4 4-4 4"/></svg></span><div><b>Separar audio</b><span>Saca el sonido de un vídeo a su propia pista.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg></span><div><b>Silenciar y ocultar</b><span>Apaga el sonido o la imagen de una pista entera.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg></span><div><b>Zoom</b><span>Acerca o aleja la línea de tiempo.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="12" height="18" rx="2"/><path d="M8 8h4M8 12h4M18 9l3 3-3 3"/></svg></span><div><b>Menú con clic derecho</b><span>Copiar, cortar, pegar, duplicar, eliminar, dividir y separar audio.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16V4M3 8l4-4 4 4M17 8v12M21 16l-4 4-4-4"/></svg></span><div><b>Mover a cualquier capa</b><span>Arrastra un clip a otra pista; encima de todas crea una capa nueva.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5M2 17l10 5 10-5"/></svg></span><div><b>Orden de capas</b><span>La pista de arriba se dibuja encima, como en CapCut.</span></div></li>
-        </ul></div>
-        <div class="tools__group"><h3>Clip seleccionado</h3><p class="muted">En el panel de detalles de la derecha.</p><ul>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></svg></span><div><b>Velocidad</b><span>Más rápido o más lento.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19l-9-7 9-7zM22 19l-9-7 9-7z"/></svg></span><div><b>Invertir</b><span>Reproduce el clip al revés.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></span><div><b>Volumen y fundidos</b><span>Sube, baja y funde el audio al entrar y salir.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z"/></svg></span><div><b>Croma</b><span>Quita un fondo verde o de otro color.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16V4M3 8l4-4 4 4M17 8v12M21 16l-4 4-4-4"/></svg></span><div><b>Reemplazar color</b><span>Cambia un color del clip por otro.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></span><div><b>Máscara</b><span>Recorta el clip con una forma.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></span><div><b>Girar 90°</b><span>Endereza un vídeo grabado de lado.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 7l-5 5 5 5V7zM16 7l5 5-5 5V7z"/></svg></span><div><b>Espejo</b><span>Voltea la imagen en horizontal.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg></span><div><b>Animaciones</b><span>De entrada, de salida y en bucle.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></span><div><b>Guardar fotograma</b><span>Exporta el fotograma actual como PNG.</span></div></li>
-        </ul></div>
-        <div class="tools__group"><h3>Proyecto</h3><p class="muted">Del inicio a la exportación.</p><ul>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span><div><b>Exportar</b><span>MP4 (H.264 o H.265) y WebM, con la GPU si la hay.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6l2 3h8v13H4z"/><path d="M12 11v6M9 14l3 3 3-3"/></svg></span><div><b>Importar de CapCut</b><span>Abre borradores de CapCut y los convierte.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></span><div><b>Autoguardado</b><span>Cada cambio se guarda en SQLite mientras editas.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2v6h-6M3 22v-6h6"/><path d="M3.5 9a9 9 0 0 1 15-3.4L21 8M20.5 15a9 9 0 0 1-15 3.4L3 16"/></svg></span><div><b>Actualizaciones</b><span>Las versiones nuevas se ofrecen dentro de la app; en Linux pide permiso del sistema.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></span><div><b>Atajos de teclado</b><span>La lista completa, en el menú de ayuda.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><b>Idioma de la app</b><span>Cambia entre español e inglés en Ajustes y se recuerda.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5zM12 7h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5z"/></svg></span><div><b>Novedades al actualizar</b><span>Una ventana te cuenta qué ha cambiado en la versión nueva.</span></div></li>
-          <li><span class="tools__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span><div><b>Instalador .deb para Linux</b><span>Doble clic en Debian, Ubuntu o Mint y queda en el menú de apps.</span></div></li>
-        </ul></div>
-      </div>
-    </div>
-  </section>
+<section class="sec sec--soft" id="herramientas">
+  <div class="head in" id="capturas">
+    <h2>Todo lo que necesita tu vídeo.</h2>
+    <p class="lead">Pasa el ratón por encima y míralo en movimiento antes de aplicarlo.</p>
+  </div>
+  <div class="bento">
+    <article class="tile tile--w in"><div class="tile__txt"><h3>Filtros</h3><p>38 categorías, con una vista grande del antes y el después. También puedes guardar los tuyos.</p></div><div class="tile__img"><img src="img/app/filtros.jpg" width="780" height="1056" loading="lazy" alt="Panel de filtros con sus categorías y miniaturas"></div></article>
+    <article class="tile tile--w in"><div class="tile__txt"><h3>Transiciones</h3><p>Búscalas por nombre y ajusta la duración, hasta 3 segundos, con un solo control.</p></div><div class="tile__img"><img src="img/app/transiciones.jpg" width="780" height="1056" loading="lazy" alt="Panel de transiciones con el control de duración"></div></article>
+    <article class="tile in"><div class="tile__txt"><h3>Texto</h3><p>Estilos, burbujas, plantillas y 102 efectos animados.</p></div><div class="tile__img"><img src="img/app/texto.jpg" width="780" height="1056" loading="lazy" alt="Estilos de texto de colores en el panel de texto"></div></article>
+    <article class="tile in"><div class="tile__txt"><h3>Subtítulos</h3><p>Se escriben solos y resaltan cada palabra al decirla.</p></div><div class="tile__img"><img src="img/app/subtitulos.jpg" width="780" height="1056" loading="lazy" alt="Panel de subtítulos con estilos de karaoke"></div></article>
+    <article class="tile in"><div class="tile__txt"><h3>Efectos</h3><p>VHS, desenfoque, 3D, movimiento y 96 combinados listos para usar.</p></div><div class="tile__img"><img src="img/app/efectos.jpg" width="780" height="1056" loading="lazy" alt="Panel de efectos con miniaturas de cada uno"></div></article>
+  </div>
+</section>
 
-  <section class="section" id="exportar" aria-labelledby="exportar-h">
-    <div class="wrap">
-      <div class="grid">
-        <div class="span-5 stack-5">
-          <h2 id="exportar-h">Exporta el vídeo en MP4 o WebM con tu GPU</h2>
-          <p>FFmpeg viene dentro del ejecutable. cupcraft usa NVENC en NVIDIA, Quick Sync en Intel y AMF en AMD, y si no hay GPU codifica con el procesador.</p>
-          <a class="link" href="#descargar">Elegir tu descarga</a>
-        </div>
-        <div class="span-6 start-7">
-          <div class="panel lit"><div class="dg" data-diagram><script type="application/json">{"layout":"lanes","curve":"curve","size":"card","alt":"Un proyecto de cupcraft pasa por FFmpeg y sale como vídeo, audio y texto en un solo archivo MP4 o WebM.","input":{"label":"Proyecto","icon":"ui:clapperboard","meta":"1080p"},"core":{"label":"FFmpeg","icon":"logos:ffmpeg-icon"},"lanes":[{"label":"Vídeo","icon":"ui:film","meta":"NVENC"},{"label":"Audio","icon":"ui:audio-lines","meta":"AAC"},{"label":"Texto","icon":"ui:captions","meta":"Capas"}],"output":{"label":"MP4 o WebM","icon":"ui:file-video"}}</script></div></div>
-        </div>
-      </div>
-    </div>
-  </section>
+<section class="sec night" id="linea">
+  <div class="head in">
+    <h2>Una línea de tiempo con imán.</h2>
+    <p class="lead">Borra un clip y los demás se juntan. Sin huecos negros en medio del vídeo.</p>
+  </div>
+  <img class="shot in" src="img/app/linea.jpg" width="2000" height="379" loading="lazy" alt="Línea de tiempo con un título, tres clips de vídeo y una pista de música">
+  <div class="trio in">
+    <div><h3>Ves lo que cortas</h3><p>Cada clip enseña sus fotogramas reales y cada audio, su onda.</p></div>
+    <div><h3>Capas sin pensar</h3><p>Arrastra un clip hacia arriba y se crea una pista nueva.</p></div>
+    <div><h3>Curvas de velocidad</h3><p>Acelera y frena dentro del mismo clip, con fotogramas clave para lo demás.</p></div>
+  </div>
+</section>
 
-  <section class="section" id="historia" aria-labelledby="historia-h">
-    <div class="wrap">
-      <div class="grid">
-        <div class="span-5 stack-5">
-          <h2 id="historia-h">De Cacup a cupcraft en un mes</h2>
-          <p>Empezó el 27 de octubre como Cacup. Pasó por un lanzador en C++ con WebView2 y por C#, cambió de nombre y acabó reescrito en Rust para ser rápido y ligero.</p>
-        </div>
-        <div class="span-6 start-7">
-          <div class="panel lit pad" role="img" aria-label="La historia de cupcraft: Cacup el 27 de octubre, openCUP el 29, C# el 2 de noviembre, el nombre cupcraft el 6, Rust del 9 al 19 y la versión 0.4.6 el 26 de noviembre y la 0.4.12 el 27">
-            <div class="d-card log" data-ui aria-hidden="true">
-              <div class="d-card__row"><h5>Historial de cupcraft</h5><span class="d-chip d-chip--blue">v0.4.12</span></div>
-              <div class="d-note__line"><code>27 oct</code><span><b>Cacup</b>, la primera idea</span></div>
-              <div class="d-note__line"><code>29 oct</code><span><b>openCUP</b>: C++ con WebView2</span></div>
-              <div class="d-note__line"><code>2 nov</code><span>Segunda versión en <b>C#</b></span></div>
-              <div class="d-note__line"><code>6 nov</code><span>Se llama <b>cupcraft</b></span></div>
-              <div class="d-note__line"><code>9 nov</code><span>Reescrito en <b>Rust</b> con wgpu</span></div>
-              <div class="d-note__line"><code>26 nov</code><span><b>v0.4.6</b>, se actualiza solo</span></div>
-              <div class="d-note__line"><code>27 nov</code><span><b>v0.4.12</b>, keyframes e idiomas</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+<section class="sec" id="local">
+  <div class="head in">
+    <h2>Tus vídeos no salen de tu ordenador.</h2>
+    <p class="lead">Sin nube, sin cuenta y sin telemetría. La IA también trabaja en tu equipo.</p>
+  </div>
+  <div class="trio in">
+    <div><h3>Subtítulos automáticos</h3><p>Whisper escucha el clip y lo transcribe. El modelo se descarga una sola vez.</p></div>
+    <div><h3>Quitar el fondo</h3><p>Recorta a la persona sin pantalla verde, o usa el croma si la tienes.</p></div>
+    <div><h3>Texto a voz</h3><p>Escribe la frase, elige una voz y añádela a la línea de tiempo.</p></div>
+  </div>
+</section>
 
-  <section class="section" id="versiones" aria-labelledby="versiones-h">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="versiones-h">Cada versión de cupcraft</h2>
-        <p class="t-lead muted">Lo que trajo cada una, de la más nueva a la más antigua.</p>
-      </div>
-      <div class="vers">
-        <article class="ver ver--now"><header><b class="ver__n">v0.4.12</b><small>27 nov</small><em class="ver__new">Última</em></header><h3>Keyframes con rombos y 8 idiomas</h3><ul><li><span>Rombos de keyframes en Escala, Posición, Rotación y Opacidad: anima cualquier propiedad en el tiempo.</span></li><li><span>La vista previa y el arrastre en el escenario respetan los keyframes.</span></li><li><span>Idioma de la app: español, inglés, francés, alemán, portugués, ruso, japonés y chino.</span></li><li><span>¿Falta tu idioma? Exporta una plantilla JSON, tradúcela (a mano o con una IA) e impórtala.</span></li></ul></article>
-        <article class="ver"><header><b class="ver__n">v0.4.11.1</b><small>27 nov</small></header><h3>Generador de subtítulos y karaoke a tu gusto</h3><ul><li><span>Ventana para generar subtítulos: eliges el clip, el idioma y el efecto karaoke.</span></li><li><span>Más efectos karaoke y selector de color.</span></li><li><span>Más voces, incluidas las de España, y arreglo de las voces Amy, Joe y Ald.</span></li><li><span>Idioma de la app en español o inglés, desde Ajustes.</span></li><li><span>Subtítulos más precisos con Whisper Base. Texto a voz marcado como Beta.</span></li></ul></article>
-        <article class="ver"><header><b class="ver__n">v0.4.11</b><small>27 nov</small></header><h3>Linux al día</h3><ul><li><span>Los subtítulos (Whisper) se instalan en Linux con el aviso de contraseña del sistema.</span></li><li><span>cupcraft encuentra FFmpeg en tu sistema, así que exportar funciona.</span></li></ul></article>
-        <article class="ver"><header><b class="ver__n">v0.4.10.1</b><small>27 nov</small></header><h3>Novedades tras actualizar</h3><ul><li><span>Al actualizar, una ventana muestra la versión instalada y qué ha cambiado.</span></li></ul></article>
-        <article class="ver"><header><b class="ver__n">v0.4.10</b><small>27 nov</small></header><h3>Instalador para Linux</h3><ul><li><span>Paquete .deb para Debian, Ubuntu y Linux Mint.</span></li><li><span>Las actualizaciones en Linux piden permiso con pkexec.</span></li><li><span>Arreglado el aviso de actualización que no desaparecía.</span></li></ul></article>
-        <article class="ver"><header><b class="ver__n">v0.4.9</b><small>27 nov</small></header><h3>Subtítulos karaoke y estilos de voz</h3><ul><li><span>Subtítulos karaoke estilo TikTok, con 5 colores y salto opcional.</span></li><li><span>Estilos de voz: ardilla, joven, grave, gigante, robot, radio y eco.</span></li><li><span>Más voces y subtítulos automáticos para la voz generada.</span></li></ul></article>
-        <article class="ver"><header><b class="ver__n">v0.4.8.1</b><small>27 nov</small></header><h3>Clic derecho y capas libres</h3><ul><li><span>Menú con clic derecho en los clips.</span></li><li><span>Mueve cualquier clip a cualquier capa, y crea una capa nueva arrastrando arriba.</span></li><li><span>La pista de arriba se dibuja encima. Iconos de la barra más grandes.</span></li></ul></article>
-        <article class="ver"><header><b class="ver__n">v0.4.8</b><small>27 nov</small></header><h3>El primer menú contextual</h3><ul><li><span>Menú con clic derecho y cambio de capa al arrastrar clips.</span></li></ul></article>
-        <article class="ver"><header><b class="ver__n">v0.4.7</b><small>26 nov</small></header><h3>Icono propio</h3><ul><li><span>El icono va dentro de cupcraft.exe.</span></li></ul></article>
-        <article class="ver"><header><b class="ver__n">v0.4.6</b><small>26 nov</small></header><h3>Se actualiza solo</h3><ul><li><span>Actualización automática desde GitHub y guardado al cerrar.</span></li><li><span>Versiones para Windows, macOS y Linux.</span></li></ul></article>
-      </div>
-      <p class="vers__more"><a class="link" href="https://github.com/Aitor2010aitor/cupcraft/releases" rel="noopener">Ver todas en GitHub</a></p>
+<section class="sec sec--soft" id="exportar">
+  <div class="duo">
+    <div class="duo__l in">
+      <h2>Exporta con tu gráfica.</h2>
+      <p class="lead">Si tu tarjeta puede codificar vídeo, cupcraft la usa. Si no, lo hace el procesador.</p>
     </div>
-  </section>
+    <dl class="spec in">
+      <div><dt>MP4</dt><dd>H.264 · H.265</dd></div>
+      <div><dt>WebM</dt><dd>VP9</dd></div>
+      <div><dt>NVIDIA</dt><dd>NVENC</dd></div>
+      <div><dt>Intel</dt><dd>Quick Sync</dd></div>
+      <div><dt>AMD</dt><dd>AMF</dd></div>
+    </dl>
+  </div>
+</section>
 
-  <section class="section" id="cifras" aria-labelledby="cifras-h">
-    <div class="wrap">
-      <h2 id="cifras-h">Un editor completo que cabe en 46 MB</h2>
-      <div class="stats" data-moment="counter-rolls">
-        <div class="stat"><p class="t-stat">46 MB</p><p class="t-small muted">un solo ejecutable con FFmpeg dentro</p></div>
-        <div class="stat"><p class="t-stat">0 €</p><p class="t-small muted">gratis y de código abierto, licencia MIT</p></div>
-        <div class="stat"><p class="t-stat">3</p><p class="t-small muted">sistemas: Windows, macOS y Linux</p></div>
-        <div class="stat"><p class="t-stat">0</p><p class="t-small muted">cuentas, nube o telemetría</p></div>
-      </div>
-    </div>
-  </section>
+<section class="sec" id="descargar">
+  <div class="head in">
+    <h2>Descarga cupcraft.</h2>
+    <p class="lead">Los instaladores ya llevan FFmpeg. No tienes que añadir nada más.</p>
+  </div>
+  <div class="dl">
+    <div class="box in"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.3 10.6 4.3v7.2H3zM11.5 4.2 21 2.9v8.6h-9.5zM3 12.4h7.6v7.3L3 18.6zM11.5 12.4H21v8.7l-9.5-1.3z"/></svg><h3>Windows</h3><div class="dl__a"><a class="btn" href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-setup-windows-x86_64.exe">Descargar</a><a href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-windows-x86_64.exe">Versión portátil</a></div></div>
+    <div class="box in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11.5" rx="1.6"/><path d="M1.8 19h20.4" stroke-linecap="round"/></svg><h3>macOS</h3><div class="dl__a"><a class="btn" href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-macos-aarch64.dmg">Para chip Apple</a><a href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-macos-x86_64.dmg">Para Mac con Intel</a></div></div>
+    <div class="box in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="m7 9.5 3 2.7-3 2.7M12.5 15H17"/></svg><h3>Linux</h3><div class="dl__a"><a class="btn" href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-linux-x86_64.deb">Descargar .deb</a><a href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-linux-x86_64.tar.gz">Versión portátil</a></div></div>
+  </div>
+  <p class="small note">Las versiones de macOS y Linux son experimentales. cupcraft aún no está firmado, así que Windows o macOS pueden avisarte al abrirlo.</p>
+</section>
 
-  <section class="section" style="--hm: 2" id="descargar" aria-labelledby="descargar-h">
-    <div class="wrap">
-      <div class="grid">
-        <div class="span-5 stack-5">
-          <h2 id="descargar-h">Descarga cupcraft para tu sistema</h2>
-          <p>Abre el instalador: no pide permisos de administrador. Si Windows muestra SmartScreen, pulsa «Más información» y luego «Ejecutar de todas formas». Se actualiza solo.</p>
-          <a class="link" href="https://github.com/Aitor2010aitor/cupcraft/releases/latest" rel="noopener">Todas las versiones</a>
-        </div>
-        <div class="span-6 start-7">
-          <div class="panel lit pad"><div class="d-win dl" data-ui><div class="d-win__bar"><span class="d-win__dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Archivos de la última versión</span></div>
-            <a href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-setup-windows-x86_64.exe"><span class="ic-tile ic-tile--40"><img class="ic ic-28" src="assets/icons/windows.svg" alt="" width="28" height="28"></span><span><b>Windows · instalador (recomendado)</b><code>cupcraft-setup-windows-x86_64.exe</code></span></a>
-            <a href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-windows-x86_64.exe"><span class="ic-tile ic-tile--40"><img class="ic ic-28" src="assets/icons/windows.svg" alt="" width="28" height="28"></span><span><b>Windows · portable, sin instalar</b><code>cupcraft-windows-x86_64.exe</code></span></a>
-            <a href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-macos-aarch64.tar.gz"><span class="ic-tile ic-tile--40"><img class="ic ic-28 ic-ink" src="assets/icons/apple.svg" alt="" width="23" height="28"></span><span><b>macOS · Apple Silicon (experimental)</b><code>cupcraft-macos-aarch64.tar.gz</code></span></a>
-            <a href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-macos-x86_64.tar.gz"><span class="ic-tile ic-tile--40"><img class="ic ic-28 ic-ink" src="assets/icons/apple.svg" alt="" width="23" height="28"></span><span><b>macOS · Intel (experimental)</b><code>cupcraft-macos-x86_64.tar.gz</code></span></a>
-            <a href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-linux-x86_64.deb"><span class="ic-tile ic-tile--40"><img class="ic ic-28" src="assets/icons/linux-tux.svg" alt="" width="24" height="28"></span><span><b>Linux · instalador .deb (Debian, Ubuntu, Mint)</b><code>cupcraft-linux-x86_64.deb</code></span></a>
-            <a href="https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-linux-x86_64.tar.gz"><span class="ic-tile ic-tile--40"><img class="ic ic-28" src="assets/icons/linux-tux.svg" alt="" width="24" height="28"></span><span><b>Linux · portable (experimental)</b><code>cupcraft-linux-x86_64.tar.gz</code></span></a>
-          </div></div>
-        </div>
-      </div>
-    </div>
-  </section>
+<section class="sec sec--soft" id="versiones">
+  <div class="head in"><h2>Novedades</h2><a class="more" href="https://github.com/Aitor2010aitor/cupcraft/releases" rel="noopener">Todas las versiones</a></div>
+  <div class="news">
+    <div class="box in"><div><p class="v">0.4.12.22</p><h3>Filtros, texto y línea de tiempo</h3></div><ul><li>De 130 a 476 filtros, en 38 categorías</li><li>96 efectos combinados y nuevos efectos 3D</li><li>30 formas de animar los subtítulos palabra por palabra</li><li>Imán y fotogramas reales en la línea de tiempo</li></ul></div>
+    <div class="box in"><div><p class="v">0.4.12.21</p><h3>Transiciones</h3></div><ul><li>479 transiciones nuevas por categorías</li><li>Vista previa animada al pasar el ratón</li><li>Duración recomendada para cada una</li><li>Mejor importación de borradores de CapCut</li></ul></div>
+  </div>
+</section>
 
-  <section class="section" style="--hm: 2" id="faq" aria-labelledby="faq-h">
-    <div class="wrap">
-      <div class="grid">
-        <div class="span-5 stack-4">
-          <h2 id="faq-h">Preguntas sobre cupcraft</h2>
-          <p>¿Falta la tuya? Pregunta en el Discord.</p>
-          <a class="link" href="#contact">Hablar con la comunidad</a>
-          <div class="panel lit pad community" role="img" aria-label="El servidor de Discord de cupcraft, donde se resuelven dudas y se proponen ideas">
-            <div class="d-card" data-ui aria-hidden="true">
-              <div class="d-card__row"><span class="ic-tile ic-tile--28"><img class="ic ic-20 ic-land" src="assets/icons/discord.svg" alt="" width="20" height="16"></span><h5>cupcraft en Discord</h5><span class="d-chip">Abierto</span></div>
-              <div class="d-note__line"><code>#ayuda</code><span>¿Cómo exporto en 4K?</span></div>
-              <div class="d-note__line"><code>#ideas</code><span>Plantillas de texto animado</span></div>
-              <div class="d-note__line"><code>#novedades</code><span>Ya está la v0.4.12</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="span-6 start-7 faq">
-          <div class="faq__item"><h3>¿cupcraft es gratis de verdad?</h3><p>Sí. Es código abierto con licencia MIT: sin pagos, sin marcas de agua y sin suscripción.</p></div>
-          <div class="faq__item"><h3>¿El editor necesita internet?</h3><p>No. Editar y exportar funciona sin conexión. Solo busca actualizaciones si hay red.</p></div>
-          <div class="faq__item"><h3>¿Por qué Windows avisa al abrirlo?</h3><p>El ejecutable no está firmado. Pulsa «Más información» y «Ejecutar de todas formas».</p></div>
-          <div class="faq__item"><h3>¿cupcraft abre proyectos de CapCut?</h3><p>Importa borradores de CapCut en modo lectura. cupcraft no tiene relación con ByteDance ni CapCut.</p></div>
-          <div class="faq__item"><h3>¿Puedo generar subtítulos automáticos?</h3><p>Sí. El generador usa Whisper en tu ordenador, con efectos karaoke y el color que quieras. Nada sale de tu equipo.</p></div>
-          <div class="faq__item"><h3>¿Pierdo el vídeo si se cierra?</h3><p>No. Guarda solo en SQLite mientras editas y te pide guardar al cerrar.</p></div>
-          <div class="faq__item"><h3>¿Las actualizaciones de cupcraft son seguras?</h3><p>Sí. Cada descarga se comprueba con SHA-256 antes de instalarse.</p></div>
-        </div>
-      </div>
-    </div>
-  </section>
+<section class="sec" id="historia">
+  <div class="head in"><h2>De Cacup a cupcraft.</h2></div>
+  <ol class="hist in">
+    <li><time datetime="2026-10-27">27 de octubre</time><p>Nace Cacup</p></li>
+    <li><time datetime="2026-10-29">29 de octubre</time><p>openCUP, en C++</p></li>
+    <li><time datetime="2026-11-02">2 de noviembre</time><p>Se reescribe en C#</p></li>
+    <li><time datetime="2026-11-06">6 de noviembre</time><p>Pasa a llamarse cupcraft</p></li>
+    <li><time datetime="2026-11-09">9 de noviembre</time><p>Todo nuevo, en Rust</p></li>
+    <li><time datetime="2026-12-14">14 de diciembre</time><p>Versión 0.4.12.22</p></li>
+  </ol>
+</section>
+
+<section class="sec sec--soft" id="faq">
+  <div class="head in"><h2>Preguntas</h2></div>
+  <div class="faq in">
+    <details><summary>¿cupcraft es gratis de verdad?</summary><p>Sí. Es código abierto con licencia MIT: sin pagos, sin marcas de agua y sin suscripción.</p></details>
+    <details><summary>¿Necesita internet?</summary><p>No para editar ni exportar. Solo se conecta para buscar actualizaciones y para las descargas que tú pidas, como el modelo de subtítulos.</p></details>
+    <details><summary>¿Por qué Windows avisa al abrirlo?</summary><p>Porque el programa aún no está firmado. Pulsa «Más información» y después «Ejecutar de todas formas».</p></details>
+    <details><summary>¿Puedo abrir mis proyectos de CapCut?</summary><p>Puedes importar borradores de CapCut sin modificar el original. En Windows los encuentra solo.</p></details>
+    <details><summary>¿Pierdo el vídeo si se cierra de golpe?</summary><p>No. El proyecto se guarda solo mientras editas.</p></details>
+    <details><summary>¿Cómo se actualiza?</summary><p>Te avisa al abrirlo cuando hay una versión nueva. Cada descarga se comprueba con SHA-256 antes de instalarse.</p></details>
+  </div>
+</section>
+
+<section class="sec last">
+  <img src="logo.png" alt="" width="96" height="96" loading="lazy">
+  <h2>Empieza tu próximo vídeo.</h2>
+  <div class="acts"><a class="btn" href="#descargar">Descargar gratis</a><a class="more" href="https://discord.gg/N2kfVGjeZ7" rel="noopener">Entrar en el Discord</a></div>
+</section>
 </main>
 
-<footer class="footer closing" style="--hm: 2" id="contact" aria-labelledby="close-h">
-  <div class="wrap">
-    <div class="closing__cta close--word">
-      <div class="section-head--split">
-        <div><h2 id="close-h">Edita tu próximo vídeo en cupcraft</h2><p class="t-lead">Gratis y sin cuenta. Ideas y fallos, en el <a class="link" href="https://discord.gg/N2kfVGjeZ7" rel="noopener">Discord</a>.</p></div>
-        <a class="btn btn--primary" href="#descargar">Descargar gratis<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-      </div>
-      <p class="close__word" aria-hidden="true">cupcraft</p>
-    </div>
-    <div class="closing__links">
-      <div class="grid">
-        <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top"><img class="brand-logo" src="logo.png" alt="" width="28" height="28">cupcraft</a>
-          <p class="footer__lede">Edición de vídeo nativa, local y gratis.</p>
-        </div>
-        <div class="span-2 footer__col"><h3>Editor</h3><ul><li><a href="#editor">La ventana</a></li><li><a href="#exportar">Exportar</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Funciones</h3><ul><li><a href="#herramientas">Herramientas</a></li><li><a href="#cifras">Cifras</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Historia</h3><ul><li><a href="#historia">Cómo nació</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Preguntas</h3><ul><li><a href="#faq">Dudas</a></li><li><a href="https://discord.gg/N2kfVGjeZ7" rel="noopener">Discord</a></li><li><a href="https://github.com/Aitor2010aitor/cupcraft" rel="noopener">GitHub</a></li><li><a class="js-bug" href="https://github.com/Aitor2010aitor/cupcraft/issues/new?labels=bug" rel="noopener">Reportar un bug</a></li></ul></div>
-      </div>
-      <div class="footer__legal">
-        <span>&copy; 2026 AITOR2010 · Licencia MIT · Programado con Claude (Anthropic)</span>
-        <div class="socials"></div>
-        <span class="credits">Sin relación con ByteDance ni CapCut. Los nombres y logos de productos son marcas de sus dueños.</span>
-      </div>
-    </div>
-  </div>
+<footer class="foot" id="contact">
+  <div class="foot__links"><a href="https://github.com/Aitor2010aitor/cupcraft" rel="noopener">GitHub</a><a href="https://discord.gg/N2kfVGjeZ7" rel="noopener">Discord</a><a href="#historia">Historia</a><a class="js-bug" data-type="bug" href="https://github.com/Aitor2010aitor/cupcraft/issues/new?labels=bug">Reportar un bug</a><a class="js-bug" data-type="sug" href="https://github.com/Aitor2010aitor/cupcraft/issues/new?labels=suggestion">Enviar sugerencia</a></div>
+  <p>© 2026 AITOR2010. Licencia MIT. Programado con Claude (Anthropic).</p>
+  <p>cupcraft no tiene relación con ByteDance ni CapCut. Los nombres de productos son marcas de sus dueños.</p>
 </footer>
 
-<!-- animaciones de scroll: cada bloque entra al llegar a la pantalla, bajando (desde abajo) y subiendo (desde arriba) -->
-<style>
-html.rv-on .rv { opacity: 0; transform: translateY(32px); filter: blur(6px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .85s cubic-bezier(.2,.7,.2,1), filter .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--rv-d, 0ms); }
-html.rv-on .rv.rv--up { transform: translateY(-32px); }
-html.rv-on .rv.rv--img { transform: translateY(48px) scale(.94); }
-html.rv-on .rv.rv--img.rv--up { transform: translateY(-48px) scale(.94); }
-html.rv-on .rv.is-in { opacity: 1; transform: none; filter: none; }
-@media (prefers-reduced-motion: reduce) { html.rv-on .rv { opacity: 1; transform: none; filter: none; transition: none; } }
-</style>
-<script>
-(function () {
-  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var sel = '.hero__text > *, .shot, .gal__item figcaption, main h2, main .grid > div, .tools__group, .tools__group li, .ver, .stat, .faq__item, .panel, .closing__cta, .closing__links, .close__word, footer .wrap > *';
-  var all = Array.prototype.slice.call(document.querySelectorAll(sel)).filter(function (el) { return !el.matches('.hero__text'); });
-  var els = all.filter(function (el) {
-    return !all.some(function (o) { return o !== el && o.contains(el) && !o.classList.contains('tools__group'); });
-  });
-  document.documentElement.classList.add('rv-on');
-  var hero = [];
-  els.forEach(function (el) {
-    el.classList.add('rv');
-    if (el.matches('.shot')) el.classList.add('rv--img');
-    var sib = Array.prototype.filter.call(el.parentNode.children, function (c) { return els.indexOf(c) > -1; });
-    el.__rvD = Math.min(sib.indexOf(el), 8) * 70; el.style.setProperty('--rv-d', el.__rvD + 'ms');
-    if (el.closest('.hero')) { el.classList.add('is-in'); hero.push(el); }
-  });
-  var io = new IntersectionObserver(function (es) {
-    es.forEach(function (e) {
-      var el = e.target;
-      if (e.isIntersecting) { el.classList.add('is-in'); clearTimeout(el.__rvT); el.__rvT = setTimeout(function () { el.style.setProperty('--rv-d', '0ms'); }, 1000 + (el.__rvD || 0)); }
-      else { clearTimeout(el.__rvT); el.style.setProperty('--rv-d', (el.__rvD || 0) + 'ms'); el.classList.remove('is-in'); el.classList.toggle('rv--up', e.boundingClientRect.top < 0); }
-    });
-  }, { rootMargin: '0px 0px -6% 0px', threshold: 0 });
-  els.forEach(function (el) { if (hero.indexOf(el) < 0) io.observe(el); });
-  setTimeout(function () { hero.forEach(function (el) { io.observe(el); }); }, 1400);
-  // red de seguridad (pantallas pequenas, PCs lentos): lo que se ve en pantalla nunca se queda oculto
-  var swT = false;
-  function sweep() {
-    swT = false;
-    var vh = innerHeight;
-    els.forEach(function (el) {
-      if (el.classList.contains('is-in')) return;
-      var r = el.getBoundingClientRect();
-      if (r.top < vh * 0.94 && r.bottom > 0) el.classList.add('is-in');
-    });
-  }
-  function askSweep() { if (!swT) { swT = true; setTimeout(sweep, 120); } }
-  addEventListener('scroll', askSweep, { passive: true });
-  addEventListener('resize', askSweep);
-  var swN = 0, swI = setInterval(function () { sweep(); if (++swN > 20) clearInterval(swI); }, 1000);
-})();
-</script>
-<!-- raton encima de una herramienta: esa se acerca, las demas se alejan; fotos que crecen y se van con el scroll -->
-<style>
-.tools__group li { position: relative; padding: 10px; margin: -10px; border-radius: 12px; }
-html .tools__group li, html.rv-on .tools__group li.rv {
-  transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .85s cubic-bezier(.2,.7,.2,1), filter .5s cubic-bezier(.2,.7,.2,1), scale .35s cubic-bezier(.2,.9,.3,1.2), translate .35s cubic-bezier(.2,.9,.3,1.2), background-color .3s, box-shadow .35s;
-  transition-delay: var(--rv-d, 0ms), var(--rv-d, 0ms), 0ms, 0ms, 0ms, 0ms, 0ms;
-}
-.tools__ic { transition: transform .35s cubic-bezier(.2,.9,.3,1.4), background-color .3s, color .3s; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .tools__group li:hover { z-index: 2; scale: 1.07; translate: 0 -4px; background: var(--card, var(--bg)); box-shadow: 0 2px 4px rgb(0 0 0 / .06), 0 18px 40px -12px rgb(0 0 0 / .3); }
-  .tools__group li:hover .tools__ic { transform: scale(1.12) rotate(-6deg); background: var(--accent); color: var(--bg); }
-  html .tools:has(li:hover) li:not(:hover), html.rv-on .tools:has(li:hover) li.rv.is-in:not(:hover) { scale: .95; translate: 0 2px; opacity: .45; filter: blur(.6px); }
-}
-.shot, .ver { will-change: scale, translate; }
-</style>
-<script>
-(function () {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var shots = Array.prototype.slice.call(document.querySelectorAll('.shot, .ver'));
-  var ticking = false;
-  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function ease(t) { return 1 - Math.pow(1 - t, 3); }
-  function update() {
-    ticking = false;
-    var vh = innerHeight;
-    shots.forEach(function (el) {
-      var r = el.getBoundingClientRect();
-      if (r.bottom < -100 || r.top > vh + 100) return;
-      var enter = clamp((vh - r.top) / (vh * 0.75));
-      var leave = clamp(r.bottom / (vh * 0.55));
-      var s = ease(Math.min(enter, leave));
-      el.style.scale = (0.84 + 0.16 * s).toFixed(4);
-      el.style.translate = '0 ' + ((1 - s) * (enter < leave ? 70 : -50)).toFixed(1) + 'px';
-      el.style.opacity = (0.35 + 0.65 * s).toFixed(3);
-    });
-  }
-  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
-  addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', onScroll);
-  update();
-})();
-</script>
-<!-- raton encima de un titulo: un fondo de color lo recorre como un rotulador; raton encima de una foto: zoom suave -->
-<style>
-.hl { background-image: linear-gradient(color-mix(in oklab, var(--accent) 38%, transparent), color-mix(in oklab, var(--accent) 38%, transparent)); background-repeat: no-repeat; background-position: 0 88%; background-size: 0% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: .18em; padding: 0 .08em; margin: 0 -.08em; transition: background-size .6s cubic-bezier(.65,0,.25,1); }
-.shot img { transition: transform .9s cubic-bezier(.2,.7,.2,1); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .hl-host:hover > .hl, .tools__group li:hover .hl, .faq__item:hover .hl { background-size: 100% 100%; }
-  .shot:hover img { transform: scale(1.04); }
-}
-</style>
-<script>
-// cualquier texto: titulos, subtitulos, descripciones, listas, preguntas y pie
-document.querySelectorAll('main h1, main h2, main h3, main p, main li > span, main li > b, main li > small, main dt, main dd, main summary, main figcaption, footer p, footer li > a').forEach(function (h) {
-  if (h.closest('.btn, .nav, svg, .dg, [data-diagram], .t-stat, .lang, .hl') || h.querySelector('p, div, ul, ol, h1, h2, h3, img, svg, .btn') || !h.textContent.trim()) return;
-  var s = document.createElement('span'); s.className = 'hl';
-  while (h.firstChild) s.appendChild(h.firstChild);
-  h.appendChild(s); h.classList.add('hl-host');
-});
-</script>
-<!-- botones: un brillo los cruza al pasar el raton; selector de idioma -->
-<style>
-.btn { position: relative; overflow: hidden; isolation: isolate; }
-.btn::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(110deg, transparent 25%, color-mix(in oklab, #fff 45%, transparent) 50%, transparent 75%); transform: translateX(-130%); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .btn::before { transition: transform .75s cubic-bezier(.2,.7,.2,1); }
-  .btn:hover::before { transform: translateX(130%); }
-  .theme-toggle:hover svg { transform: rotate(-12deg) scale(1.1); }
-  .theme-toggle svg { transition: transform .3s cubic-bezier(.2,.7,.2,1); }
-}
-.lang { position: relative; }
-.lang__btn { width: auto; padding-inline: 11px; gap: 6px; grid-auto-flow: column; font: 600 13px/1 inherit; letter-spacing: .04em; }
-.lang__menu { position: absolute; top: calc(100% + 8px); right: 0; min-width: 150px; padding: 6px; border-radius: 14px; background: var(--card, var(--bg)); border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); box-shadow: 0 18px 40px -16px color-mix(in oklab, var(--ink) 35%, transparent); z-index: 60; display: grid; gap: 2px; animation: lang-in .18s cubic-bezier(.2,.7,.2,1); }
-.lang__menu[hidden] { display: none; }
-.lang__menu button { all: unset; box-sizing: border-box; padding: 10px 12px; border-radius: 9px; cursor: pointer; color: var(--ink); font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
-.lang__menu button:hover, .lang__menu button:focus-visible { background: color-mix(in oklab, var(--ink) 7%, transparent); }
-.lang__menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.lang__menu button[aria-current="true"]::after { content: "✓"; color: var(--accent); font-weight: 700; }
-@keyframes lang-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
-</style>
-<style>
-.vers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5, 24px); margin-top: var(--s-7, 48px); }
-.ver { background: var(--surface); border-radius: var(--r-lg, 14px); padding: var(--s-6, 32px); display: flex; flex-direction: column; gap: 10px; }
-.ver--now { grid-column: 1 / -1; background: var(--action); color: var(--action-ink); }
-.ver.ver--now ul, .ver.ver--now small { color: inherit; }
-.ver header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ver__n { font: 500 14px/1 var(--font-mono); padding: 6px 10px; border-radius: 999px; background: color-mix(in oklab, currentColor 12%, transparent); }
-.ver small { font-size: 13px; opacity: .75; }
-.ver__new { font-style: normal; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--action-ink); color: var(--action); margin-left: auto; }
-.ver h3 { margin: 0; font: 600 20px/1.25 var(--font-display); }
-.ver ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; line-height: 1.45; color: var(--muted); }
-.ver li { position: relative; padding-left: 18px; }
-.ver li::before { content: ""; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
-.vers__more { margin-top: var(--s-5, 24px); }
-@media (max-width: 759px) { .vers { grid-template-columns: 1fr; } .ver { padding: var(--s-5, 20px); } }
-.dc { border: 0; padding: 0; background: transparent; color: var(--ink); max-width: min(440px, calc(100vw - 32px)); width: 100%; margin: auto; }
-.dc::backdrop { background: rgb(8 10 14 / .55); backdrop-filter: blur(3px); }
-.dc__box { background: var(--card, var(--bg)); border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); border-radius: 20px; padding: 28px; box-shadow: 0 30px 80px -20px rgb(0 0 0 / .5); display: grid; gap: 12px; }
-.dc[open] .dc__box { animation: dc-in .25s cubic-bezier(.2,.7,.2,1); }
-@keyframes dc-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
-.dc__ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #5865f2; }
-.dc__ic img { width: 24px; height: auto; filter: brightness(0) invert(1); }
-.dc h2 { margin: 4px 0 0; font: 600 24px/1.2 var(--font-display); }
-.dc p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
-.dc__btns { display: grid; gap: 10px; margin-top: 8px; }
-.dc__btns .btn { width: 100%; justify-content: center; cursor: pointer; }
-</style>
-<dialog class="dc" id="dc" aria-labelledby="dc-h" aria-describedby="dc-p">
-  <div class="dc__box">
-    <span class="dc__ic" aria-hidden="true"><img src="assets/icons/discord.svg" alt="" width="24" height="19"></span>
-    <h2 id="dc-h">¿Te quieres unir al Discord?</h2>
-    <p id="dc-p">Ahí resolvemos dudas, enseñamos novedades y recogemos ideas. Tu descarga empieza igual.</p>
-    <div class="dc__btns">
-      <button type="button" class="btn btn--primary" id="dc-yes">Sí, unirme al Discord</button>
-      <button type="button" class="btn btn--secondary" id="dc-no">No, gracias, prefiero descargar ya</button>
-    </div>
-  </div>
-</dialog>
-<script>
-(function () {
-  var d = document.getElementById('dc'); if (!d || !d.showModal) return;
-  var href = '', DISCORD = 'https://discord.gg/N2kfVGjeZ7';
-  function go() { var a = document.createElement('a'); a.href = href; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
-  document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('.dl a[href]'); if (!a) return;
-    e.preventDefault(); href = a.href; d.showModal(); document.getElementById('dc-yes').focus();
-  });
-  document.getElementById('dc-no').addEventListener('click', function () { d.close(); go(); });
-  document.getElementById('dc-yes').addEventListener('click', function () { d.close(); go(); window.open(DISCORD, '_blank', 'noopener'); });
-  d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
-})();
-</script>
-<style>main > section#herramientas, main > section#versiones, main > section#capturas { height: auto; min-height: 0; overflow: visible; }
-main > section#herramientas > .wrap, main > section#versiones > .wrap, main > section#capturas > .wrap { height: auto; }</style>
-<script src="i18n.js?v=2"></script>
-<script type="module" src="assets/system.js"></script>
-<script type="module" src="assets/motion/motion.js"></script>
-<script type="module" src="assets/layout/layout.js"></script>
-<script type="module" src="assets/diagrams/mount.js"></script>
-<!-- boton de reportar bugs: abre un issue nuevo en GitHub con plantilla, igual que en la app -->
-<style>
-.bug-fab { position: fixed; right: 20px; bottom: 20px; z-index: 55; display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 999px; font: 600 14px/1 var(--font-text, system-ui); color: var(--ink); background: var(--card, var(--surface, var(--bg))); border: 1px solid color-mix(in oklab, var(--ink) 16%, transparent); box-shadow: 0 10px 30px -10px rgb(0 0 0 / .45); text-decoration: none; transition: transform .25s cubic-bezier(.2,.9,.3,1.3), background-color .25s, border-color .25s; }
-.bug-fab svg { width: 18px; height: 18px; flex: none; }
-@media (hover: hover) { .bug-fab:hover { transform: translateY(-3px); border-color: var(--accent); } }
-.bug-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-@media (max-width: 560px) { .bug-fab { right: 14px; bottom: 14px; padding: 12px; } .bug-fab span { display: none; } }
-</style>
-<a class="bug-fab js-bug" href="#" role="button" title="Reportar un bug en GitHub">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7a4 4 0 0 1 8 0"/><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 11v9M3 12h4M17 12h4M4 19l3-2M20 19l-3-2M4 5l3 2M20 5l-3 2"/></svg>
-  <span>Reportar un bug</span>
-</a>
-<style>
-.bug-dlg { border: 1px solid color-mix(in oklab, var(--ink) 16%, transparent); border-radius: 18px; padding: 0; width: min(560px, calc(100vw - 28px)); max-height: calc(100vh - 28px); background: var(--card, var(--surface, var(--bg))); color: var(--ink); box-shadow: 0 30px 80px -20px rgb(0 0 0 / .6); }
-.bug-dlg::backdrop { background: rgb(0 0 0 / .55); backdrop-filter: blur(3px); }
-.bug-dlg form { display: grid; gap: 14px; padding: 24px; }
-.bug-dlg h2 { margin: 0; font-size: 22px; }
-.bug-dlg p.bug-sub { margin: -6px 0 0; font-size: 14px; opacity: .75; }
-.bug-dlg label { display: grid; gap: 6px; font: 600 13px/1.2 var(--font-text, system-ui); }
-.bug-dlg input, .bug-dlg select, .bug-dlg textarea { font: 400 15px/1.4 var(--font-text, system-ui); color: var(--ink); background: color-mix(in oklab, var(--ink) 6%, transparent); border: 1px solid color-mix(in oklab, var(--ink) 18%, transparent); border-radius: 10px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
-.bug-dlg select option { color: #111; background: #fff; }
-.bug-dlg textarea { min-height: 84px; resize: vertical; }
-.bug-dlg input:focus, .bug-dlg select:focus, .bug-dlg textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.bug-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.bug-only main, .bug-only footer, .bug-only .bug-fab { display: none !important; }
-.bug-only .bug-dlg { position: static; display: block; margin: 110px auto 48px; width: min(440px, calc(100vw - 28px)); max-height: none; }
-.bug-only .bug-dlg form { gap: 10px; padding: 18px 20px; }
-.bug-only .bug-dlg h2 { font-size: 19px; }
-.bug-only .bug-dlg p.bug-sub { font-size: 13px; }
-.bug-only .bug-dlg textarea { min-height: 64px; }
-@media (max-width: 520px) { .bug-row { grid-template-columns: 1fr; } }
-.bug-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-.bug-actions button { font: 600 14px/1 var(--font-text, system-ui); border-radius: 999px; padding: 12px 18px; cursor: pointer; border: 1px solid color-mix(in oklab, var(--ink) 20%, transparent); background: transparent; color: var(--ink); }
-.bug-actions button.bug-go { background: var(--accent); color: #fff; border-color: transparent; }
-.bug-note { font-size: 12px; opacity: .65; margin: 0; }
-</style>
+<div class="fab">
+  <a class="js-bug" data-type="bug" href="https://github.com/Aitor2010aitor/cupcraft/issues/new?labels=bug" role="button" aria-label="Reportar un bug"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7a4 4 0 0 1 8 0"/><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 11v9M3 12h4M17 12h4M4 19l3-2M20 19l-3-2M4 5l3 2M20 5l-3 2"/></svg><span>Reportar un bug</span></a>
+  <a class="js-bug" data-type="sug" href="https://github.com/Aitor2010aitor/cupcraft/issues/new?labels=suggestion" role="button" aria-label="Enviar sugerencia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.6 1 1.3 1 2.1h5c0-.8.3-1.5 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Sugerir</span></a>
+</div>
 <dialog class="bug-dlg" id="bugDlg" aria-labelledby="bugTitle">
   <form method="dialog" id="bugForm" novalidate>
     <h2 id="bugTitle"></h2>
     <p class="bug-sub" id="bugSub"></p>
+    <label><span data-k="fType"></span><select id="bgK"></select></label>
     <label><span data-k="fTitle"></span><input id="bgT" type="text" maxlength="120" required></label>
     <div class="bug-row">
       <label><span data-k="fCat"></span><select id="bgC"></select></label>
-      <label><span data-k="fOs"></span><select id="bgO"></select></label>
+      <label id="bgOL"><span data-k="fOs"></span><select id="bgO"></select></label>
     </div>
-    <label><span data-k="fVer"></span><input id="bgV" type="text" maxlength="30" placeholder="0.4.12"></label>
+    <label id="bgVL"><span data-k="fVer"></span><input id="bgV" type="text" maxlength="30" placeholder="0.4.12.22"></label>
     <label><span data-k="fWhat"></span><textarea id="bgW" maxlength="1500" required></textarea></label>
-    <label><span data-k="fSteps"></span><textarea id="bgS" maxlength="1500" placeholder="1. &#10;2. &#10;3. "></textarea></label>
-    <label><span data-k="fExp"></span><textarea id="bgE" maxlength="800"></textarea></label>
+    <label id="bgSL"><span data-k="fSteps"></span><textarea id="bgS" maxlength="1500" placeholder="1. &#10;2. &#10;3. "></textarea></label>
+    <label id="bgEL"><span data-k="fExp"></span><textarea id="bgE" maxlength="800"></textarea></label>
     <p class="bug-note" data-k="note"></p>
     <div class="bug-actions">
       <button type="button" id="bgX" data-k="cancel"></button>
@@ -815,15 +210,15 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
 (function () {
   var REPO = 'https://github.com/Aitor2010aitor/cupcraft/issues/new';
   var L = {
-    es: { h: 'Reportar un bug', sub: 'Rellena esto y te abrimos GitHub con el ticket ya preparado. Solo tienes que pulsar «Submit new issue» (necesitas una cuenta gratis de GitHub).',
+    es: { h: 'Reportar un bug', hs: 'Enviar una sugerencia', subs: 'Cuéntanos tu idea y te abrimos GitHub con el ticket ya preparado. Solo tienes que pulsar «Submit new issue» (necesitas una cuenta gratis de GitHub).', types: ['Bug (algo falla)', 'Sugerencia (una idea)'], fType: 'Tipo', sWhat: 'Describe tu sugerencia', sExp: '¿Por qué sería útil?', sub: 'Rellena esto y te abrimos GitHub con el ticket ya preparado. Solo tienes que pulsar «Submit new issue» (necesitas una cuenta gratis de GitHub).',
       fTitle: 'Título', fCat: 'Categoría', fOs: 'Sistema', fVer: 'Versión de cupcraft', fWhat: '¿Qué pasó?', fSteps: '¿Cómo se reproduce?', fExp: '¿Qué esperabas que pasara?',
       note: 'Al enviar se abre GitHub en otra pestaña con todo rellenado.', cancel: 'Cancelar', send: 'Abrir en GitHub', err: 'Escribe un título y cuenta qué pasó.',
       cats: ['Editor y línea de tiempo', 'Exportar vídeo', 'Subtítulos y voz (IA)', 'Efectos, filtros y transiciones', 'Instalación y actualización', 'Rendimiento o se cuelga', 'Página web', 'Otro'], env: 'Entorno' },
-    en: { h: 'Report a bug', sub: 'Fill this in and we will open GitHub with the ticket ready. You only need to press “Submit new issue” (a free GitHub account is required).',
+    en: { h: 'Report a bug', hs: 'Send a suggestion', subs: 'Tell us your idea and we will open GitHub with the ticket ready. You only need to press “Submit new issue” (a free GitHub account is required).', types: ['Bug (something is broken)', 'Suggestion (an idea)'], fType: 'Type', sWhat: 'Describe your suggestion', sExp: 'Why would it be useful?', sub: 'Fill this in and we will open GitHub with the ticket ready. You only need to press “Submit new issue” (a free GitHub account is required).',
       fTitle: 'Title', fCat: 'Category', fOs: 'System', fVer: 'cupcraft version', fWhat: 'What happened?', fSteps: 'How to reproduce it?', fExp: 'What did you expect?',
       note: 'GitHub opens in a new tab with everything filled in.', cancel: 'Cancel', send: 'Open on GitHub', err: 'Write a title and describe what happened.',
       cats: ['Editor and timeline', 'Video export', 'Subtitles and voice (AI)', 'Effects, filters and transitions', 'Install and update', 'Slow or freezes', 'Website', 'Other'], env: 'Environment' },
-    fr: { h: 'Signaler un bug', sub: 'Remplis ceci et nous ouvrons GitHub avec le ticket déjà prêt. Il te reste à cliquer sur « Submit new issue » (compte GitHub gratuit requis).',
+    fr: { h: 'Signaler un bug', hs: 'Envoyer une suggestion', subs: 'Raconte-nous ton idée et nous ouvrons GitHub avec le ticket déjà prêt. Il te reste à cliquer sur « Submit new issue » (compte GitHub gratuit requis).', types: ['Bug (quelque chose ne marche pas)', 'Suggestion (une idée)'], fType: 'Type', sWhat: 'Décris ta suggestion', sExp: 'Pourquoi serait-ce utile ?', sub: 'Remplis ceci et nous ouvrons GitHub avec le ticket déjà prêt. Il te reste à cliquer sur « Submit new issue » (compte GitHub gratuit requis).',
       fTitle: 'Titre', fCat: 'Catégorie', fOs: 'Système', fVer: 'Version de cupcraft', fWhat: 'Que s’est-il passé ?', fSteps: 'Comment le reproduire ?', fExp: 'Qu’attendais-tu ?',
       note: 'GitHub s’ouvre dans un nouvel onglet, tout est déjà rempli.', cancel: 'Annuler', send: 'Ouvrir sur GitHub', err: 'Écris un titre et décris ce qui s’est passé.',
       cats: ['Éditeur et timeline', 'Export vidéo', 'Sous-titres et voix (IA)', 'Effets, filtres et transitions', 'Installation et mise à jour', 'Lenteur ou plantage', 'Site web', 'Autre'], env: 'Environnement' }
@@ -835,8 +230,19 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
   function lang() { var l = document.documentElement.lang; return L[l] ? l : 'es'; }
   function render() {
     var t = L[lang()];
-    $('bugTitle').textContent = t.h; $('bugSub').textContent = t.sub;
     dlg.querySelectorAll('[data-k]').forEach(function (n) { n.textContent = t[n.getAttribute('data-k')]; });
+    var k = $('bgK'), kk = k.selectedIndex;
+    k.innerHTML = '';
+    t.types.forEach(function (x) { var o = document.createElement('option'); o.textContent = x; k.appendChild(o); });
+    k.selectedIndex = k.dataset.want ? (k.dataset.want === 'sug' ? 1 : 0) : (kk > 0 ? kk : 0);
+    delete k.dataset.want;
+    var sg = k.selectedIndex === 1;
+    $('bugTitle').textContent = sg ? t.hs : t.h; $('bugSub').textContent = sg ? t.subs : t.sub;
+    $('bgSL').style.display = sg ? 'none' : '';
+    $('bgOL').style.display = sg ? 'none' : '';
+    $('bgVL').style.display = sg ? 'none' : '';
+    dlg.querySelector('[data-k="fWhat"]').textContent = sg ? t.sWhat : t.fWhat;
+    dlg.querySelector('[data-k="fExp"]').textContent = sg ? t.sExp : t.fExp;
     var c = $('bgC'), keep = c.selectedIndex;
     c.innerHTML = '';
     t.cats.forEach(function (x) { var o = document.createElement('option'); o.textContent = x; c.appendChild(o); });
@@ -847,7 +253,7 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
       var ua = navigator.userAgent; o.selectedIndex = /Linux/.test(ua) && !/Android/.test(ua) ? 1 : /Mac/.test(ua) ? 2 : 0;
     }
   }
-  function open(e) { if (e) e.preventDefault(); if (dlg.open) return; render(); dlg.showModal(); $('bgT').focus(); if (location.hash !== '#bug') history.replaceState(null, '', '#bug'); }
+  function open(e) { if (e) e.preventDefault(); if (dlg.open) return; var ty = e && e.currentTarget && e.currentTarget.getAttribute('data-type'); if (ty) $('bgK').dataset.want = ty; render(); dlg.showModal(); $('bgT').focus(); if (location.hash !== '#bug') history.replaceState(null, '', '#bug'); }
   /* enlace directo /#bug: solo se ve la cabecera y el formulario de reporte */
   function pageMode() {
     var on = location.hash === '#bug';
@@ -857,8 +263,13 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
   function send() {
     var t = L[lang()], title = $('bgT').value.trim(), what = $('bgW').value.trim();
     if (!title || !what) { $('bgT').style.borderColor = title ? '' : '#e5484d'; $('bgW').style.borderColor = what ? '' : '#e5484d'; alert(t.err); return; }
-    var cat = $('bgC').value, nl = String.fromCharCode(10);
-    var body = '**' + t.fCat + ':** ' + cat + nl + nl
+    var cat = $('bgC').value, nl = String.fromCharCode(10), sg = $('bgK').selectedIndex === 1;
+    var body = sg
+      ? '**' + t.fCat + ':** ' + cat + nl + nl
+      + '## ' + t.sWhat + nl + what + nl + nl
+      + '## ' + t.sExp + nl + ($('bgE').value.trim() || '-') + nl + nl
+      + '- Web: ' + location.href.split('#')[0] + nl
+      : '**' + t.fCat + ':** ' + cat + nl + nl
       + '## ' + t.fWhat + nl + what + nl + nl
       + '## ' + t.fSteps + nl + ($('bgS').value.trim() || '-') + nl + nl
       + '## ' + t.fExp + nl + ($('bgE').value.trim() || '-') + nl + nl
@@ -867,11 +278,12 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
       + '- ' + t.fOs + ': ' + $('bgO').value + nl
       + '- Web: ' + location.href.split('#')[0] + nl
       + '- Browser: ' + navigator.userAgent + nl;
-    var url = REPO + '?labels=bug&title=' + encodeURIComponent('[Bug] [' + cat + '] ' + title) + '&body=' + encodeURIComponent(body);
+    var url = REPO + '?labels=' + (sg ? 'suggestion' : 'bug') + '&title=' + encodeURIComponent((sg ? '[Suggestion] [' : '[Bug] [') + cat + '] ' + title) + '&body=' + encodeURIComponent(body);
     window.open(url, '_blank', 'noopener');
     dlg.close();
   }
   document.querySelectorAll('.js-bug').forEach(function (a) { a.addEventListener('click', open); });
+  $('bgK').addEventListener('change', render);
   $('bgGo').addEventListener('click', send);
   $('bgX').addEventListener('click', function () { dlg.close(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
@@ -881,8 +293,35 @@ main > section#herramientas > .wrap, main > section#versiones > .wrap, main > se
   });
   /* clic en el boton flotante / pie: ventana normal; enlace #bug: pagina de reporte */
   function fromHash() { if (location.hash === '#bug') pageMode(); else document.documentElement.classList.remove('bug-only'); }
+  // i18n.js cambia el idioma despues: repintar el formulario si ya esta abierto
+  new MutationObserver(function () { if (dlg.open) render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   window.addEventListener('hashchange', fromHash);
   fromHash();
+})();
+</script>
+<script src="i18n.js"></script>
+<script>
+(function () {
+  var d = document.documentElement;
+  document.getElementById('theme').addEventListener('click', function () {
+    var t = d.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    d.setAttribute('data-theme', t); bar();
+    try { localStorage.setItem('theme', t); } catch (e) {}
+  });
+  function bar() { document.querySelector('meta[name="theme-color"]').content = d.getAttribute('data-theme') === 'dark' ? '#000000' : '#ffffff'; }
+  bar();
+  // botón principal según el sistema; en móvil y en Mac (dos versiones) lleva a la lista de descargas
+  var ua = navigator.userAgent, a = document.getElementById('dl-main');
+  var touch = /Android|iPhone|iPad|Mobile/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+  var os = touch ? 'none' : /Windows/.test(ua) ? 'win' : /Mac/.test(ua) ? 'mac' : /Linux/.test(ua) ? 'linux' : 'none';
+  a.querySelectorAll('[data-os]').forEach(function (s) { s.hidden = s.getAttribute('data-os') !== os; });
+  if (os === 'win') a.href = 'https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-setup-windows-x86_64.exe';
+  if (os === 'linux') a.href = 'https://github.com/Aitor2010aitor/cupcraft/releases/latest/download/cupcraft-linux-x86_64.deb';
+  // entrada suave de cada bloque
+  var els = document.querySelectorAll('.in');
+  if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('on'); }); return; }
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+  els.forEach(function (e) { io.observe(e); });
 })();
 </script>
 </body>

@@ -31,6 +31,7 @@ cupcraft 是一款桌面视频编辑器，灵感来自 CapCut 的工作流程和
 
 - **多轨时间线** — 视频、音频、文字、贴纸、特效和滤镜。分割、裁剪、复制、吸附、关键帧，以及 80 步撤销/重做。
 - **GPU 合成** — 使用 `wgpu` 着色器处理特效、LUT 滤镜、调节和转场，并提供 CPU 回退。
+- **滤镜、特效与转场** — 38 个分类共 476 款滤镜、479 款新转场，以及组合、3D 和运动特效，均带动态预览。
 - **文字与贴纸** — 文字样式、系统字体和导入字体、动画贴纸（GIF / WebP）以及片段动画。
 - **音频** — 带淡入淡出的实时多轨混音、波形显示和本地文字转语音。
 - **本地 AI 工具** — 背景移除（ONNX）和自动字幕（Whisper），全部在你的电脑上运行。
@@ -40,22 +41,33 @@ cupcraft 是一款桌面视频编辑器，灵感来自 CapCut 的工作流程和
 - **自动更新** — GitHub 上发布的新版本会在应用内提示更新。
 - **隐私** — 无需账号、无云端、无遥测。唯一的网络流量是检查更新以及你主动发起的下载。
 
-## 🆕 v0.4.12 新功能
+## 🆕 v0.4.12.22 新功能
 
-- **关键帧菱形** — 缩放、位置 X/Y、旋转和不透明度新增 ◆ 按钮：点击即可在播放头处添加关键帧，让属性随时间变化。预览和舞台拖动都会跟随关键帧。
-- **应用语言** — 设置中新增语言选择：西班牙语、英语、法语、德语、葡萄牙语（巴西）、俄语、日语和中文。
-- **你自己的语言** — 导出包含所有文本的 JSON 模板，翻译（手动或用 AI）后再导入，即可切换整个应用。
+- **38 个分类共 476 款滤镜**：此前为 130 款。旧滤镜也重新调过色，因此在已有项目中看起来可能略有不同。滤镜面板新增分类侧栏、示例缩略图，鼠标悬停时会显示大幅的前后对比预览。
+- **全新特效**：12 组共 96 款现成的组合特效，以及新的 3D 和运动特效，全部带有动态预览。
+- **文字**：249 种文字样式、102 种文字特效、51 种气泡和 41 个模板，渲染更清晰，并带有动态预览。
+- **字幕**：150 种字幕样式和 30 种逐词动画模式。
+- **时间线**：主轨道重做并加入磁吸功能（默认开启，会自动填补主轨道片段之间的空隙，可用按钮关闭）；片段上显示真实画面；把片段拖到最上方轨道之上即可新建图层；图标更清晰。
+- **修复**：选中视频时左侧面板不再变宽；过长的名称以省略号截断；选中音频片段时，滤镜会应用到播放头下方的片段。
+- 全部内容均为 cupcraft 原创：不使用任何第三方滤镜、着色器或封面。
 
-## 🆕 v0.4.11.1 新功能
+## 🆕 v0.4.12.21 新功能
 
-- **AI 字幕生成器窗口** — 新的 **用 AI 生成字幕…** 按钮会打开一个窗口，你可以选择片段、语音语言和卡拉 OK 特效（均带动画预览），决定是否替换当前字幕，并查看 Whisper 模型是否就绪。
-- **Whisper 下载按钮置顶** — 引擎/模型的下载按钮现在位于字幕面板最顶部。
-- **修复语音面板** — 始终可以输入文字、选择语音风格并添加自动卡拉 OK 字幕。如果缺少 Piper 引擎，一个按钮即可连同西班牙语语音一起下载。
-- **更多卡拉 OK 特效和任意颜色** — 变色、跳动、大字、彩色框、框 + 跳动、下划线和渐进，均带动画预览，另有取色器。
-- **修复：部分 Piper 语音失败**（音素错误）— Amy、Joe 和 Ald 现已可用。
-- **更多语音** — 西班牙（西班牙语）语音和三个 Loquendo 风格预设（仅为近似：真正的 Loquendo 语音是商业产品，无法内置）。
-- **应用语言** — 在设置中切换界面语言（西班牙语 / 英语），你的选择会被记住。
-- **更准确的字幕** — Whisper Base 模型、更干净的音频和更精确的时间轴。文字转语音现标注为 Beta。
+- **479 款新转场**：大型原创 GPU 转场库，按分类整理。应用前将鼠标悬停即可查看动画，并可按名称或分类搜索。
+- **转场时长**：每款转场都有推荐时长，滑块最长可调到 3 秒，拖动时会直接修改已应用到片段的转场。
+- **改进 CapCut 导入**：草稿中的转场会按名称匹配到 cupcraft 中对应的转场。
+- **图层顺序跟随轨道**：越靠上的轨道显示越靠前，文字始终在最上层。如果旧项目需要贴纸在最前面，请把它们移到更高的轨道。
+
+## 更早的版本
+
+- **0.4.12.20**：不保存直接关闭时，新建的空项目不再被保留。
+- **0.4.12.19**：鼠标悬停在特效上时显示大幅动态预览。
+- **0.4.12.18**：可编辑顶点的形状、分贝表、更多快捷键、自定义滤镜、个人素材库与收藏、音效，以及 10 首免版税音乐。
+- **0.4.12.16**：2,000 多款贴纸，并支持导入自己的贴纸。
+- **0.4.12.13 至 0.4.12.15**：macOS 和 Linux 支持文字转语音、macOS 内置语音，以及可选的 Chatterbox 声音克隆。
+- **0.4.12.5 至 0.4.12.11**：安装包内置 FFmpeg、变速曲线、色度抠图、AI 控制，以及更多字幕样式、转场和特效。
+
+完整列表请见[英文版 README](../../README.md) 和 [Releases 页面](https://github.com/Aitor2010aitor/cupcraft/releases)。
 
 ## 📦 下载
 
@@ -65,13 +77,15 @@ cupcraft 是一款桌面视频编辑器，灵感来自 CapCut 的工作流程和
 |---|---|---|
 | Windows (x64) | `cupcraft-setup-windows-x86_64.exe` | 安装程序，无需管理员权限。 |
 | Windows (x64) | `cupcraft-windows-x86_64.exe` | 便携可执行文件。 |
-| macOS (Apple Silicon) | `cupcraft-macos-aarch64.tar.gz` | |
-| macOS (Intel) | `cupcraft-macos-x86_64.tar.gz` | |
+| macOS (Apple Silicon) | `cupcraft-macos-aarch64.dmg` | 安装包，已内置 FFmpeg。 |
+| macOS (Apple Silicon) | `cupcraft-macos-aarch64.tar.gz` | 便携版，不含 FFmpeg。 |
+| macOS (Intel) | `cupcraft-macos-x86_64.dmg` | 安装包，已内置 FFmpeg。 |
+| macOS (Intel) | `cupcraft-macos-x86_64.tar.gz` | 便携版，不含 FFmpeg。 |
 | Linux (x64) | `cupcraft-linux-x86_64.deb` | 适用于 Debian / Ubuntu / Linux Mint 的安装包（双击，或 `sudo apt install ./cupcraft-linux-x86_64.deb`）。会把 cupcraft 添加到应用菜单。 |
 | Linux (x64) | `cupcraft-linux-x86_64.tar.gz` | 便携版：解压后运行 `./cupcraft`。 |
 
 > [!WARNING]
-> macOS 和 Linux 版本目前处于**实验阶段**。部分工具（Piper 语音和 CapCut 草稿导入）仍依赖 Windows 组件，在这些系统上暂不可用。
+> macOS 和 Linux 版本目前处于**实验阶段**。仅在 Windows 上会自动检测 CapCut 草稿。
 
 > [!IMPORTANT]
 > 可执行文件尚未进行代码签名。在 Windows 上，SmartScreen 可能会显示警告（**更多信息 → 仍要运行**）。在 macOS 上，请先移除一次隔离标记：
@@ -81,14 +95,14 @@ cupcraft 是一款桌面视频编辑器，灵感来自 CapCut 的工作流程和
 
 ### FFmpeg
 
-导出需要 [FFmpeg](https://ffmpeg.org/download.html) 位于 `PATH` 中（或位于 cupcraft 数据文件夹中）。
+安装包（Windows `.exe`、macOS `.dmg`、Linux `.deb`）**已内置 FFmpeg**，无需另外安装。如果使用便携可执行文件或 `.tar.gz`，cupcraft 会先在程序所在目录查找 [FFmpeg](https://ffmpeg.org/download.html)，然后在 `PATH` 中查找。
 
 ## 🔄 更新
 
 当你发布新版本后，cupcraft 会在启动时检测到，并弹出带有 **立即更新 / 稍后** 的卡片。下载内容会通过 SHA-256 校验，替换可执行文件，保存当前项目并重启应用。
 
 > [!TIP]
-> 无需 GitHub API 和令牌：应用只读取最新 release 中的公开文件。详见 [docs/RELEASING.md](../docs/RELEASING.md)。
+> 无需 GitHub API 和令牌：应用只读取最新 release 中的公开文件。详见 [docs/RELEASING.md](../RELEASING.md)。
 
 ## 🛠️ 从源码构建
 
@@ -113,7 +127,7 @@ cargo build --release -p cupcraft-app
 
 ## 🧱 架构
 
-Rust 工作区，拆分为多个小型 crate（`cupcraft-core`、`-persist`、`-render`、`-media`、`-audio`、`-capcut`、`-tts`、`-bridge` 以及 `-app` 可执行程序）。参见 [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)。
+Rust 工作区，拆分为多个小型 crate（`cupcraft-core`、`-persist`、`-render`、`-media`、`-audio`、`-capcut`、`-tts`、`-bridge` 以及 `-app` 可执行程序）。参见 [docs/ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 ## 🤝 致谢
 
@@ -121,6 +135,8 @@ Rust 工作区，拆分为多个小型 crate（`cupcraft-core`、`-persist`、`-
 |---|---|
 | [**AITOR2010**](https://github.com/Aitor2010aitor) | 创建者与维护者 |
 | [**Claude**](https://www.anthropic.com/claude) (Anthropic) | 共同作者 — AI 结对编程 |
+
+彩色表情符号：[Twemoji Mozilla](https://github.com/mozilla/twemoji-colr)（图形 © Twitter, Inc. 及其他贡献者，采用 CC-BY 4.0 许可）。
 
 ## 📄 许可证
 

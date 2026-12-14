@@ -1298,6 +1298,51 @@ button.ai-card:hover { background: #122326; border-color: #243638; }
 .tr-drift-vhs i::after { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.2) 0 1px, transparent 1px 4px), linear-gradient(180deg, #7ad7e2, #b28adf); }
 .tr-drift-swirl i::after { background: conic-gradient(from 0deg, #feb504, #ff5008, #b28adf, #feb504); border-radius: 50%; }
 
+/* Miniaturas de las transiciones de esquinas, formas y cortes */
+.tr-wipetl i::after { clip-path: polygon(0 0, 70% 0, 0 70%); width: 100%; }
+.tr-wipetr i::after { clip-path: polygon(30% 0, 100% 0, 100% 70%); width: 100%; }
+.tr-wipebl i::after { clip-path: polygon(0 30%, 0 100%, 70% 100%); width: 100%; }
+.tr-wipebr i::after { clip-path: polygon(100% 30%, 100% 100%, 30% 100%); width: 100%; }
+.tr-irisclose i::after { width: 100%; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 18%, 82% 50%, 50% 82%, 18% 50%, 50% 18%); }
+.tr-curtainv i::after { width: 100%; clip-path: inset(30% 0 30% 0); }
+.tr-doorsv i::after { width: 100%; clip-path: polygon(0 0, 100% 0, 100% 24%, 0 24%, 0 76%, 100% 76%, 100% 100%, 0 100%); }
+.tr-slicesh i::after { width: 100%; background: repeating-linear-gradient(90deg, #b28adf 0 8%, transparent 8% 16%); }
+.tr-slicesv i::after { width: 100%; background: repeating-linear-gradient(180deg, #b28adf 0 14%, transparent 14% 28%); }
+.tr-checker i::after { width: 100%; background: repeating-conic-gradient(#b28adf 0 25%, #4d2c70 0 50%) 0 0 / 22% 34%; }
+.tr-zigzag i::after { width: 100%; clip-path: polygon(0 0, 62% 0, 50% 12%, 62% 24%, 50% 36%, 62% 48%, 50% 60%, 62% 72%, 50% 84%, 62% 100%, 0 100%); }
+.tr-wave i::after { width: 100%; clip-path: polygon(0 0, 60% 0, 68% 20%, 52% 40%, 68% 60%, 52% 80%, 60% 100%, 0 100%); }
+.tr-fan i::after { width: 100%; clip-path: polygon(50% 100%, 0 30%, 15% 0, 85% 0, 100% 30%); }
+.tr-diamond i::after { width: 100%; clip-path: polygon(50% 8%, 82% 50%, 50% 92%, 18% 50%); }
+.tr-plus i::after { width: 100%; clip-path: polygon(38% 0, 62% 0, 62% 38%, 100% 38%, 100% 62%, 62% 62%, 62% 100%, 38% 100%, 38% 62%, 0 62%, 0 38%, 38% 38%); }
+.tr-rectiris i::after { width: 100%; clip-path: inset(22% 18% 22% 18%); }
+.tr-triangleiris i::after { width: 100%; clip-path: polygon(50% 8%, 92% 88%, 8% 88%); }
+.tr-squeezeh i::after { width: 100%; transform: scaleY(0.5); }
+.tr-squeezev i::after { transform: scaleX(0.5); }
+.tr-elastic i::after { transform: scale(0.74); border-radius: 6px; }
+.tr-door i::after { transform-origin: left center; transform: scaleX(0.6); }
+.tr-pendulum i::after { transform-origin: left bottom; transform: rotate(-14deg); }
+.tr-dropbounce i::after { transform: translateY(-26%); }
+.tr-rollin i::after { transform: translateX(-26%) rotate(-30deg); border-radius: 8px; }
+.tr-skewslide i::after { transform: translateX(14%) skewX(-12deg); }
+.tr-gray i::after { background: #808080; opacity: 0.85; }
+.tr-sunset i::after { background: linear-gradient(180deg, #ff9a3c, #ff4f7b 55%, #5b2a86); }
+
+.tr-flipx i::after { transform: scaleX(0.35); }
+.tr-flipy i::after { transform: scaleY(0.35); }
+.tr-cubeleft i::before { width: 46%; transform: skewY(6deg); }
+.tr-cubeleft i::after { width: 50%; transform: skewY(-6deg); }
+.tr-cuberight i::before { width: 50%; transform: skewY(-6deg); }
+.tr-cuberight i::after { width: 46%; transform: skewY(6deg); }
+.tr-grid i::after { width: 100%; background: repeating-conic-gradient(#b28adf 0 25%, transparent 0 50%) 0 0 / 14% 22%; }
+.tr-puzzle i::after { width: 100%; background: radial-gradient(circle, #b28adf 0 30%, transparent 31%) 0 0 / 25% 33%; }
+.tr-hexiris i::after { width: 100%; clip-path: polygon(50% 6%, 90% 28%, 90% 72%, 50% 94%, 10% 72%, 10% 28%); }
+.tr-scan i::after { width: 100%; clip-path: inset(0 40% 0 0); box-shadow: inset -3px 0 0 #bff; }
+.tr-glow i::after { background: radial-gradient(circle, #fff6c8 0, #ffb25a 45%, #4d2c70 90%); }
+.tr-snow i::after { background: radial-gradient(circle at 20% 30%, #fff 0 4%, transparent 5%), radial-gradient(circle at 60% 60%, #fff 0 4%, transparent 5%), radial-gradient(circle at 80% 20%, #fff 0 3%, transparent 4%), #4d2c70; }
+.tr-dust i::after { background: radial-gradient(circle at 30% 40%, #ffd9a0 0 3%, transparent 4%), radial-gradient(circle at 70% 70%, #ffd9a0 0 3%, transparent 4%), #4d2c70; opacity: 0.9; }
+.tr-blink i::after { background: linear-gradient(180deg, #000 0 28%, #b28adf 28% 72%, #000 72%); }
+.tr-negative i::after { background: linear-gradient(135deg, #8d5a1f, #b2e0d2); }
+
 /* ========================================================================= */
 /* Previsualización visual animada al pasar el cursor (Hover Transition Previews) */
 /* ========================================================================= */
@@ -2211,3 +2256,7 @@ button.ai-card:hover { background: #122326; border-color: #243638; }
   .design-preview { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #343434; padding: 12px 0 0; }
 }
 
+
+.effect-thumb.capcut-own { display: flex; align-items: center; justify-content: center; background: #15191b; overflow: hidden; }
+.effect-thumb.capcut-own .transition-preview { width: 100%; height: 100%; }
+.effect-thumb.capcut-glyph { background: linear-gradient(135deg, hsl(var(--h) 45% 28%), hsl(calc(var(--h) + 40) 45% 18%)); color: hsl(var(--h) 80% 80%); font-size: 22px; font-weight: 700; }

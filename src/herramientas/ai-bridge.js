@@ -27,7 +27,7 @@ import {
   TEXT_PRESETS,
 } from '../store.js';
 import { analyzeProject, planEdit, applyPlan, undoAutoEdit } from '../auto-edit.js';
-import { STICKERS, STICKER_CATEGORIES, EFFECTS, TRANSITIONS, AVATAR_PRESETS, TRANSITION_FADES } from '../library.js';
+import { STICKERS, STICKER_CATEGORIES, EFFECTS, TRANSITIONS, transitionDuration, AVATAR_PRESETS, TRANSITION_FADES } from '../library.js';
 import { renderStill } from '../renderer.js';
 import { icon } from '../icons.js';
 import { openModal } from '../modal.js';
@@ -352,7 +352,7 @@ const HANDLERS = {
     const fades = TRANSITION_FADES[type] || { fadeIn: 0, fadeOut: 0 };
     updateClip(found.clip.id, {
       transition: type,
-      transitionDuration: Math.max(0.1, Math.min(3, Number(params.duration) || 0.6)),
+      transitionDuration: Math.max(0.1, Math.min(3, Number(params.duration) || transitionDuration(type))),
       ...fades,
     });
     return { clip: found.clip.id, transition: type };

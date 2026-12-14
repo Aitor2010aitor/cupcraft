@@ -50,7 +50,7 @@ jobs:
             bin: cupcraft-app
             asset: cupcraft-linux-x86_64
           - key: macos-aarch64
-            os: macos-15
+            os: macos-15-intel
             target: aarch64-apple-darwin
             bin: cupcraft-app
             asset: cupcraft-macos-aarch64

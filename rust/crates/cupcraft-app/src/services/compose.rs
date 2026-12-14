@@ -243,7 +243,7 @@ fn rgba_to_pixmap(
     // exacta (HSV de egui / chroma key), y cuando hay trabajo real que hacer.
     // Reserva en CPU (`rayon`, abajo) si no hay GPU o la pasada falla.
     if let Some(g) = gpu {
-        let hue_free = chain.iter().all(|fx| fx.hue.abs() < 1e-4);
+        let hue_free = chain.iter().all(|fx| fx.hue.abs() < 1e-4 && fx.lut == 0);
         if chroma.is_none() && hue_free && (!chain.is_empty() || vig > 0.0) {
             let recs: Vec<[f32; 8]> = chain
                 .iter()
@@ -3842,7 +3842,7 @@ fn to_u8(v: f64) -> u8 {
 
 // ── Clips de efecto (panel «Efectos»): capa de ajuste sobre todo lo de debajo ──
 
-/// Estilos de color (grupo «Estilo CapCut»): cadena CSS equivalente.
+/// Estilos de color (grupo «Tendencias»): cadena CSS equivalente.
 const CAPCUT_GRADES: &[(&str, &str)] = &[
     ("bruma_borgona", "sepia(0.4) hue-rotate(-30deg) saturate(1.3) contrast(1.05) brightness(0.95)"),
     ("atardecer_ensueno", "sepia(0.35) hue-rotate(-15deg) saturate(1.5) brightness(1.08) blur(0.8px)"),
@@ -3889,6 +3889,48 @@ fn apply_post_fx_clip(canvas: &mut Pixmap, clip: &Clip, local: f64, alpha: f32) 
     }
     let (w, h) = (canvas.width() as usize, canvas.height() as usize);
     let mix = strength.min(1.0);
+    // Efectos «combo» propios: cadena de primitivas + gradación de color.
+    if let Some(combo) = crate::combo_fx::by_id(id) {
+        for (lib, amt) in combo.chain {
+            let params = serde_json::json!({ "amount": (*amt * strength as f64).clamp(1.0, 100.0) });
+            if let Some(mut wp) = crate::paint::warp_for(lib, Some(&params)) {
+                wp.time = local as f32;
+                wp.dur = clip.duration as f32;
+                let out = crate::paint::warp_rgba(canvas.data(), w, h, &wp);
+                canvas.data_mut().copy_from_slice(&out);
+            }
+            if let Some(css) = crate::fx_library::css_for(lib, Some(&params)) {
+                for tok in css.split_whitespace() {
+                    if let Some(rest) = tok.strip_prefix("blur(") {
+                        if let Ok(v) = rest.trim_end_matches(')').trim_end_matches("px").parse::<f32>() {
+                            let r = v * strength * w as f32 / 1920.0 * 2.0;
+                            if r > 0.05 {
+                                gaussian_blur(canvas.data_mut(), w, h, r.max(0.6));
+                            }
+                        }
+                    }
+                }
+                let fx = crate::paint::parse_css(&css);
+                if !fx.is_identity() {
+                    canvas.data_mut().par_chunks_mut(4).for_each(|o| {
+                        let c = crate::paint::apply_fx(Color32::from_rgba_unmultiplied(o[0], o[1], o[2], 255), &fx).to_srgba_unmultiplied();
+                        for i in 0..3 {
+                            o[i] = (o[i] as f32 + (c[i] as f32 - o[i] as f32) * mix).round().clamp(0.0, 255.0) as u8;
+                        }
+                    });
+                }
+            }
+        }
+        let orig = canvas.data().to_vec();
+        let fx = crate::paint::parse_css(combo.css);
+        canvas.data_mut().par_chunks_mut(4).zip(orig.par_chunks(4)).for_each(|(o, s)| {
+            let c = crate::paint::apply_fx(Color32::from_rgba_unmultiplied(o[0], o[1], o[2], 255), &fx).to_srgba_unmultiplied();
+            for i in 0..3 {
+                o[i] = (s[i] as f32 + (c[i] as f32 - s[i] as f32) * mix).round().clamp(0.0, 255.0) as u8;
+            }
+        });
+        return;
+    }
     // Estilos de color: cadena CSS + desenfoque, mezclados con el original.
     if let Some((_, css)) = CAPCUT_GRADES.iter().find(|(k, _)| *k == id) {
         let orig = canvas.data().to_vec();
@@ -3981,6 +4023,14 @@ pub fn preview_effect_layer(px: &mut [u8], w: usize, h: usize, id: &str, local: 
     clip.extra.insert("effect".into(), serde_json::json!(id));
     clip.extra.insert("effect_strength".into(), serde_json::json!(1.0));
     apply_post_fx_clip(&mut pm, &clip, local, 1.0);
+    px.copy_from_slice(pm.data());
+}
+
+/// Textura de un filtro (viñeta, grano…) sobre una miniatura RGBA opaca.
+pub fn preview_gl_texture(px: &mut [u8], w: usize, h: usize, shader: &str, amount: f64) {
+    let Some(size) = resvg::tiny_skia::IntSize::from_wh(w as u32, h as u32) else { return };
+    let Some(mut pm) = Pixmap::from_vec(px.to_vec(), size) else { return };
+    apply_gl_texture_cpu(&mut pm, shader, 0.0, amount);
     px.copy_from_slice(pm.data());
 }
 
@@ -4494,6 +4544,7 @@ impl Compositor {
                     let Some(val) = val else { return };
                     let val = if is_text { crate::fx_text::apply(&val, &clip, local).unwrap_or(val) } else { val };
                     let val = if is_text { crate::karaoke::apply(&val, local) } else { val };
+                    let val = if is_text { super::textfx::unit_anim(&val, local, clip.duration).unwrap_or(val) } else { val };
                     let val = if is_text { val } else { crate::shapes::resolve(&clip, &val, clip.start + local).unwrap_or(val) };
                     // Transición de entrada del clip (opacidad × geometría × barrido).
                     let tanim = if with_transition { transition_state(&clip, tl) } else { None };
@@ -4516,8 +4567,12 @@ impl Compositor {
                     let mut get_pm = |boost: f32| {
                         let rs = scale * boost;
                         let key = format!("{}:{}:{}", is_text, rs, val);
-                        if self.text_cache.len() > 256 && !self.text_cache.contains_key(&key) {
-                            self.text_cache.clear();
+                        if !self.text_cache.contains_key(&key) {
+                            // Tope por memoria: una animación por letra crea una imagen por fotograma.
+                            let used: usize = self.text_cache.values().flatten().map(|p| p.data().len()).sum();
+                            if used > 160 << 20 || self.text_cache.len() > 512 {
+                                self.text_cache.clear();
+                            }
                         }
                         self.text_cache
                             .entry(key)

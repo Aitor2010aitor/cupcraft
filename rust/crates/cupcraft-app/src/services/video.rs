@@ -135,6 +135,7 @@ fn chain_hash(chain: &[Fx]) -> u64 {
         for v in [fx.brightness, fx.contrast, fx.saturate, fx.grayscale, fx.sepia, fx.hue, fx.invert, fx.opacity, fx.blur] {
             v.to_bits().hash(&mut h);
         }
+        (fx.lut, fx.mix.to_bits()).hash(&mut h);
     }
     h.finish()
 }

@@ -337,6 +337,9 @@ impl Updater {
         let t = tx.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
+            if cfg!(test) {
+                return;
+            }
             // Los fallos de red al comprobar se ignoran en silencio.
             if let Ok(Some(u)) = fetch_latest() {
                 let _ = t.send(Msg::Found(u));

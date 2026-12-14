@@ -99,6 +99,7 @@ pub const CUP_SANS: &str = "cup-sans";
 pub const CUP_SANS_BOLD: &str = "cup-sans-bold";
 pub const CUP_MONO: &str = "cup-mono";
 pub const CUP_SERIF: &str = "cup-serif";
+const CUP_SYMBOL: &str = "cup-symbol";
 
 /// `FontId` para un peso dado: la negrita usa una familia distinta porque
 /// egui no tiene variantes de peso dentro de una familia.
@@ -167,6 +168,27 @@ fn install_fonts(ctx: &egui::Context) {
     if let Some(extra) = cjk {
         for keys in [&mut sans_keys, &mut bold_keys, &mut serif_keys, &mut mono_keys] {
             keys.extend(extra.iter().cloned());
+        }
+    }
+
+    // Flechas, «restablecer», estrellas, casillas…: Segoe UI Symbol cubre los
+    // símbolos que no traen ni Segoe UI ni las fuentes de egui (si no, □).
+    if load(&mut fonts, CUP_SYMBOL, r"C:\Windows\Fonts\seguisym.ttf") {
+        for keys in [&mut sans_keys, &mut bold_keys, &mut serif_keys, &mut mono_keys] {
+            keys.push(CUP_SYMBOL.to_owned());
+        }
+    }
+    for keys in [&mut sans_keys, &mut bold_keys, &mut serif_keys, &mut mono_keys] {
+        for extra in ["NotoEmoji-Regular", "emoji-icon-font"] {
+            keys.push(extra.to_owned());
+        }
+    }
+    // `FontId::proportional`/`monospace` usan las mismas tipografías que el
+    // resto de la interfaz.
+    for (family, keys) in [(FontFamily::Proportional, &sans_keys), (FontFamily::Monospace, &mono_keys)] {
+        let keys: Vec<String> = keys.iter().filter(|k| fonts.font_data.contains_key(*k)).cloned().collect();
+        if !keys.is_empty() {
+            fonts.families.insert(family, keys);
         }
     }
 

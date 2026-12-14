@@ -3,6 +3,7 @@
 //! retroalimentación, eco, fractura/dispersión 3D, sólidos SDF (caja hueca,
 //! estrella, corazón, cruz, anillo, extrusión ráster) y color/clave avanzados.
 
+use crate::fx_3d::{along, dot, mir, norm, render, spin, View, SKY, V3};
 use crate::fx_engine::*;
 use std::f32::consts::{PI, TAU};
 
@@ -168,14 +169,21 @@ pub fn run(op: Op, img: &Img, p: &P) -> Vec<u8> {
             // Voronoi: cada fragmento se separa del centro, gira y encoge.
             let n = det * 0.6 + 3.0;
             let cell = p.m / n;
+            let a = a * (0.66 + 0.34 * (p.t * 1.5 + 0.6).sin());
             let push = a * p.m * 0.35;
+            // Dispersión de los fragmentos alrededor de su posición media.
+            let rr = (1.5 + push * 0.65 / cell).ceil() as i32;
+            let reach = (cell * 1.5).powi(2);
             gen(w, h, |x, y| {
                 let (xf, yf) = (x as f32, y as f32);
                 let mut best = CLEAR;
                 let mut bz = f32::MAX;
-                let (ci, cj) = ((xf / cell).floor() as i32, (yf / cell).floor() as i32);
-                for j in -2..=2 {
-                    for i in -2..=2 {
+                let (ex, ey) = (xf - p.cx, yf - p.cy);
+                let el = ex.hypot(ey).max(1.0);
+                let back = ((el - push * 0.27) / (1.0 + push * 0.9 / p.rmax)).max(0.0) / el;
+                let (ci, cj) = (((p.cx + ex * back) / cell).floor() as i32, ((p.cy + ey * back) / cell).floor() as i32);
+                for j in -rr..=rr {
+                    for i in -rr..=rr {
                         let (gi, gj) = (ci + i, cj + j);
                         let site = ((gi as f32 + h2(gi, gj)) * cell, (gj as f32 + h2(gj + 17, gi)) * cell);
                         let (vx, vy) = (site.0 - p.cx, site.1 - p.cy);
@@ -183,10 +191,13 @@ pub fn run(op: Op, img: &Img, p: &P) -> Vec<u8> {
                         let rnd = h2(gi * 7 + 3, gj * 13 + 1);
                         let mv = push * (0.4 + rnd) * (dist / p.rmax + 0.3);
                         let (ox, oy) = (vx / dist * mv, vy / dist * mv);
-                        let rot = (rnd - 0.5) * a * 1.4;
+                        let rot = (rnd - 0.5) * a * (1.4 + 1.2 * (p.t * 1.1 + rnd * TAU).sin());
                         let scale = 1.0 - a * 0.25 * rnd;
                         // Punto en el espacio original del fragmento.
                         let (lx, ly) = (xf - site.0 - ox, yf - site.1 - oy);
+                        if lx * lx + ly * ly > reach {
+                            continue;
+                        }
                         let (cs, sn) = rot.cos_sin_pair();
                         let (qx, qy) = ((lx * cs + ly * sn) / scale + site.0, (-lx * sn + ly * cs) / scale + site.1);
                         // ¿Pertenece q a la celda de este sitio?
@@ -222,6 +233,7 @@ pub fn run(op: Op, img: &Img, p: &P) -> Vec<u8> {
             // Teselas cuadradas que salen volando en profundidad.
             let n = (det * 0.8 + 4.0).round();
             let cell = p.w / n;
+            let a = a * (0.66 + 0.34 * (p.t * 1.3 + 0.6).sin());
             gen(w, h, |x, y| {
                 let (xf, yf) = (x as f32, y as f32);
                 let mut best = CLEAR;
@@ -237,11 +249,11 @@ pub fn run(op: Op, img: &Img, p: &P) -> Vec<u8> {
                         }
                         let r1 = h2(gi, gj);
                         let r2 = h2(gj + 5, gi + 9);
-                        let depth = a * (0.3 + r1 * 0.7);
+                        let depth = a * (0.3 + 0.7 * (r1 + 0.2 * (p.t * 1.6 + r2 * TAU).sin()).clamp(0.0, 1.0));
                         let persp = 1.0 / (1.0 + depth * 1.6);
                         let (vx, vy) = (c0.0 - p.cx, c0.1 - p.cy);
                         let (tx, ty) = (p.cx + vx * (1.0 + depth * 0.9) + (r2 - 0.5) * a * cell * 2.0, p.cy + vy * (1.0 + depth * 0.9) + (r1 - 0.5) * a * cell * 2.0);
-                        let rot = (r2 - 0.5) * a * PI;
+                        let rot = (r2 - 0.5) * a * PI * (1.0 + 0.7 * (p.t * 0.9 + r1 * TAU).sin());
                         let (lx, ly) = ((xf - tx) / persp, (yf - ty) / persp);
                         let (cs, sn) = rot.cos_sin_pair();
                         let (ux, uy) = (lx * cs + ly * sn, -lx * sn + ly * cs);
@@ -389,22 +401,6 @@ impl CosSin for f32 {
 // Sólidos por campo de distancia (raymarching)
 // ---------------------------------------------------------------------------
 
-type V3 = [f32; 3];
-
-fn dot(a: V3, b: V3) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-fn norm(a: V3) -> V3 {
-    let l = dot(a, a).sqrt().max(1e-6);
-    [a[0] / l, a[1] / l, a[2] / l]
-}
-fn rot_yx(v: V3, ay: f32, ax: f32) -> V3 {
-    let (sy, cy) = ay.sin_cos();
-    let (x, z) = (v[0] * cy + v[2] * sy, -v[0] * sy + v[2] * cy);
-    let (sx, cx) = ax.sin_cos();
-    [x, v[1] * cx - z * sx, v[1] * sx + z * cx]
-}
-
 fn sd_box(q: V3, b: V3) -> f32 {
     let d = [q[0].abs() - b[0], q[1].abs() - b[1], q[2].abs() - b[2]];
     let o = [d[0].max(0.0), d[1].max(0.0), d[2].max(0.0)];
@@ -464,7 +460,7 @@ fn sdf(op: Op, q: V3, img: &Img, p: &P) -> f32 {
             let d = sd_star2(q[0] / k, q[1] / k, 0.75, 0.32) * k;
             d.max(q[2].abs() - 0.45) * 0.7
         }
-        Op::Heart => extrude(sd_heart2(q[0] * 1.35, -q[1] * 1.35 + 0.05) / 1.35 - 0.02, q[2], 0.18) - 0.04,
+        Op::Heart => extrude(sd_heart2(q[0] * 1.35, q[1] * 1.35 + 0.05) / 1.35 - 0.02, q[2], 0.18) - 0.04,
         Op::Cross3 => {
             let t = 0.2;
             sd_box(q, [0.7, t, t]).min(sd_box(q, [t, 0.7, t])).min(sd_box(q, [t, t, 0.7]))
@@ -491,52 +487,65 @@ fn sdf(op: Op, q: V3, img: &Img, p: &P) -> f32 {
     }
 }
 
+/// Radio de la esfera que encierra cada sólido.
+fn bound(op: Op, aspect: f32) -> f32 {
+    match op {
+        Op::HollowBox => 1.05,
+        Op::StarPrism | Op::StarPoly => 0.82,
+        Op::Cross3 => 0.78,
+        Op::Ring => 0.76,
+        Op::RasterExtrude => (0.8 * aspect.min(1.6)).hypot(0.8) + 0.1,
+        _ => 1.1,
+    }
+}
+
 fn sdf_solid(op: Op, img: &Img, p: &P) -> Vec<u8> {
-    let (w, h) = (img.w, img.h);
-    let ay = p.a * PI * 0.9 + 0.5 + p.t * 0.0;
-    let ax = 0.45 * p.a + (p.d - 8.0) * 0.03;
-    let (ay, ax) = if op == Op::RasterExtrude { (p.a * 0.9 - 0.45, 0.35 * p.a) } else { (ay, ax) };
-    let cam = [0.0f32, 0.0, -2.6];
-    let focal = 1.9;
     let aspect = p.w / p.h;
-    let light = norm([-0.4, 0.6, -0.7]);
-    gen(w, h, |x, y| {
-        let u = (x as f32 + 0.5) / p.w * 2.0 - 1.0;
-        let v = 1.0 - (y as f32 + 0.5) / p.h * 2.0;
-        let dir = norm([u * aspect, v, focal]);
-        let o = rot_yx(cam, -ay, -ax);
-        let dr = rot_yx(dir, -ay, -ax);
-        let mut t = 1.2f32;
-        for _ in 0..96 {
-            let q = [o[0] + dr[0] * t, o[1] + dr[1] * t, o[2] + dr[2] * t];
-            let d = sdf(op, q, img, p);
-            if d < 0.0015 {
-                let e = 0.002;
-                let n = norm([
-                    sdf(op, [q[0] + e, q[1], q[2]], img, p) - sdf(op, [q[0] - e, q[1], q[2]], img, p),
-                    sdf(op, [q[0], q[1] + e, q[2]], img, p) - sdf(op, [q[0], q[1] - e, q[2]], img, p),
-                    sdf(op, [q[0], q[1], q[2] + e], img, p) - sdf(op, [q[0], q[1], q[2] - e], img, p),
-                ]);
-                // Proyección planar según el eje dominante de la normal.
-                let (su, sv) = if n[2].abs() >= n[0].abs() && n[2].abs() >= n[1].abs() {
-                    (q[0], q[1])
-                } else if n[0].abs() >= n[1].abs() {
-                    (q[2], q[1])
-                } else {
-                    (q[0], q[2])
+    let relief = op == Op::RasterExtrude;
+    // El relieve se mece (por detrás es plano); el resto gira sin parar.
+    let (ay, ax, lift) = if relief { (0.55 * (p.t * 1.1 + 0.6).sin(), -0.2 - 0.2 * p.a * (p.t * 0.8).cos(), 0.0) } else { spin(p) };
+    let view = View::new(p, ay, ax, lift);
+    let rad = bound(op, aspect);
+    let (rx, ry) = (0.8 * aspect.min(1.6), 0.8);
+    render(img.w, img.h, |x, y| {
+        let d = view.ray(x, y);
+        let Some(mut t) = view.enter(d, rad) else { return SKY };
+        let end = t + 2.0 * rad;
+        for _ in 0..88 {
+            let q = along(view.o, d, t);
+            let dist = sdf(op, q, img, p);
+            if dist < 0.002 {
+                let e = if relief { 0.012 } else { 0.002 };
+                let g = |i: usize| {
+                    let (mut a, mut b) = (q, q);
+                    a[i] += e;
+                    b[i] -= e;
+                    sdf(op, a, img, p) - sdf(op, b, img, p)
                 };
-                let sx = if op == Op::RasterExtrude { su / (0.8 * aspect.min(1.6)) * 0.5 + 0.5 } else { su / 1.4 + 0.5 };
-                let sy = if op == Op::RasterExtrude { 0.5 - sv / 0.8 * 0.5 } else { 0.5 - sv / 1.4 };
-                let c = img.bil(sx.rem_euclid(1.0) * (p.w - 1.0), sy.rem_euclid(1.0) * (p.h - 1.0));
-                let lw = rot_yx(light, -ay, -ax);
-                let k = 0.4 + 0.6 * dot(n, lw).max(0.0);
-                return [c[0] * k, c[1] * k, c[2] * k, c[3].max(200.0)];
+                let n = norm([g(0), g(1), g(2)]);
+                // Proyección planar según el eje dominante de la normal, sin
+                // espejo en las caras traseras.
+                let m = [n[0].abs(), n[1].abs(), n[2].abs()];
+                let (su, sv, id) = if m[2] >= m[0] && m[2] >= m[1] {
+                    (-q[0] * n[2].signum(), q[1], 1)
+                } else if m[0] >= m[1] {
+                    (q[2] * n[0].signum(), q[1], 3)
+                } else {
+                    (q[0], q[2], 5)
+                };
+                if relief {
+                    let c = img.bil((q[0] / rx * 0.5 + 0.5).clamp(0.0, 1.0) * (p.w - 1.0), (0.5 - q[1] / ry * 0.5).clamp(0.0, 1.0) * (p.h - 1.0));
+                    return (view.shade(c, n, d), 1);
+                }
+                let c = img.bil(mir(su / 1.4 + 0.5) * (p.w - 1.0), mir(0.5 - sv / 1.4) * (p.h - 1.0));
+                let neg = n[id as usize / 2 * 2 % 3].is_sign_negative() as u8;
+                return (view.shade([c[0], c[1], c[2], c[3].max(200.0)], n, d), id + neg);
             }
-            t += d.max(0.002);
-            if t > 6.0 {
+            t += dist.max(0.002);
+            if t > end {
                 break;
             }
         }
-        CLEAR
+        SKY
     })
 }

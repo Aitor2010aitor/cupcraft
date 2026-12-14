@@ -409,10 +409,8 @@ pub fn show(ctx: &egui::Context, app: &mut CupApp) {
                     cancel = secondary_button(ui, "Cancelar").clicked();
                 });
                 if save {
-                    let adjust = app
-                        .editor
-                        .selection()
-                        .and_then(|id| app.editor.project()?.find_clip(id).map(|(_, c)| c.adjust.clone()))
+                    let adjust = crate::panels::visual_clip(app)
+                        .and_then(|id| app.editor.project()?.find_clip(&id).map(|(_, c)| c.adjust.clone()))
                         .map(|a| serde_json::to_value(a).unwrap_or(json!({})));
                     match adjust {
                         Some(adj) => {
@@ -445,8 +443,8 @@ pub fn show(ctx: &egui::Context, app: &mut CupApp) {
                     cancel = secondary_button(ui, "Cancelar").clicked();
                 });
                 if save {
-                    let preset = app.editor.selection().and_then(|id| {
-                        let c = app.editor.project()?.find_clip(id)?.1;
+                    let preset = crate::panels::visual_clip(app).and_then(|id| {
+                        let c = app.editor.project()?.find_clip(&id)?.1;
                         let key = cupcraft_core::filters::line_key_for_clip(&c.filter, c.gl_filter.as_deref(), c.lut.as_deref()).unwrap_or("none");
                         Some(json!({
                             "filter": key,

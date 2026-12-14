@@ -251,6 +251,14 @@ pub struct CupApp {
     pub snap: bool,
     /// La aguja se pega al inicio y final de los clips al arrastrarla.
     pub snap_playhead: bool,
+    /// Imán de la pista principal: sus clips van siempre seguidos, sin huecos.
+    pub main_magnet: bool,
+    /// Textos, audios y capas siguen al clip principal que tienen debajo.
+    pub link_clips: bool,
+    /// Vista previa del fotograma bajo el ratón al pasar por la línea de tiempo.
+    pub preview_axis: bool,
+    pub hover_time: Option<f64>,
+    pub strips: services::strip::Strips,
     pub tool_mode: ToolMode,
     pub mcp: Option<crate::mcp::Mcp>,
     pub updater: services::updater::Updater,
@@ -390,6 +398,11 @@ impl CupApp {
             zoom: 1.0,
             snap: true,
             snap_playhead: true,
+            main_magnet: true,
+            link_clips: true,
+            preview_axis: false,
+            hover_time: None,
+            strips: services::strip::Strips::new(cc.egui_ctx.clone()),
             tool_mode: ToolMode::Select,
             mcp: None,
             updater: services::updater::Updater::start(&cc.egui_ctx),
@@ -921,7 +934,8 @@ impl CupApp {
         let dur = m.duration.unwrap_or(if kind == ClipKind::Image { 5.0 } else { 5.0 }).max(0.1);
         let name = m.name.clone().unwrap_or_else(|| "Medio".into());
         let ph = self.playhead;
-        let id = self.mutate_project(|p| p.add_media_clip(None, kind, name.clone(), dur, Some(ph), Some(m.id.clone()))).flatten();
+        let (magnet, link) = (self.main_magnet, self.link_clips);
+        let id = self.mutate_project(|p| p.add_media_ripple(kind, name.clone(), dur, ph, Some(m.id.clone()), magnet, link)).flatten();
         if let Some(id) = id {
             self.editor.select(Some(id));
             self.save_current();
@@ -1738,7 +1752,13 @@ pub fn show_toast(ctx: &egui::Context, app: &CupApp) {
                     .corner_radius(egui::CornerRadius::from(8))
                     .inner_margin(egui::Margin::symmetric(14, 8))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new(crate::i18n::tr(&msg)).color(theme::TEXT).size(13.0));
+                        // El área recuerda el ancho del aviso anterior: en una línea.
+                        let text = egui::RichText::new(crate::i18n::tr(&msg)).color(theme::TEXT).size(13.0);
+                        let mode = if msg.chars().count() < 90 { egui::TextWrapMode::Extend } else { egui::TextWrapMode::Wrap };
+                        if mode == egui::TextWrapMode::Wrap {
+                            ui.set_min_width(480.0);
+                        }
+                        ui.add(egui::Label::new(text).wrap_mode(mode));
                     });
             });
     }

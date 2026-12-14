@@ -329,7 +329,8 @@ fn effect_layer_inspector(ui: &mut egui::Ui, app: &mut CupApp, clip: &Clip) {
     let fx = exs(clip, "effect", "").to_string();
     ui.horizontal(|ui| {
         let tex = layer_thumb(ui.ctx(), &fx);
-        ui.add(egui::Image::new((tex.id(), Vec2::new(64.0, 40.0))).corner_radius(4.0));
+        let (r, _) = ui.allocate_exact_size(Vec2::new(64.0, 40.0), Sense::hover());
+        crate::filter_preview::paint_thumb(ui.painter(), r, tex);
         ui.vertical(|ui| {
             ui.label(egui::RichText::new(crate::i18n::tr(&clip.name)).color(theme::TEXT).strong());
             ui.label(egui::RichText::new(crate::i18n::tr("Capa de efecto")).size(10.5).color(theme::MUTED));
@@ -1270,30 +1271,8 @@ fn animation_tab(ui: &mut egui::Ui, e: &mut Edit, clip: &Clip, sub: &str) {
 /// los deslizadores editan sus propiedades en `effectParams`; ambos alimentan el
 /// mismo motor de render que la vista previa y la exportación.
 /// Escena de muestra procedural (cielo, sol, colinas, rejilla de color).
-fn sample_scene(w: usize, h: usize) -> Vec<u8> {
-    let mut v = vec![255u8; w * h * 4];
-    for y in 0..h {
-        for x in 0..w {
-            let (fx, fy) = (x as f32 / w as f32, y as f32 / h as f32);
-            let mut c = [40.0 + 120.0 * fy, 90.0 + 100.0 * (1.0 - fy), 200.0 - 80.0 * fy];
-            let (dx, dy) = (fx - 0.7, fy - 0.3);
-            if dx * dx + dy * dy < 0.018 {
-                c = [255.0, 220.0, 90.0];
-            }
-            let hill = 0.72 + 0.1 * (fx * 7.0).sin();
-            if fy > hill {
-                c = [50.0 + 60.0 * fx, 150.0 - 40.0 * fy, 60.0];
-            }
-            if (fx - 0.28).abs() < 0.1 && (fy - 0.55).abs() < 0.14 {
-                c = [220.0, 60.0 + 120.0 * fx, 80.0];
-            }
-            let i = (y * w + x) * 4;
-            v[i] = c[0] as u8;
-            v[i + 1] = c[1] as u8;
-            v[i + 2] = c[2] as u8;
-        }
-    }
-    v
+pub(crate) fn sample_scene(w: usize, h: usize) -> Vec<u8> {
+    crate::filter_preview::scene(crate::grade::Scene::Portrait, w, h).to_vec()
 }
 
 /// Vista previa en vivo del efecto al pasar el cursor (los de movimiento y los
@@ -1374,19 +1353,34 @@ pub(crate) fn fx_thumb(ctx: &egui::Context, id: &str) -> egui::TextureHandle {
     t
 }
 
+/// Instante que enseña la miniatura fija. Los efectos con pausas (latido,
+/// barrido) están quietos a los 0,6 s, así que se cogen en plena acción.
+pub(crate) fn thumb_time(id: &str) -> f64 {
+    match id {
+        "mov_heartbeat" | "mov_whip" | "cx_vibracion_corazon_acelerado" | "cx_vibracion_barrido" => 0.1,
+        _ => 0.6,
+    }
+}
+
 /// Miniatura de una capa de efecto del panel «Efectos»: el mismo render que
 /// la capa real (`compose::preview_effect_layer`) sobre la escena de muestra.
-pub(crate) fn layer_thumb(ctx: &egui::Context, id: &str) -> egui::TextureHandle {
+pub(crate) fn layer_thumb(ctx: &egui::Context, id: &str) -> Option<egui::TextureId> {
     let key = egui::Id::new(("fxlayerthumb", id));
     if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
-        return t;
+        return Some(t.id());
     }
+    if !crate::filter_preview::budget_left(ctx) {
+        ctx.request_repaint();
+        return None;
+    }
+    let t0 = std::time::Instant::now();
     let (w, h) = (96usize, 60usize);
     let mut px = sample_scene(w, h);
-    crate::services::compose::preview_effect_layer(&mut px, w, h, id, 0.6);
+    crate::services::compose::preview_effect_layer(&mut px, w, h, id, thumb_time(id));
     let t = ctx.load_texture(format!("fxlayerthumb_{id}"), egui::ColorImage::from_rgba_unmultiplied([w, h], &px), egui::TextureOptions::LINEAR);
     ctx.data_mut(|d| d.insert_temp(key, t.clone()));
-    t
+    crate::filter_preview::budget_spend(ctx, t0);
+    Some(t.id())
 }
 
 /// Vista previa animada de una capa de efecto (al pasar el cursor): el mismo

@@ -21,22 +21,9 @@ struct State {
     tex: Option<egui::TextureHandle>,
 }
 
-fn sample(path: &PathBuf, a: [f32; 3], b: [f32; 3], circle: bool) -> Option<()> {
-    let mut img = image::RgbaImage::new(W * 2, H * 2);
-    let (w, h) = (img.width() as f32, img.height() as f32);
-    for (x, y, px) in img.enumerate_pixels_mut() {
-        let (u, v) = (x as f32 / w, y as f32 / h);
-        let t = (u * 0.7 + v * 0.3).clamp(0.0, 1.0);
-        let mut c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-        // Figura central para que se aprecie el movimiento.
-        let (dx, dy) = ((u - 0.5) * w / h, v - 0.5);
-        let inside = if circle { dx * dx + dy * dy < 0.07 } else { dx.abs() < 0.24 && dy.abs() < 0.24 };
-        if inside {
-            c = [1.0 - c[0] * 0.3, 1.0 - c[1] * 0.3, 1.0 - c[2] * 0.3];
-        }
-        *px = image::Rgba([(c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8, 255]);
-    }
-    img.save(path).ok()
+fn sample(path: &PathBuf, kind: crate::grade::Scene) -> Option<()> {
+    let (w, h) = (W * 2, H * 2);
+    image::RgbaImage::from_raw(w, h, crate::grade::scene(kind, w as usize, h as usize))?.save(path).ok()
 }
 
 fn clip(id: &str, media: &str, start: f64, dur: f64, extra: Value) -> Option<Clip> {
@@ -57,13 +44,13 @@ fn clip(id: &str, media: &str, start: f64, dur: f64, extra: Value) -> Option<Cli
 fn init() -> Option<State> {
     let dir = std::env::temp_dir().join("cupcraft-trans-preview");
     std::fs::create_dir_all(&dir).ok()?;
-    let pa = dir.join("a.png");
-    let pb = dir.join("b.png");
+    let pa = dir.join("paisaje.png");
+    let pb = dir.join("ciudad.png");
     if !pa.exists() {
-        sample(&pa, [0.05, 0.35, 0.42], [0.10, 0.75, 0.70], true)?;
+        sample(&pa, crate::grade::Scene::Landscape)?;
     }
     if !pb.exists() {
-        sample(&pb, [0.55, 0.18, 0.55], [0.95, 0.45, 0.30], false)?;
+        sample(&pb, crate::grade::Scene::Night)?;
     }
     let paths = HashMap::from([("pvA".to_string(), pa), ("pvB".to_string(), pb)]);
     let dims = HashMap::from([("pvA".to_string(), (W * 2, H * 2)), ("pvB".to_string(), (W * 2, H * 2))]);
@@ -107,6 +94,37 @@ pub fn frame(ctx: &egui::Context, kind: &str, dur: f64) -> Option<egui::TextureI
     ctx.request_repaint();
     st.tex.as_ref().map(|t| t.id())
     })
+}
+
+/// Miniatura fija: la transición a mitad de camino. `None` mientras no toque
+/// prepararla (unas pocas por fotograma para no frenar la interfaz).
+pub fn thumb(ctx: &egui::Context, kind: &str) -> Option<egui::TextureId> {
+    let key = egui::Id::new(("trans-mini", kind));
+    if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
+        return Some(t.id());
+    }
+    if !crate::filter_preview::budget_left(ctx) {
+        ctx.request_repaint();
+        return None;
+    }
+    let t0 = std::time::Instant::now();
+    let tex = STATE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let st = slot.get_or_insert_with(init).as_mut()?;
+        let (fi, fo) = crate::panels::transition_fades(kind);
+        let b = st.project.find_clip_mut("B")?;
+        b.extra.insert("transition".into(), json!(kind));
+        b.extra.insert("transitionDuration".into(), json!(1.0));
+        b.fade_in = fi;
+        b.fade_out = fo;
+        let rgba = st.comp.frame(&st.project, CUT + 0.45);
+        let img = egui::ColorImage::from_rgba_unmultiplied([W as usize, H as usize], &rgba);
+        Some(ctx.load_texture(format!("trans-mini-{kind}"), img, egui::TextureOptions::LINEAR))
+    });
+    crate::filter_preview::budget_spend(ctx, t0);
+    let tex = tex?;
+    ctx.data_mut(|d| d.insert_temp(key, tex.clone()));
+    Some(tex.id())
 }
 
 #[cfg(test)]
@@ -169,19 +187,19 @@ mod tests {
             px[2] = ((x / 8 + y / 8) % 2 * 200) as u8;
         }
         let mut ids: Vec<&str> = crate::panels::POST_FX.iter().chain(crate::panels::CAPCUT_FX).map(|r| r.0).collect();
+        ids.extend(crate::combo_fx::COMBOS.iter().map(|c| c.id));
         for cat in crate::panels::LAYER_FX_CATS.iter().copied() {
             ids.extend(crate::fx_library::in_category(cat).filter(|d| !d.approx && !crate::panels::CLIP_ONLY_FX.contains(&d.id)).map(|d| d.id));
         }
         let mut quietos = vec![];
         for id in ids {
             let mut px = base.clone();
-            crate::services::compose::preview_effect_layer(&mut px, w, h, id, 0.6);
+            crate::services::compose::preview_effect_layer(&mut px, w, h, id, crate::inspector_clip::thumb_time(id));
             if px == base {
                 quietos.push(id);
             }
         }
         assert!(quietos.is_empty(), "sin cambio visible: {quietos:?}");
-        assert!(!crate::panels::LAYER_FX_CATS.contains(&"Movimiento"), "Movimiento va en Animación del clip");
     }
 
     /// Las 479 de la biblioteca, por el mismo camino que visor y exportación:

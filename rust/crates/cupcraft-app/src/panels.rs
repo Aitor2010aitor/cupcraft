@@ -325,6 +325,62 @@ pub(crate) fn card(ui: &mut egui::Ui, w: f32, h: f32, label: &str, active: bool)
     (img, resp.on_hover_cursor(egui::CursorIcon::PointingHand))
 }
 
+/// Ancho de la barra lateral de categorías.
+const SIDE_W: f32 = 98.0;
+
+/// Panel con las categorías en una barra a la izquierda y el contenido a la
+/// derecha, cada uno con su propio desplazamiento. `key` identifica el
+/// contenido: al cambiar, la lista vuelve arriba. Devuelve la categoría pulsada.
+fn side_layout(ui: &mut egui::Ui, id: &str, groups: &[&str], active: Option<usize>, key: &str, body: impl FnOnce(&mut egui::Ui)) -> Option<usize> {
+    let full = ui.available_rect_before_wrap();
+    let side = Rect::from_min_max(full.min, egui::pos2(full.left() + SIDE_W, full.bottom()));
+    let main = Rect::from_min_max(egui::pos2(side.right() + 10.0, full.top()), full.max);
+    let mut pick = None;
+    ui.painter().vline(side.right() + 4.0, full.y_range(), Stroke::new(1.0, theme::LINE));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(side).id_salt((id, "side")), |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt((id, "cats"))
+            .auto_shrink([false, false])
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                for (i, g) in groups.iter().enumerate() {
+                    let (r, resp) = ui.allocate_exact_size(Vec2::new(SIDE_W, 27.0), Sense::click());
+                    if !ui.is_rect_visible(r) {
+                        continue;
+                    }
+                    let on = active == Some(i);
+                    let p = ui.painter();
+                    if on || resp.hovered() {
+                        p.rect_filled(r, 6.0, if on { theme::ACCENT_SOFT } else { theme::ELEV });
+                    }
+                    let font = egui::FontId::proportional(12.0);
+                    let txt = paint::ellipsize(p, &crate::i18n::tr(g), &font, SIDE_W - 16.0);
+                    let col = if on { theme::ACCENT } else if resp.hovered() { theme::TEXT } else { theme::MUTED };
+                    p.text(egui::pos2(r.left() + 8.0, r.center().y), egui::Align2::LEFT_CENTER, txt, font, col);
+                    if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        pick = Some(i);
+                    }
+                }
+                ui.add_space(12.0);
+            });
+    });
+    ui.scope_builder(egui::UiBuilder::new().max_rect(main).id_salt((id, "main")), |ui| {
+        let mem = egui::Id::new((id, "side-key"));
+        let mut sa = egui::ScrollArea::vertical().id_salt((id, "list")).auto_shrink([false, false]);
+        if ui.data(|d| d.get_temp::<String>(mem)).is_some_and(|k| k != key) {
+            sa = sa.vertical_scroll_offset(0.0);
+        }
+        ui.data_mut(|d| d.insert_temp(mem, key.to_string()));
+        sa.show(ui, |ui| {
+            ui.set_width(ui.available_width() - 6.0);
+            body(ui);
+            ui.add_space(12.0);
+        });
+    });
+    pick
+}
+
 fn grid_cols(ui: &egui::Ui, min_w: f32) -> (usize, f32) {
     let avail = ui.available_width();
     let gap = 8.0;
@@ -350,6 +406,19 @@ fn selected_clip(app: &CupApp) -> Option<(String, ClipKind)> {
     let id = app.editor.selection()?.to_string();
     let kind = app.editor.project()?.find_clip(&id)?.1.kind;
     Some((id, kind))
+}
+
+/// Clip al que se le ponen filtros y ajustes: el seleccionado si tiene imagen;
+/// si no, el vídeo o la imagen más alta que haya bajo el cabezal.
+pub(crate) fn visual_clip(app: &CupApp) -> Option<String> {
+    let visual = |k: ClipKind| matches!(k, ClipKind::Video | ClipKind::Image);
+    if let Some((id, _)) = selected_clip(app).filter(|(_, k)| visual(*k)) {
+        return Some(id);
+    }
+    let t = app.playhead;
+    let tracks = &app.editor.project()?.tracks;
+    let mut clips = tracks.iter().filter(|tr| !tr.hidden && !tr.locked).flat_map(|tr| &tr.clips);
+    clips.find(|c| visual(c.kind) && t >= c.start - 1e-6 && t < c.end() + 1e-6).map(|c| c.id.clone())
 }
 
 // ----------------------------------------------------------------------
@@ -428,6 +497,13 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
         });
     });
     ui.add_space(4.0);
+    // Con barra lateral de categorías: cada columna se desplaza por su lado.
+    match app.panel_tab {
+        PanelTab::Effects => return effects_panel(ui, app),
+        PanelTab::Transitions => return transitions_panel(ui, app),
+        PanelTab::Filters => return filters_panel(ui, app),
+        _ => {}
+    }
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         ui.set_width(ui.available_width() - 6.0);
         match app.panel_tab {
@@ -435,10 +511,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
             PanelTab::Audio => audio_panel(ui, app),
             PanelTab::Text => text_panel(ui, app),
             PanelTab::Stickers => stickers_panel(ui, app),
-            PanelTab::Effects => effects_panel(ui, app),
-            PanelTab::Transitions => transitions_panel(ui, app),
             PanelTab::Captions => captions_panel(ui, app),
-            PanelTab::Filters => filters_panel(ui, app),
+            PanelTab::Effects | PanelTab::Transitions | PanelTab::Filters => {}
             PanelTab::Adjust => adjust_panel(ui, app),
             PanelTab::Templates => templates_panel(ui, app),
         }
@@ -1050,9 +1124,21 @@ fn voices(refresh: bool) -> Value {
     g.clone().unwrap_or(Value::Null)
 }
 
+/// Parche de una burbuja: borra la caja anterior y respeta el resto del estilo.
+pub(crate) fn bubble_patch(patch: &Value) -> Value {
+    let mut o = json!({ "backgroundStyle": "rounded", "backgroundGradient": null, "backgroundShadow": null, "backgroundBorderWidth": 0, "backgroundAlpha": null, "backgroundRadius": null, "backgroundPadding": null });
+    if let (Some(o), Some(p)) = (o.as_object_mut(), patch.as_object()) {
+        for (k, v) in p.iter().filter(|(k, _)| !matches!(k.as_str(), "size" | "x" | "y" | "content")) {
+            o.insert(k.clone(), v.clone());
+        }
+    }
+    o
+}
+
 fn apply_text_patch(app: &mut CupApp, label: &str, sample: &str, patch: &Value) {
     if let Some((id, ClipKind::Text)) = selected_clip(app) {
-        let p = patch.clone();
+        // Las burbujas solo cambian la caja; lo demás sustituye el estilo entero.
+        let p = if app.text_tab == 1 { bubble_patch(patch) } else { crate::text_preview::style_patch(patch) };
         app.mutate_project(|pr| pr.update_clip(&id, json!({ "text": p })));
         app.toast(format!("Estilo aplicado: {label}"));
         return;
@@ -1069,21 +1155,54 @@ fn apply_text_patch(app: &mut CupApp, label: &str, sample: &str, patch: &Value) 
 
 pub(crate) fn text_card(ui: &mut egui::Ui, w: f32, label: &str, sample: &str, patch: &Value, active: bool) -> egui::Response {
     let (img, resp) = card(ui, w, w * 0.62, label, active);
-    let p = ui.painter_at(img);
-    p.rect_filled(img, 6.0, Color32::from_rgb(0x1c, 0x1c, 0x1c));
-    let mut text = json!({ "content": sample, "size": 72, "weight": 800, "color": "#ffffff", "align": "center" });
-    if let (Some(t), Some(pm)) = (text.as_object_mut(), patch.as_object()) {
-        for (k, v) in pm {
-            if k != "x" && k != "y" {
-                t.insert(k.clone(), v.clone());
-            }
-        }
-        t.insert("content".into(), json!(sample));
+    if !ui.is_rect_visible(img) {
+        return resp;
     }
-    let size = paint::num_of(&text, "size", 72.0).max(20.0) as f32;
-    let scale = (img.height() * 0.42 / size).min(0.5);
-    paint::paint_text(&p, img, &text, scale);
+    let inner = img.shrink(2.0);
+    ui.painter().rect_filled(inner, 5.0, Color32::from_rgb(0x1c, 0x1c, 0x1f));
+    let moves = ["animation", "animationOut", "animationLoop"].iter().any(|k| !matches!(paint::str_of(patch, k, "none"), "none" | ""));
+    let text = crate::text_preview::sample(sample, patch);
+    crate::text_preview::paint(ui, inner, &text, moves && resp.hovered(), 1.5, 3.0);
     resp
+}
+
+/// Las tres ranuras de animación: fase, etiqueta, clave del id y de la duración.
+pub(crate) const ANIM_SLOTS: [(&str, &str, &str, &str); 3] = [
+    ("in", "Entrada", "animation", "animationDuration"),
+    ("loop", "Bucle", "animationLoop", "animationLoopDuration"),
+    ("out", "Salida", "animationOut", "animationOutDuration"),
+];
+
+/// Rejilla de animaciones de una fase; al pasar el ratón se ve la de verdad.
+pub(crate) fn anim_grid(ui: &mut egui::Ui, text: &Value, slot: usize) -> Option<Value> {
+    let (phase, _, key, _) = ANIM_SLOTS[slot.min(2)];
+    let cur = paint::str_of(text, key, "none").to_string();
+    let mut items: Vec<Option<&Value>> = vec![None];
+    items.extend(cat::text_animations().iter().filter(|a| paint::str_of(a, "phase", "in") == phase).map(Some));
+    let mut out = None;
+    grid(ui, &items, 74.0, |ui, a, w| {
+        let Some(a) = a else {
+            let (img, r) = card(ui, w, w * 0.72, "Ninguna", cur == "none" || cur.is_empty());
+            let c = img.center();
+            let st = Stroke::new(1.6, theme::MUTED);
+            ui.painter().circle_stroke(c, 10.0, st);
+            ui.painter().line_segment([c + Vec2::new(-7.0, 7.0), c + Vec2::new(7.0, -7.0)], st);
+            if r.clicked() {
+                out = Some(json!({ key: "none" }));
+            }
+            return;
+        };
+        let aid = paint::str_of(a, "id", "");
+        let (img, r) = card(ui, w, w * 0.72, paint::str_of(a, "label", aid), cur == aid);
+        if ui.is_rect_visible(img) {
+            let (v, still, dur) = crate::text_preview::anim_sample(a);
+            crate::text_preview::paint(ui, img.shrink(5.0), &v, r.hovered(), still, dur);
+        }
+        if r.clicked() {
+            out = Some(crate::inspector::anim_patch(a));
+        }
+    });
+    out
 }
 
 /// Avatares locales (`avatarPanel` de panels.js): un emoji sobre un círculo
@@ -1131,7 +1250,7 @@ fn avatar_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 fn text_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     ui.horizontal_wrapped(|ui| {
         // La pestaña Navidad (5) va junto a los estilos, antes de voz y avatares.
-        for (i, l) in [(0u8, "Estilos"), (5, "Navidad"), (1, "Burbujas"), (2, "Efectos"), (3, "Texto a voz (Beta)"), (4, "Avatares")] {
+        for (i, l) in [(0u8, "Estilos"), (6, "Plantillas"), (5, "Navidad"), (1, "Burbujas"), (2, "Efectos"), (3, "Texto a voz (Beta)"), (4, "Avatares")] {
             if chip(ui, l, app.text_tab == i).clicked() {
                 app.text_tab = i;
             }
@@ -1180,18 +1299,46 @@ fn text_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         0 => cat::text_styles().iter().collect(),
         1 => cat::text_bubbles().iter().collect(),
         5 => cat::text_christmas().iter().collect(),
+        6 => cat::text_templates().iter().collect(),
         _ => cat::text_effects().iter().collect(),
     };
+    // Categorías (Neón, 3D, Retro…) de la pestaña actual.
+    let mut cats: Vec<String> = Vec::new();
+    for v in &list {
+        let c = paint::str_of(v, "cat", "");
+        if !c.is_empty() && !cats.iter().any(|x| x == c) {
+            cats.push(c.to_string());
+        }
+    }
+    let cat_id = egui::Id::new(("text-cat", app.text_tab));
+    let mut cur_cat: String = ui.data_mut(|d| d.get_temp(cat_id)).unwrap_or_default();
+    if !cats.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            if chip(ui, "Todo", cur_cat.is_empty()).clicked() {
+                cur_cat.clear();
+            }
+            for c in &cats {
+                if chip(ui, c, &cur_cat == c).clicked() {
+                    cur_cat = c.clone();
+                }
+            }
+        });
+        ui.data_mut(|d| d.insert_temp(cat_id, cur_cat.clone()));
+        ui.add_space(4.0);
+    }
     let list: Vec<&Value> = list
         .into_iter()
         .filter(|v| q.is_empty() || paint::str_of(v, "label", "").to_lowercase().contains(&q))
+        .filter(|v| cur_cat.is_empty() || paint::str_of(v, "cat", "") == cur_cat)
         .collect();
     let mut clicked: Option<(String, String, Value, String)> = None;
     let sel_style = app.selected_text_style.clone();
-    grid(ui, &list, 92.0, |ui, v, w| {
+    let min_w = if matches!(app.text_tab, 5 | 6) { 130.0 } else { 92.0 };
+    let fallback = if app.text_tab == 1 { "Aa" } else { "ARTE" };
+    grid(ui, &list, min_w, |ui, v, w| {
         let id = paint::str_of(v, "id", "").to_string();
         let label = paint::str_of(v, "label", "").to_string();
-        let sample = crate::i18n::tr(paint::str_of(v, "sample", "Aa")).to_string();
+        let sample = crate::i18n::tr(paint::str_of(v, "sample", fallback)).to_string();
         let patch = v.get("patch").cloned().unwrap_or(json!({}));
         let resp = text_card(ui, w, &label, &sample, &patch, sel_style.as_deref() == Some(id.as_str()));
         if resp.clicked() {
@@ -1240,25 +1387,25 @@ fn text_panel(ui: &mut egui::Ui, app: &mut CupApp) {
             }
         });
         section(ui, "Animación");
+        let sid = egui::Id::new("panel-anim-slot");
+        let mut slot: usize = ui.data_mut(|d| d.get_temp(sid)).unwrap_or(0);
         ui.horizontal_wrapped(|ui| {
-            let cur = paint::str_of(&text, "animation", "none").to_string();
-            if chip(ui, "Sin animación", cur == "none").clicked() {
-                patch = Some(json!({ "animation": "none" }));
-            }
-            for a in cat::text_animations() {
-                let aid = paint::str_of(a, "id", "");
-                let phase = paint::str_of(a, "phase", "in");
-                let group = match phase {
-                    "out" => "Salida",
-                    "loop" => "Bucle",
-                    "caption" => "Subtítulos",
-                    _ => "Entrada",
-                };
-                if chip(ui, paint::str_of(a, "label", aid), cur == aid).on_hover_text(group).clicked() {
-                    patch = Some(crate::inspector::anim_patch(a));
+            for (i, (_, l, key, _)) in ANIM_SLOTS.iter().enumerate() {
+                let set = !matches!(paint::str_of(&text, key, "none"), "none" | "");
+                let l = if set { format!("{} •", crate::i18n::tr(l)) } else { crate::i18n::tr(l).to_string() };
+                if chip(ui, &l, slot == i).clicked() {
+                    slot = i;
                 }
             }
+            if chip(ui, "Quitar todas", false).clicked() {
+                patch = Some(json!({ "animation": "none", "animationLoop": "none", "animationOut": "none" }));
+            }
         });
+        ui.data_mut(|d| d.insert_temp(sid, slot));
+        ui.add_space(4.0);
+        if let Some(p) = anim_grid(ui, &text, slot) {
+            patch = Some(p);
+        }
         if let Some(pt) = patch {
             app.mutate_project(|p| p.update_clip(&id, json!({ "text": pt })));
         }
@@ -1599,23 +1746,25 @@ fn stickers_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 /// fotograma (las de texto y croma se aplican desde el inspector del clip).
 /// Efectos que solo tienen sentido sobre un clip (no como capa).
 pub(crate) const CLIP_ONLY_FX: &[&str] = &["mov_scaleassist", "mov_framerate"];
-/// «Movimiento» no está: mueve el clip, así que vive en Animación → Movimiento
-/// del inspector del clip.
-pub(crate) const LAYER_FX_CATS: &[&str] = &["Color", "Desenfoque", "Distorsión", "Estilizar", "Ruido", "Repetir", "Ritmo", "3D"];
+/// «Movimiento» (vibración, sacudida, oscilar, girar…) también va como capa:
+/// sacude todo lo que hay debajo; en el clip sigue en Animación → Movimiento.
+pub(crate) const LAYER_FX_CATS: &[&str] = &["Color", "Desenfoque", "Distorsión", "Estilizar", "Ruido", "Repetir", "Ritmo", "3D", "Movimiento"];
 
 fn effects_panel(ui: &mut egui::Ui, app: &mut CupApp) {
-    ui.horizontal_wrapped(|ui| {
-        let mut groups: Vec<&str> = vec!["Todo", "Populares", "Estilo CapCut"];
-        groups.extend(LAYER_FX_CATS.iter().copied());
-        for (i, g) in groups.iter().enumerate() {
-            if chip(ui, g, app.effect_group as usize == i).clicked() {
-                app.effect_group = i as u8;
-            }
-        }
-    });
-    ui.add_space(6.0);
     search_box(ui, &mut app.effect_search, "Buscar efectos");
     ui.add_space(6.0);
+    let mut groups: Vec<&str> = vec!["Todo", "Populares", "Tendencias"];
+    groups.extend(LAYER_FX_CATS.iter().copied());
+    groups.extend(crate::combo_fx::CATS.iter().copied());
+    let active = app.effect_search.is_empty().then_some(app.effect_group as usize);
+    let key = format!("{}|{}", app.effect_group, app.effect_search);
+    if let Some(i) = side_layout(ui, "fx", &groups, active, &key, |ui| effects_list(ui, app)) {
+        app.effect_group = i as u8;
+        app.effect_search.clear();
+    }
+}
+
+fn effects_list(ui: &mut egui::Ui, app: &mut CupApp) {
     hint(ui, "El efecto se añade como capa en el cursor y afecta a todo lo que hay debajo (vídeo, imágenes, texto y stickers).");
     ui.add_space(4.0);
     let q = app.effect_search.to_lowercase();
@@ -1635,6 +1784,11 @@ fn effects_panel(ui: &mut egui::Ui, app: &mut CupApp) {
             list.extend(crate::fx_library::in_category(cat).filter(|d| !d.approx && !CLIP_ONLY_FX.contains(&d.id) && hit(d.label)).map(|d| (d.id, d.label)));
         }
     }
+    for (n, cat) in crate::combo_fx::CATS.iter().enumerate() {
+        if g == n + 3 + LAYER_FX_CATS.len() || all {
+            list.extend(crate::combo_fx::in_category(cat).filter(|c| hit(c.label)).map(|c| (c.id, c.label)));
+        }
+    }
     let mut seen = std::collections::HashSet::new();
     list.retain(|(id, _)| seen.insert(*id));
     if list.is_empty() {
@@ -1643,14 +1797,17 @@ fn effects_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     let mut pick = None;
     grid(ui, &list, 92.0, |ui, (id, label), w| {
         let (img, resp) = card(ui, w, w * 0.62, label, false);
+        if !ui.is_rect_visible(img) {
+            return;
+        }
         let p = ui.painter_at(img);
         // Al pasar el cursor: el efecto en vivo; si no, la miniatura fija.
         let tex = if resp.hovered() {
-            crate::inspector_clip::layer_live(ui.ctx(), id, ui.input(|i| i.time))
+            Some(crate::inspector_clip::layer_live(ui.ctx(), id, ui.input(|i| i.time)).id())
         } else {
             crate::inspector_clip::layer_thumb(ui.ctx(), id)
         };
-        p.image(tex.id(), img, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+        crate::filter_preview::paint_thumb(&p, img, tex);
         let resp = resp.on_hover_ui(|ui| {
             crate::inspector_clip::big_preview(ui, label, |ctx, t, w, h| crate::inspector_clip::layer_live_sized(ctx, id, t % 4.0, w, h, "fxlayerlive_big"))
         });
@@ -1718,14 +1875,16 @@ static LAST_TRANSITION: Mutex<String> = Mutex::new(String::new());
 fn transitions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     search_box(ui, &mut app.transition_search, "Buscar transiciones");
     ui.add_space(6.0);
-    ui.horizontal_wrapped(|ui| {
-        for c in transition_cats() {
-            if chip(ui, c, app.transition_category == *c).clicked() {
-                app.transition_category = c.to_string();
-            }
-        }
-    });
-    ui.add_space(4.0);
+    let cats: Vec<&str> = transition_cats().iter().map(|c| &**c).collect();
+    let active = if app.transition_search.is_empty() { cats.iter().position(|c| app.transition_category == *c) } else { None };
+    let key = format!("{}|{}", app.transition_category, app.transition_search);
+    if let Some(i) = side_layout(ui, "trans", &cats, active, &key, |ui| transitions_list(ui, app)) {
+        app.transition_category = cats[i].to_string();
+        app.transition_search.clear();
+    }
+}
+
+fn transitions_list(ui: &mut egui::Ui, app: &mut CupApp) {
     let mut dur_changed = false;
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(crate::i18n::tr("Duración")).color(theme::MUTED));
@@ -1767,12 +1926,8 @@ fn transitions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
             return;
         }
         let p = ui.painter_at(img);
-        // Miniatura: dos bloques que se cruzan.
-        let half = Rect::from_min_max(img.min, egui::pos2(img.center().x, img.max.y));
-        p.rect_filled(half.shrink(6.0), 4.0, Color32::from_rgb(0x2e, 0x55, 0x5a));
-        let half2 = Rect::from_min_max(egui::pos2(img.center().x, img.min.y), img.max);
-        p.rect_filled(half2.shrink(6.0), 4.0, Color32::from_rgb(0x55, 0x3a, 0x5e));
-        icons::paint(&p, "transition", img.center(), 16.0, Color32::WHITE);
+        // Miniatura: la transición real detenida a mitad de camino.
+        crate::filter_preview::paint_thumb(&p, img, crate::trans_preview::thumb(ui.ctx(), id));
         // Al pasar el cursor: la transición real animada en la propia tarjeta.
         if resp.hovered() {
             if let Some(tex) = crate::trans_preview::frame(ui.ctx(), id, pick_duration(id, &current, app.transition_duration as f64)) {
@@ -1864,43 +2019,89 @@ fn transitions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 // ----------------------------------------------------------------------
 
 fn caption_patch(style: &Value) -> Value {
-    let mut patch = json!({
-        "size": style.get("size").cloned().unwrap_or(json!(56)),
-        "weight": style.get("weight").cloned().unwrap_or(json!(600)),
-        "color": style.get("color").cloned().unwrap_or(json!("#ffffff")),
-        "background": style.get("background").cloned().unwrap_or(json!("transparent")),
-        "shadow": style.get("shadow").cloned().unwrap_or(json!(true)),
-        "y": 34,
-    });
-    let hl = paint::str_of(style, "highlight", "");
-    if !hl.is_empty() {
-        patch["highlight"] = json!(hl);
-    }
-    // Claves de estilo opcionales (contorno, brillo, sombra, caja, fuente…).
-    const EXTRA: &[&str] = &[
-        "font", "textCase", "italic", "letterSpacing", "strokeColor", "strokeWidth", "strokeAlpha", "glow", "glowColor", "glowBlur",
-        "shadowColor", "shadowAlpha", "shadowDistance", "shadowAngle", "shadowBlur", "backgroundRadius", "backgroundPadding", "backgroundAlpha",
-    ];
-    for k in EXTRA {
-        if let Some(v) = style.get(*k) {
-            patch[*k] = v.clone();
+    let mut o = crate::text_preview::clean_style();
+    o.insert("size".into(), json!(56));
+    o.insert("weight".into(), json!(600));
+    o.insert("shadow".into(), json!(true));
+    o.insert("y".into(), json!(34));
+    if let Some(s) = style.as_object() {
+        for (k, v) in s {
+            let skip = matches!(k.as_str(), "id" | "label" | "cat" | "kara" | "sample") || (k == "highlight" && v.as_str() == Some(""));
+            if !skip {
+                o.insert(k.clone(), v.clone());
+            }
         }
     }
-    patch
+    Value::Object(o)
+}
+
+/// Resalte por palabra elegido en el panel (`null` si está apagado).
+fn caption_kara(app: &CupApp) -> Value {
+    if app.caption_karaoke {
+        json!({ "color": app.caption_karaoke_color, "mode": app.caption_karaoke_mode })
+    } else {
+        Value::Null
+    }
+}
+
+fn caption_style(app: &CupApp) -> Value {
+    cat::caption_styles().iter().find(|s| paint::str_of(s, "id", "") == app.caption_style).cloned().unwrap_or(json!({}))
+}
+
+/// ¿Es un subtítulo (y no un título suelto)?
+fn is_caption(c: &cupcraft_core::Clip) -> bool {
+    c.kind == ClipKind::Text && c.text.as_ref().is_some_and(|t| t.get("caption").and_then(Value::as_bool).unwrap_or(false) || t.get("words").is_some_and(Value::is_array))
+}
+
+/// Subtítulos del proyecto en orden: (id, inicio, duración, texto).
+fn caption_clips(app: &CupApp) -> Vec<(String, f64, f64, String)> {
+    let Some(p) = app.editor.project() else { return Vec::new() };
+    let mut v: Vec<_> = p
+        .tracks
+        .iter()
+        .flat_map(|t| t.clips.iter())
+        .filter(|c| is_caption(c))
+        .map(|c| (c.id.clone(), c.start, c.duration, c.text.as_ref().map(|t| paint::str_of(t, "content", "").to_string()).unwrap_or_default()))
+        .collect();
+    v.sort_by(|a, b| a.1.total_cmp(&b.1));
+    v
+}
+
+/// Lleva el estilo y el resalte elegidos a los subtítulos que ya existen.
+/// Con `style` a `false` solo cambia el resalte.
+fn restyle_captions(app: &mut CupApp, style: bool) {
+    let clips = caption_clips(app);
+    if clips.is_empty() {
+        return;
+    }
+    let mut patch = if style { caption_patch(&caption_style(app)) } else { json!({}) };
+    if let Some(o) = patch.as_object_mut() {
+        // La altura que haya puesto el usuario se queda.
+        o.remove("y");
+    }
+    let kara = caption_kara(app);
+    patch["karaoke"] = kara.clone();
+    patch["caption"] = json!(true);
+    app.mutate_project(|p| {
+        for (id, _, dur, content) in &clips {
+            let has = p.find_clip(id).and_then(|(_, c)| c.text.as_ref()).is_some_and(|t| t.get("words").is_some_and(Value::is_array));
+            let mut t = patch.clone();
+            if !has && !kara.is_null() {
+                t["words"] = json!(crate::karaoke::even_words(content, *dur));
+            }
+            p.update_clip(id, json!({ "text": t }));
+        }
+    });
 }
 
 pub fn apply_captions(app: &mut CupApp, items: Vec<Value>, replace: bool) {
-    let style = cat::caption_styles()
-        .iter()
-        .find(|s| paint::str_of(s, "id", "") == app.caption_style)
-        .cloned()
-        .unwrap_or(json!({}));
-    let mut patch = caption_patch(&style);
+    let mut patch = caption_patch(&caption_style(app));
+    patch["caption"] = json!(true);
     let mut items = items;
     if app.caption_karaoke {
         // Karaoke: cada subtítulo guarda los tiempos de sus palabras (los de
         // Whisper si los hay; si no, repartidos por longitud).
-        patch["karaoke"] = json!({ "color": app.caption_karaoke_color, "mode": app.caption_karaoke_mode });
+        patch["karaoke"] = caption_kara(app);
         for it in &mut items {
             if it.get("words").is_some() {
                 continue;
@@ -1928,13 +2129,52 @@ pub fn apply_captions(app: &mut CupApp, items: Vec<Value>, replace: bool) {
     }
 }
 
+/// Subtítulos en SRT, VTT, LRC o ASS, según la extensión.
+fn export_captions(items: &[(String, f64, f64, String)], ext: &str) -> String {
+    let hms = |t: f64, sep: char| {
+        let ms = (t.max(0.0) * 1000.0).round() as u64;
+        format!("{:02}:{:02}:{:02}{sep}{:03}", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
+    };
+    let ass = |t: f64| {
+        let cs = (t.max(0.0) * 100.0).round() as u64;
+        format!("{}:{:02}:{:02}.{:02}", cs / 360_000, cs / 6000 % 60, cs / 100 % 60, cs % 100)
+    };
+    let mut out = match ext {
+        "vtt" => "WEBVTT\n\n".to_string(),
+        "ass" => concat!(
+            "[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n\n[V4+ Styles]\n",
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ",
+            "ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n",
+            "Style: Default,Arial,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,2,60,60,70,1\n\n",
+            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        )
+        .to_string(),
+        _ => String::new(),
+    };
+    for (i, (_, start, dur, text)) in items.iter().enumerate() {
+        let end = start + dur;
+        let text = text.trim();
+        out += &match ext {
+            "vtt" => format!("{} --> {}\n{text}\n\n", hms(*start, '.'), hms(end, '.')),
+            "lrc" => {
+                let cs = (start.max(0.0) * 100.0).round() as u64;
+                format!("[{:02}:{:02}.{:02}]{}\n", cs / 6000, cs / 100 % 60, cs % 100, text.replace('\n', " "))
+            }
+            "ass" => format!("Dialogue: 0,{},{},Default,,0,0,0,,{}\n", ass(*start), ass(end), text.replace('\n', "\\N")),
+            _ => format!("{}\n{} --> {}\n{text}\n\n", i + 1, hms(*start, ','), hms(end, ',')),
+        };
+    }
+    out
+}
+
 fn parse_srt_time(s: &str) -> Option<f64> {
     let s = s.trim().replace(',', ".");
     let parts: Vec<&str> = s.split(':').collect();
-    if parts.len() != 3 {
+    // WebVTT permite omitir las horas: MM:SS.mmm.
+    if !(2..=3).contains(&parts.len()) {
         return None;
     }
-    Some(parts[0].parse::<f64>().ok()? * 3600.0 + parts[1].parse::<f64>().ok()? * 60.0 + parts[2].parse::<f64>().ok()?)
+    parts.iter().try_fold(0.0, |acc, p| Some(acc * 60.0 + p.parse::<f64>().ok()?))
 }
 
 /// Lector SRT/VTT mínimo.
@@ -1954,69 +2194,6 @@ pub fn parse_srt(text: &str) -> Vec<Value> {
         out.push(json!({ "text": body, "start": start, "end": end }));
     }
     out
-}
-
-/// Vista previa animada de un efecto: «Hay una avispa» con la palabra activa resaltada.
-fn paint_fx_preview(ui: &mut egui::Ui, rect: egui::Rect, kara: bool, color: &str, mode: &str, t: f64) {
-    let p = ui.painter_at(rect);
-    p.rect_filled(rect, 6.0, Color32::from_rgb(0x1b, 0x1d, 0x24));
-    let words = ["Hay", "una", "avispa"];
-    let hot = paint::hex(color);
-    let idx = ((t / 0.6) as usize) % words.len();
-    let base = 18.0;
-    let lum = hot.r() as f32 * 0.299 + hot.g() as f32 * 0.587 + hot.b() as f32 * 0.114;
-    let on_box = if lum > 150.0 { Color32::from_rgb(20, 20, 20) } else { Color32::WHITE };
-    let boxed = mode == "box" || mode == "boxpop";
-    let gap = 7.0;
-    let galleys: Vec<_> = words
-        .iter()
-        .enumerate()
-        .map(|(i, w)| {
-            let on = kara && i == idx;
-            let size = match (on, mode) {
-                (true, "pop") | (true, "boxpop") => base * 1.15,
-                (true, "big") | (true, "punch") => base * 1.35,
-                _ => base,
-            };
-            let c = if on {
-                if boxed { on_box } else if mode == "marker" || mode == "glow" { Color32::WHITE } else { hot }
-            } else if kara && ((mode == "dim" && i > idx) || mode == "punch") {
-                Color32::from_white_alpha(95)
-            } else if kara && mode == "reveal" && i > idx {
-                Color32::TRANSPARENT
-            } else {
-                Color32::WHITE
-            };
-            p.layout_no_wrap(w.to_string(), egui::FontId::proportional(size), c)
-        })
-        .collect();
-    let total: f32 = galleys.iter().map(|g| g.size().x).sum::<f32>() + gap * 2.0;
-    let mut x = rect.center().x - total / 2.0;
-    for (i, g) in galleys.into_iter().enumerate() {
-        let on = kara && i == idx;
-        let lift = if on && (mode == "pop" || mode == "boxpop") { 3.0 } else { 0.0 };
-        let (w, h) = (g.size().x, g.size().y);
-        let pos = egui::pos2(x, rect.center().y - h / 2.0 - lift);
-        if on && boxed {
-            p.rect_filled(egui::Rect::from_min_size(pos - Vec2::new(4.0, 1.0), Vec2::new(w + 8.0, h + 2.0)), 4.0, hot);
-        }
-        if on && mode == "marker" {
-            let top = pos.y + h * 0.5;
-            p.rect_filled(egui::Rect::from_min_max(egui::pos2(x - 2.0, top), egui::pos2(x + w + 2.0, pos.y + h - 1.0)), 2.0, hot.gamma_multiply(0.6));
-        }
-        if on && mode == "glow" {
-            for k in 1..=3 {
-                let r = k as f32 * 2.5;
-                p.rect_filled(egui::Rect::from_min_size(pos - Vec2::splat(r), Vec2::new(w + r * 2.0, h + r * 2.0)), 6.0 + r, hot.gamma_multiply(0.16));
-            }
-        }
-        if on && mode == "underline" {
-            let y = pos.y + h - 1.0;
-            p.line_segment([egui::pos2(x, y), egui::pos2(x + w, y)], egui::Stroke::new(2.5, hot));
-        }
-        p.galley(pos, g, Color32::WHITE);
-        x += w + gap;
-    }
 }
 
 /// Clips de vídeo/audio con medio, para elegir qué transcribir: (id, nombre, duración).
@@ -2052,7 +2229,6 @@ fn caption_dialog(ctx: &egui::Context, app: &mut CupApp) {
         .default_width(470.0)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
         .show(ctx, |ui| {
-            let t = ui.input(|i| i.time);
             let w = ui.available_width();
             section(ui, "Vídeo / Audio a transcribir");
             let cur = clips.iter().find(|c| c.0 == clip).map(|c| format!("{} ({})", c.1, fmt_dur(c.2))).unwrap_or_else(|| "Sin clips de vídeo o audio".into());
@@ -2072,12 +2248,20 @@ fn caption_dialog(ctx: &egui::Context, app: &mut CupApp) {
                 }
             });
             section(ui, "Efecto de los subtítulos");
-            let cw = (w - 10.0) / 2.0;
+            let cw = (w - 24.0) / 2.0;
+            let look = caption_patch(&caption_style(app));
+            egui::ScrollArea::vertical().id_salt("fx-presets-scroll").max_height(222.0).show(ui, |ui| {
             egui::Grid::new("fx-presets").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
                 for (i, (_, label, kara, mode)) in crate::karaoke::PRESETS.iter().enumerate() {
                     let sel = app.caption_preset == i;
                     let (rect, resp) = ui.allocate_exact_size(Vec2::new(cw, 62.0), Sense::click());
-                    paint_fx_preview(ui, rect, *kara, &app.caption_karaoke_color, mode, t);
+                    if ui.is_rect_visible(rect) {
+                        ui.painter().rect_filled(rect, 6.0, Color32::from_rgb(0x1b, 0x1d, 0x24));
+                        let k = kara.then(|| json!({ "color": app.caption_karaoke_color, "mode": mode }));
+                        let v = crate::text_preview::caption_sample(&look, k.as_ref(), "Hay una avispa");
+                        let inner = Rect::from_min_max(rect.min + Vec2::new(6.0, 18.0), rect.max - Vec2::splat(5.0));
+                        crate::text_preview::paint(ui, inner, &v, *kara && resp.hovered(), 0.95, 2.0);
+                    }
                     ui.painter().text(rect.left_top() + Vec2::new(8.0, 6.0), egui::Align2::LEFT_TOP, *label, egui::FontId::proportional(10.5), theme::MUTED);
                     if sel || resp.hovered() {
                         ui.painter().rect_stroke(rect, 6.0, egui::Stroke::new(if sel { 2.0 } else { 1.0 }, theme::ACCENT2), egui::StrokeKind::Inside);
@@ -2089,6 +2273,7 @@ fn caption_dialog(ctx: &egui::Context, app: &mut CupApp) {
                         ui.end_row();
                     }
                 }
+            });
             });
             section(ui, "Color del resalte");
             ui.horizontal_wrapped(|ui| {
@@ -2172,6 +2357,73 @@ fn caption_dialog(ctx: &egui::Context, app: &mut CupApp) {
     }
 }
 
+/// Plantillas de subtítulo por categorías: la tarjeta es el subtítulo de verdad
+/// y al pasar el ratón va palabra a palabra.
+fn caption_templates(ui: &mut egui::Ui, app: &mut CupApp) {
+    let n = caption_clips(app).len();
+    if n > 0 {
+        hint(ui, &format!("Al elegir una se aplica a los {n} subtítulos del proyecto."));
+    } else {
+        hint(ui, "Elige una: la usarán los próximos subtítulos.");
+    }
+    let mut cats: Vec<&str> = Vec::new();
+    for s in cat::caption_styles() {
+        let c = paint::str_of(s, "cat", "");
+        if !c.is_empty() && !cats.contains(&c) {
+            cats.push(c);
+        }
+    }
+    let cid = egui::Id::new("caption-cat");
+    let mut cur: String = ui.data_mut(|d| d.get_temp(cid)).unwrap_or_else(|| cats.first().unwrap_or(&"").to_string());
+    ui.horizontal_wrapped(|ui| {
+        if chip(ui, "Todo", cur.is_empty()).clicked() {
+            cur.clear();
+        }
+        for c in &cats {
+            if chip(ui, c, cur == *c).clicked() {
+                cur = c.to_string();
+            }
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(cid, cur.clone()));
+    ui.add_space(4.0);
+    let items: Vec<&Value> = cat::caption_styles().iter().filter(|s| cur.is_empty() || paint::str_of(s, "cat", "") == cur).collect();
+    let mut pick: Option<Value> = None;
+    let active = app.caption_style.clone();
+    grid(ui, &items, 116.0, |ui, s, w| {
+        let id = paint::str_of(s, "id", "");
+        let (img, resp) = card(ui, w, w * 0.56, paint::str_of(s, "label", id), active == id);
+        if ui.is_rect_visible(img) {
+            let inner = img.shrink(2.0);
+            ui.painter().rect_filled(inner, 5.0, Color32::from_rgb(0x1c, 0x1c, 0x1f));
+            let sample = crate::i18n::tr(paint::str_of(s, "sample", "Así quedan\nahora")).to_string();
+            let kara = s.get("kara").filter(|k| k.is_object());
+            let v = crate::text_preview::caption_sample(&caption_patch(s), kara, &sample);
+            let moves = kara.is_some() || ["animation", "animationLoop"].iter().any(|k| !matches!(paint::str_of(s, k, "none"), "none" | ""));
+            crate::text_preview::paint(ui, inner, &v, moves && resp.hovered(), 1.1, 2.0);
+        }
+        if resp.clicked() {
+            pick = Some((*s).clone());
+        }
+    });
+    if let Some(s) = pick {
+        app.caption_style = paint::str_of(&s, "id", "").to_string();
+        match s.get("kara").filter(|k| k.is_object()) {
+            Some(k) => {
+                app.caption_karaoke = true;
+                app.caption_karaoke_mode = paint::str_of(k, "mode", "color").to_string();
+                app.caption_karaoke_color = paint::str_of(k, "color", "#ffe600").to_string();
+            }
+            None => app.caption_karaoke = false,
+        }
+        let mode = app.caption_karaoke_mode.clone();
+        app.caption_preset = if app.caption_karaoke { crate::karaoke::PRESETS.iter().position(|p| p.2 && p.3 == mode).unwrap_or(1) } else { 0 };
+        restyle_captions(app, true);
+        let label = paint::str_of(&s, "label", "").to_string();
+        app.toast(format!("Plantilla de subtítulos: {label}"));
+    }
+}
+
 fn captions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
     section(ui, "Subtítulos automáticos");
     if let Some((msg, p)) = app.whisper_busy.clone() {
@@ -2192,23 +2444,17 @@ fn captions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         app.caption_dialog = Some(pick.or_else(|| transcribable_clips(app).first().map(|c| c.0.clone())).unwrap_or_default());
     }
     caption_dialog(ui.ctx(), app);
-    section(ui, "Estilo");
-    ui.horizontal_wrapped(|ui| {
-        for s in cat::caption_styles() {
-            let id = paint::str_of(s, "id", "");
-            if chip(ui, paint::str_of(s, "label", id), app.caption_style == id).clicked() {
-                app.caption_style = id.to_string();
-            }
-        }
-    });
+    section(ui, "Plantillas");
+    caption_templates(ui, app);
     section(ui, "Efecto karaoke (estilo TikTok)");
     hint(ui, "El párrafo se ve entero y la palabra que se dice cambia de color a medida que avanza.");
-    ui.checkbox(&mut app.caption_karaoke, crate::i18n::tr("Resaltar la palabra que se está diciendo"));
+    let mut changed = ui.checkbox(&mut app.caption_karaoke, crate::i18n::tr("Resaltar la palabra que se está diciendo")).changed();
     if app.caption_karaoke {
         ui.horizontal_wrapped(|ui| {
             for (hex, label) in crate::karaoke::COLORS {
-                if chip(ui, label, app.caption_karaoke_color == *hex).clicked() {
+                if chip(ui, label, app.caption_karaoke_color.eq_ignore_ascii_case(hex)).clicked() {
                     app.caption_karaoke_color = hex.to_string();
+                    changed = true;
                 }
             }
         });
@@ -2216,9 +2462,13 @@ fn captions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
             for (id, label) in crate::karaoke::MODES {
                 if chip(ui, label, app.caption_karaoke_mode == *id).clicked() {
                     app.caption_karaoke_mode = id.to_string();
+                    changed = true;
                 }
             }
         });
+    }
+    if changed {
+        restyle_captions(app, false);
     }
     section(ui, "Subtítulos manuales");
     hint(ui, "Una línea por subtítulo. Se colocan uno tras otro desde el cursor.");
@@ -2258,6 +2508,25 @@ fn captions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         }
     });
     ui.horizontal_wrapped(|ui| {
+        if secondary_button(ui, "Exportar SRT/VTT/ASS/LRC").clicked() {
+            let clips = caption_clips(app);
+            if clips.is_empty() {
+                app.toast("No hay subtítulos que exportar");
+            } else if let Some(path) = rfd::FileDialog::new()
+                .set_file_name("subtitulos.srt")
+                .add_filter("SubRip", &["srt"])
+                .add_filter("WebVTT", &["vtt"])
+                .add_filter("Advanced SubStation", &["ass"])
+                .add_filter("Letra LRC", &["lrc"])
+                .save_file()
+            {
+                let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("srt").to_lowercase();
+                match std::fs::write(&path, export_captions(&clips, &ext)) {
+                    Ok(()) => app.toast(format!("{} subtítulo(s) exportado(s)", clips.len())),
+                    Err(e) => app.toast_error(format!("No se pudo guardar el archivo: {e}")),
+                }
+            }
+        }
         if secondary_button(ui, "Quitar todos los subtítulos").clicked() {
             let n = app.mutate_project(|p| p.clear_subtitle_clips()).unwrap_or(0);
             app.toast(format!("{n} subtítulo(s) eliminado(s)"));
@@ -2271,13 +2540,6 @@ fn captions_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 
 /// Categoría interna del panel Filtros para los filtros guardados por el usuario.
 pub(crate) const MY_FILTERS: &str = "__mine";
-
-/// Efecto de color (filtro de la línea + ajuste) de un filtro guardado, para su miniatura.
-fn my_filter_fx(p: &Value) -> (paint::Fx, paint::Fx) {
-    let css = filters::by_key(paint::str_of(p, "filter", "none")).map(|f| f.css).unwrap_or("");
-    let adj: cupcraft_core::Adjust = p.get("adjust").and_then(|a| serde_json::from_value(a.clone()).ok()).unwrap_or_default();
-    (paint::parse_css(css), paint::fx_from_adjust(&adj))
-}
 
 fn my_filters_grid(ui: &mut egui::Ui, app: &mut CupApp, sel: Option<&str>) {
     let mut items: Vec<Value> = vec![json!({ "id": "custom", "label": "Guardar filtro actual" })];
@@ -2294,8 +2556,10 @@ fn my_filters_grid(ui: &mut egui::Ui, app: &mut CupApp, sel: Option<&str>) {
             painter.rect_filled(img, 6.0, theme::PANEL2);
             icons::paint(&painter, "plus", img.center(), 20.0, theme::MUTED);
         } else {
-            let (a, b) = my_filter_fx(p);
-            paint::scene(&painter, img.shrink(1.0), &|c| paint::apply_fx(paint::apply_fx(c, &a), &b));
+            let f = filters::by_key(paint::str_of(p, "filter", "none"));
+            let adj: cupcraft_core::Adjust = p.get("adjust").and_then(|a| serde_json::from_value(a.clone()).ok()).unwrap_or_default();
+            let tex = crate::filter_preview::thumb_saved(ui.ctx(), &pid, f, paint::num_of(p, "amount", 1.0) as f32, &paint::fx_from_adjust(&adj));
+            crate::filter_preview::paint_thumb(&painter, img.shrink(1.0), tex);
         }
         let resp = resp.on_hover_text(crate::i18n::tr(&label));
         if resp.clicked() {
@@ -2337,9 +2601,7 @@ fn my_filters_grid(ui: &mut egui::Ui, app: &mut CupApp, sel: Option<&str>) {
             .mutate_project(|pr| {
                 let ok = pr.apply_filter(&id, &key);
                 if let Some(c) = pr.find_clip_mut(&id) {
-                    if c.gl_filter.is_some() {
-                        c.gl_filter_amount = Some(amount);
-                    }
+                    c.gl_filter_amount = Some(amount);
                 }
                 pr.update_clip(&id, json!({ "adjust": adjust }));
                 ok
@@ -2352,75 +2614,127 @@ fn my_filters_grid(ui: &mut egui::Ui, app: &mut CupApp, sel: Option<&str>) {
 }
 
 fn filters_panel(ui: &mut egui::Ui, app: &mut CupApp) {
-    let sel = selected_clip(app).filter(|(_, k)| matches!(k, ClipKind::Video | ClipKind::Image));
-    hint(
-        ui,
-        if sel.is_none() {
-            "Selecciona un clip de video o imagen para aplicarle un filtro."
-        } else {
-            "Elige un filtro de la línea cupcraft para aplicarlo al clip seleccionado."
-        },
-    );
-    ui.add_space(4.0);
+    let sel = visual_clip(app);
     search_box(ui, &mut app.filter_query, "Buscar filtros");
     ui.add_space(6.0);
-    ui.horizontal_wrapped(|ui| {
-        if chip(ui, "Todos", app.filter_category.is_none()).clicked() {
-            app.filter_category = None;
-        }
-        if chip(ui, "Míos", app.filter_category.as_deref() == Some(MY_FILTERS)).clicked() {
-            app.filter_category = Some(MY_FILTERS.to_string());
-        }
-        for &c in filters::CATEGORIES.iter() {
-            if chip(ui, c, app.filter_category.as_deref() == Some(c)).clicked() {
-                app.filter_category = Some(c.to_string());
-            }
-        }
-    });
-    ui.add_space(6.0);
-    if app.filter_category.as_deref() == Some(MY_FILTERS) {
-        let sid = sel.as_ref().map(|(id, _)| id.clone());
-        my_filters_grid(ui, app, sid.as_deref());
+    filter_bar(ui, app, sel.as_deref());
+    let mut groups: Vec<&str> = vec!["Todos", "Míos"];
+    groups.extend(filters::CATEGORIES.iter().copied());
+    let q = app.filter_query.trim().to_string();
+    let active = match app.filter_category.as_deref() {
+        _ if !q.is_empty() => None,
+        None => Some(0),
+        Some(MY_FILTERS) => Some(1),
+        Some(c) => groups.iter().position(|g| *g == c),
+    };
+    let key = format!("{:?}|{q}", app.filter_category);
+    if let Some(i) = side_layout(ui, "filtros", &groups, active, &key, |ui| filters_list(ui, app, sel.as_deref(), &q)) {
+        app.filter_category = match i {
+            0 => None,
+            1 => Some(MY_FILTERS.to_string()),
+            _ => Some(groups[i].to_string()),
+        };
+        app.filter_query.clear();
+    }
+}
+
+/// Filtro puesto en el clip: nombre, intensidad, guardar y quitar.
+fn filter_bar(ui: &mut egui::Ui, app: &mut CupApp, sel: Option<&str>) {
+    let Some(id) = sel else {
+        hint(ui, "Selecciona un clip de video o imagen para aplicarle un filtro.");
+        ui.add_space(4.0);
+        return;
+    };
+    let Some((label, amount, adjusted)) = app.editor.project().and_then(|p| p.find_clip(id)).map(|(_, c)| {
+        let key = filters::line_key_for_clip(&c.filter, c.gl_filter.as_deref(), c.lut.as_deref());
+        let label = key.and_then(filters::by_key).map(|f| f.label.to_string()).or_else(|| c.lut.as_ref().map(|_| c.lut_name.clone().unwrap_or_else(|| "Filtro".into())));
+        (label, crate::filter_preview::amount_of(c), !paint::fx_from_adjust(&c.adjust).is_identity())
+    }) else {
+        return;
+    };
+    let mut save = false;
+    if let Some(label) = label {
+        egui::Frame::NONE.fill(theme::PANEL2).corner_radius(CornerRadius::from(6)).inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(crate::i18n::tr(&label)).size(12.0).color(theme::TEXT).strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if icons::icon_button(ui, "trash", 14.0, theme::MUTED, "Quitar filtro").clicked() {
+                        app.mutate_project(|p| p.apply_filter(id, "none"));
+                        app.toast("Filtro eliminado");
+                    }
+                    if icons::icon_button(ui, "plus", 14.0, theme::MUTED, "Guardar como mi filtro").clicked() {
+                        save = true;
+                    }
+                });
+            });
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(crate::i18n::tr("Intensidad")).size(11.5).color(theme::MUTED));
+                let mut v = (amount * 100.0).round() as i64;
+                ui.spacing_mut().slider_width = (ui.available_width() - 76.0).max(60.0);
+                if ui.add(egui::Slider::new(&mut v, 0..=100).suffix(" %")).changed() {
+                    let a = v as f64 / 100.0;
+                    app.editor.mutate_gesture(|p| {
+                        if let Some(c) = p.find_clip_mut(id) {
+                            if c.gl_filter.is_none() && c.lut.is_some() {
+                                c.lut_amount = Some(a);
+                            } else {
+                                c.gl_filter_amount = Some(a);
+                            }
+                        }
+                    });
+                    app.save_current();
+                }
+            });
+        });
+        ui.add_space(6.0);
+    } else if adjusted && secondary_button(ui, "Guardar como mi filtro").clicked() {
+        save = true;
+    }
+    if save {
+        app.modal = Some(Modal::SaveFilter { name: format!("{} {}", crate::i18n::tr("Filtro"), app.custom_filters.len() + 1) });
+    }
+}
+
+fn filters_list(ui: &mut egui::Ui, app: &mut CupApp, sel: Option<&str>, q: &str) {
+    if app.filter_category.as_deref() == Some(MY_FILTERS) && q.is_empty() {
+        my_filters_grid(ui, app, sel);
         return;
     }
-    let current = sel.as_ref().and_then(|(id, _)| {
+    let current = sel.and_then(|id| {
         let c = app.editor.project()?.find_clip(id)?.1;
         Some(filters::line_key_for_clip(&c.filter, c.gl_filter.as_deref(), c.lut.as_deref())?.to_string())
     });
-    let q = app.filter_query.trim().to_string();
-    let list = filters::search(app.filter_category.as_deref(), if q.is_empty() { None } else { Some(q.as_str()) });
+    // Una búsqueda mira en todas las categorías.
+    let list = if q.is_empty() { filters::search(app.filter_category.as_deref(), None) } else { filters::search(None, Some(q)) };
+    if list.is_empty() {
+        hint(ui, "No hay filtros que coincidan.");
+    }
     let mut pick: Option<(String, String)> = None;
-    grid(ui, &list, 74.0, |ui, f, w| {
-        let (img, resp) = card(ui, w, w * 0.81, f.label, current.as_deref() == Some(f.key));
-        let fx = paint::parse_css(f.css);
-        let p = ui.painter_at(img.shrink(1.0));
-        paint::scene(&p, img.shrink(1.0), &|c| paint::apply_fx(c, &fx));
-        if current.as_deref() == Some(f.key) {
-            ui.painter().rect_stroke(img, 6.0, Stroke::new(2.0, theme::ACCENT), StrokeKind::Inside);
+    grid(ui, &list, 78.0, |ui, f, w| {
+        let on = current.as_deref() == Some(f.key);
+        let (img, resp) = card(ui, w, w * 0.81, f.label, on);
+        if !ui.is_rect_visible(img) {
+            return;
         }
+        let tex = crate::filter_preview::thumb(ui.ctx(), f);
+        crate::filter_preview::paint_thumb(ui.painter(), img.shrink(1.0), tex);
+        if on || resp.hovered() {
+            let s = if on { Stroke::new(2.0, theme::ACCENT) } else { Stroke::new(1.5, theme::TEXT) };
+            ui.painter().rect_stroke(img, 6.0, s, StrokeKind::Inside);
+        }
+        let resp = resp.on_hover_ui(|ui| crate::filter_preview::big(ui, f, 1.0));
         if resp.clicked() {
             pick = Some((f.key.to_string(), f.label.to_string()));
         }
     });
     if let Some((key, label)) = pick {
-        match &sel {
-            Some((id, _)) => {
-                let id = id.clone();
-                if app.mutate_project(|p| p.apply_filter(&id, &key)).unwrap_or(false) {
+        match sel {
+            Some(id) => {
+                if app.mutate_project(|p| p.apply_filter(id, &key)).unwrap_or(false) {
                     app.toast(format!("Filtro aplicado: {label}"));
                 }
             }
             None => app.toast("Selecciona un clip de video o imagen"),
-        }
-    }
-    if let Some((id, _)) = sel {
-        ui.add_space(4.0);
-        if secondary_button(ui, "Quitar filtro").clicked() {
-            app.mutate_project(|p| p.apply_filter(&id, "none"));
-            app.toast("Filtro eliminado");
-        }
-        if secondary_button(ui, "Guardar como mi filtro").on_hover_text(crate::i18n::tr("Guarda el filtro y el ajuste del clip para reutilizarlos en cualquier proyecto.")).clicked() {
-            app.modal = Some(Modal::SaveFilter { name: format!("{} {}", crate::i18n::tr("Filtro"), app.custom_filters.len() + 1) });
         }
     }
 }
@@ -2430,7 +2744,7 @@ fn filters_panel(ui: &mut egui::Ui, app: &mut CupApp) {
 // ----------------------------------------------------------------------
 
 fn adjust_panel(ui: &mut egui::Ui, app: &mut CupApp) {
-    let sel = selected_clip(app).filter(|(_, k)| matches!(k, ClipKind::Video | ClipKind::Image));
+    let sel = visual_clip(app);
     ui.horizontal_wrapped(|ui| {
         for c in cat::adjust_categories() {
             let c = c.as_str().unwrap_or("");
@@ -2440,7 +2754,7 @@ fn adjust_panel(ui: &mut egui::Ui, app: &mut CupApp) {
         }
     });
     ui.add_space(6.0);
-    let Some((id, _)) = sel else {
+    let Some(id) = sel else {
         hint(ui, "Selecciona un clip de video o imagen para ajustarlo.");
         return;
     };

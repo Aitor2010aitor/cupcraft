@@ -127,6 +127,8 @@ pub fn ellipsize(p: &Painter, text: &str, font: &FontId, max_w: f32) -> String {
         }
         out.push(ch);
     }
+    out.truncate(out.trim_end().len());
+    out.push('…');
     out
 }
 
@@ -229,6 +231,10 @@ pub struct Fx {
     pub invert: f32,
     pub opacity: f32,
     pub blur: f32,
+    /// Tabla de color del filtro (`grade::index_of`); 0 = ninguna.
+    pub lut: u16,
+    /// Intensidad de la tabla (0..1).
+    pub mix: f32,
 }
 
 impl Fx {
@@ -241,6 +247,7 @@ impl Fx {
             && self.hue.abs() < 1e-3
             && self.invert <= 0.0
             && (self.opacity - 1.0).abs() < 1e-3
+            && (self.lut == 0 || self.mix <= 0.0)
     }
 }
 
@@ -256,6 +263,8 @@ impl Default for Fx {
             invert: 0.0,
             opacity: 1.0,
             blur: 0.0,
+            lut: 0,
+            mix: 1.0,
         }
     }
 }
@@ -267,6 +276,12 @@ pub fn parse_css(css: &str) -> Fx {
         let Some(open) = token.find('(') else { continue };
         let name = &token[..open];
         let inner = token[open + 1..].trim_end_matches(')');
+        if name == "lut" {
+            let (id, mix) = inner.split_once(',').unwrap_or((inner, "1"));
+            fx.lut = id.parse().unwrap_or(0);
+            fx.mix = mix.parse::<f32>().unwrap_or(1.0).clamp(0.0, 1.0);
+            continue;
+        }
         let raw = inner.trim_end_matches("deg").trim_end_matches("px").trim();
         let Ok(val) = raw.parse::<f32>() else { continue };
         match name {
@@ -298,6 +313,8 @@ pub fn fx_from_adjust(adj: &Adjust) -> Fx {
         invert: 0.0,
         opacity: 1.0,
         blur: 0.0,
+        lut: 0,
+        mix: 1.0,
     }
 }
 
@@ -306,12 +323,12 @@ pub fn fx_from_adjust(adj: &Adjust) -> Fx {
 pub fn clip_css(clip: &Clip) -> String {
     if let Some(shader) = &clip.gl_filter {
         if let Some(f) = FILTERS.iter().find(|f| f.gl == Some(shader.as_str())) {
-            return f.css.to_string();
+            return crate::grade::css_for(f, clip.gl_filter_amount.unwrap_or(1.0));
         }
     }
     if clip.filter != "none" {
         if let Some(f) = filter_by_key(&clip.filter) {
-            return f.css.to_string();
+            return crate::grade::css_for(f, clip.gl_filter_amount.unwrap_or(1.0));
         }
     }
     String::new()
@@ -496,6 +513,9 @@ pub fn effect_css(id: &str) -> &'static str {
 pub fn apply_fx(c: Color32, fx: &Fx) -> Color32 {
     let [r, g, b, a] = c.to_array();
     let mut col = [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0];
+    if fx.lut != 0 {
+        col = crate::grade::apply(fx.lut, col, fx.mix);
+    }
     if fx.invert > 0.0 {
         for v in &mut col {
             *v += fx.invert * (1.0 - 2.0 * *v);
@@ -942,6 +962,8 @@ pub struct Warp {
     pub time: f32,
     /// Duración del clip (s).
     pub dur: f32,
+    /// Velocidad del movimiento (slider `speed`; 1 = normal, 0 = quieto).
+    pub speed: f32,
     /// Pulsaciones por minuto de los efectos de ritmo (0 = no es de ritmo).
     pub bpm: f32,
     /// Factores de escala X/Y (solo `ScaleAssist`; 1 en el resto).
@@ -960,7 +982,7 @@ impl Warp {
         // El tiempo solo invalida la caché en los efectos animados.
         let anim = self.kind == WarpKind::Engine
             && crate::fx_engine::op_at(self.engine).is_some_and(crate::fx_engine::animated);
-        let tq = if anim || self.bpm > 0.0 { ((self.time * 1000.0).round() as i64 as u64).wrapping_mul(0x27D4EB2F165667C5) } else { 0 };
+        let tq = if anim || self.bpm > 0.0 { ((self.time * self.speed * 1000.0).round() as i64 as u64).wrapping_mul(0x27D4EB2F165667C5) } else { 0 };
         let k = k ^ tq;
         let sx = (self.sx * 1000.0).round() as i64 as u64;
         let sy = (self.sy * 1000.0).round() as i64 as u64;
@@ -1003,7 +1025,7 @@ pub fn warp_for(id: &str, params: Option<&Value>) -> Option<Warp> {
         if (sx - 1.0).abs() < 0.0005 && (sy - 1.0).abs() < 0.0005 {
             return None;
         }
-        return Some(Warp { kind: WarpKind::ScaleAssist, amount: 1.0, detail: 1.0, engine: u16::MAX, time: 0.0, dur: 0.0, bpm: 0.0, sx, sy });
+        return Some(Warp { kind: WarpKind::ScaleAssist, amount: 1.0, detail: 1.0, engine: u16::MAX, time: 0.0, dur: 0.0, speed: 1.0, bpm: 0.0, sx, sy });
     }
     // amount del slider llega en 0..100 (%) → 0..1.
     let amount = (get("amount", 50.0) / 100.0).clamp(0.0, 1.0);
@@ -1019,9 +1041,9 @@ pub fn warp_for(id: &str, params: Option<&Value>) -> Option<Warp> {
         // Ritmo: el segundo parámetro es el tempo (BPM) y el motor recibe el
         // detalle por defecto; la cantidad late con la envolvente del pulso.
         if id.starts_with("bet_") {
-            return Some(Warp { kind: WarpKind::Engine, amount, detail: 8.0, engine: i, time: 0.0, dur: 0.0, bpm: get("bpm", 120.0).max(20.0), sx: 1.0, sy: 1.0 });
+            return Some(Warp { kind: WarpKind::Engine, amount, detail: 8.0, engine: i, time: 0.0, dur: 0.0, speed: 1.0, bpm: get("bpm", 120.0).max(20.0), sx: 1.0, sy: 1.0 });
         }
-        return Some(Warp { kind: WarpKind::Engine, amount, detail: get("detail", def), engine: i, time: 0.0, dur: 0.0, bpm: 0.0, sx: 1.0, sy: 1.0 });
+        return Some(Warp { kind: WarpKind::Engine, amount, detail: get("detail", def), engine: i, time: 0.0, dur: 0.0, speed: (get("speed", 100.0) / 100.0).clamp(0.0, 10.0), bpm: 0.0, sx: 1.0, sy: 1.0 });
     }
     let detail = get("detail", 8.0).max(1.0);
     let kind = match id {
@@ -1038,7 +1060,7 @@ pub fn warp_for(id: &str, params: Option<&Value>) -> Option<Warp> {
     if amount <= 0.0005 {
         return None;
     }
-    Some(Warp { kind, amount, detail, engine: u16::MAX, time: 0.0, dur: 0.0, bpm: 0.0, sx: 1.0, sy: 1.0 })
+    Some(Warp { kind, amount, detail, engine: u16::MAX, time: 0.0, dur: 0.0, speed: 1.0, bpm: 0.0, sx: 1.0, sy: 1.0 })
 }
 
 /// Deformación activa de un clip, si su efecto es geométrico real.
@@ -1218,7 +1240,7 @@ pub fn warp_rgba(src: &[u8], w: usize, h: usize, warp: &Warp) -> Vec<u8> {
                     let env = (-beats.fract() * 5.0).exp();
                     (warp.amount * env, beats.floor() * 0.37 + 0.25)
                 } else {
-                    (warp.amount, warp.time)
+                    (warp.amount, warp.time * warp.speed)
                 };
                 crate::fx_engine::run_t(op, src, w, h, a, warp.detail, t, warp.dur)
             }

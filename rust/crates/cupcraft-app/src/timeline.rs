@@ -10,6 +10,7 @@
 use crate::app::{CupApp, PanelTab, ToolMode};
 use crate::format::format_time;
 use crate::{icons, paint, theme};
+use cupcraft_core::timeline::{magnet_order, Link};
 use cupcraft_core::{tracks_compatible, Clip, ClipKind, Project, TrackType, TrimEdge};
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2};
 use serde_json::{json, Value};
@@ -54,6 +55,20 @@ struct ClipDrag {
     kind: TrackType,
     media_dur: Option<f64>,
     moved: bool,
+    /// Proyecto al empezar: cada fotograma del arrastre se calcula desde él.
+    base: Arc<Project>,
+    links: Vec<Link>,
+    /// Pista de origen y pista principal.
+    track: String,
+    main: Option<String>,
+    /// Clips que se mueven a la vez (vacío = solo `clip_id`).
+    multi: Vec<String>,
+    /// Altura del puntero dentro del clip al agarrarlo.
+    grab_y: f32,
+    /// Último desplazamiento aplicado (varios clips) o recorte (borde izquierdo).
+    last: f64,
+    /// Dónde está el puntero de verdad cuando el clip ya ha entrado en un corte.
+    ghost: Option<(f64, f32)>,
 }
 
 #[derive(Clone, Default)]
@@ -115,14 +130,56 @@ impl CupApp {
             return;
         }
         let n = ids.len();
-        self.mutate_project(move |p| {
-            for id in &ids {
-                p.remove_clip(id);
-            }
-        });
+        let (magnet, link) = (self.main_magnet, self.link_clips);
+        self.mutate_project(move |p| p.remove_clips(&ids, magnet, link));
         self.editor.select(None);
         self.save_current();
         self.toast(if n == 1 { "Clip eliminado".to_string() } else { format!("{n} clips eliminados") });
+    }
+
+    /// Duplica un clip justo detrás del original y lo deja seleccionado.
+    pub fn duplicate(&mut self, id: &str) {
+        let (magnet, link) = (self.main_magnet, self.link_clips);
+        if let Some(did) = self.mutate_project(|p| p.duplicate_ripple(id, magnet, link)).flatten() {
+            self.editor.select(Some(did));
+            self.save_current();
+            self.toast("Clip duplicado");
+        }
+    }
+
+    /// Q / W: borra lo que hay a la izquierda o a la derecha del cursor en el
+    /// clip seleccionado o, si no está bajo el cursor, en el de la pista principal.
+    pub fn trim_at_playhead(&mut self, left: bool) {
+        let ph = self.playhead;
+        let target = self.editor.project().and_then(|p| {
+            let under = |c: &Clip| ph > c.start + 1e-6 && ph < c.end() - 1e-6;
+            let sel = self.editor.selection().and_then(|id| p.find_clip(id)).filter(|(t, c)| !t.locked && under(c)).map(|(_, c)| c.id.clone());
+            sel.or_else(|| {
+                let main = p.main_track_id()?;
+                p.track(&main).filter(|t| !t.locked)?.clips.iter().find(|c| under(c)).map(|c| c.id.clone())
+            })
+        });
+        let Some(id) = target else {
+            self.toast("Coloca el cursor sobre un clip");
+            return;
+        };
+        let (magnet, link) = (self.main_magnet, self.link_clips);
+        let ok = self
+            .mutate_project(|p| p.ripple(magnet, link, |p| if left { p.trim_left_at(ph, Some(&id)) } else { p.trim_right_at(ph, Some(&id)) }))
+            .unwrap_or(false);
+        if !ok {
+            self.toast("Coloca el cursor sobre un clip");
+            return;
+        }
+        if left {
+            // Al cerrarse el hueco, el cursor sigue sobre el mismo fotograma.
+            if let Some(start) = self.editor.project().and_then(|p| p.find_clip(&id)).map(|(_, c)| c.start) {
+                self.playhead = start;
+                self.audio_seek(start);
+            }
+        }
+        self.save_current();
+        self.toast(if left { "Recortado inicio (Q)" } else { "Recortado final (W)" });
     }
 
     /// Copia (o corta) un clip al portapapeles de clips.
@@ -134,7 +191,8 @@ impl CupApp {
         self.clip_clipboard = Some((clip, track));
         if cut {
             let id = id.to_string();
-            self.mutate_project(|p| p.remove_clip(&id));
+            let (magnet, link) = (self.main_magnet, self.link_clips);
+            self.mutate_project(|p| p.remove_clips(&[id], magnet, link));
             self.editor.select(None);
             self.save_current();
         }
@@ -270,11 +328,25 @@ enum Row {
     Transitions,
 }
 
-fn build_rows(project: &Project, has_filters: bool, has_trans: bool) -> Vec<Row> {
-    let mut rows = vec![Row::Fx];
+/// Solo se ven las pistas que existen de verdad: las de texto, audio o capas
+/// vacías que trae el proyecto aparecen cuando reciben su primer clip. `keep`
+/// es el proyecto al empezar un arrastre, para que no desaparezcan filas a medias.
+fn build_rows(project: &Project, has_filters: bool, has_trans: bool, keep: Option<&Project>) -> Vec<Row> {
+    let mut rows = Vec::new();
+    if !effect_clips(project).is_empty() {
+        rows.push(Row::Fx);
+    }
+    let visible = |t: &cupcraft_core::Track| {
+        t.kind == TrackType::Video
+            || !t.clips.is_empty()
+            || project.tracks.iter().filter(|o| o.kind == t.kind).count() > 1
+            || keep.and_then(|k| k.track(&t.id)).is_some_and(|k| !k.clips.is_empty())
+    };
     let last_video = project.tracks.iter().rposition(|t| t.kind == TrackType::Video);
     for i in 0..project.tracks.len() {
-        rows.push(Row::Track(i));
+        if visible(&project.tracks[i]) {
+            rows.push(Row::Track(i));
+        }
         if Some(i) == last_video {
             if has_trans {
                 rows.push(Row::Transitions);
@@ -305,7 +377,7 @@ fn active_filter(clip: &Clip) -> Option<(&'static str, String, f64)> {
     }
     if !clip.filter.is_empty() && clip.filter != "none" {
         let label = cupcraft_core::filter_by_key(&clip.filter).map(|f| f.label.to_string()).unwrap_or_else(|| clip.filter.clone());
-        return Some(("css", label, 1.0));
+        return Some(("css", label, clip.gl_filter_amount.unwrap_or(1.0)));
     }
     None
 }
@@ -420,7 +492,8 @@ fn clip_thumb(app: &mut CupApp, ctx: &egui::Context, project: &Project, clip: &C
 #[derive(Clone, Copy, PartialEq)]
 enum BtnStyle {
     Plain,
-    Cyan,
+    /// Interruptor: encendido en color con fondo tenue, apagado en gris.
+    Toggle,
 }
 
 fn tl_sep(ui: &mut egui::Ui) {
@@ -429,19 +502,20 @@ fn tl_sep(ui: &mut egui::Ui) {
 }
 
 fn tl_btn(ui: &mut egui::Ui, icon: &str, size: f32, tip: &str, enabled: bool, active: bool, style: BtnStyle) -> bool {
-    tl_btn_w(ui, icon, size, 26.0, tip, enabled, active, style, false)
+    let r = tl_btn_w(ui, icon, size, 26.0, tip, enabled, active, style, false);
+    enabled && r.clicked()
 }
 
 #[allow(clippy::too_many_arguments)]
-fn tl_btn_w(ui: &mut egui::Ui, icon: &str, size: f32, w: f32, tip: &str, enabled: bool, active: bool, style: BtnStyle, chevron: bool) -> bool {
+fn tl_btn_w(ui: &mut egui::Ui, icon: &str, size: f32, w: f32, tip: &str, enabled: bool, active: bool, style: BtnStyle, chevron: bool) -> egui::Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 26.0), sense);
     let hovered = enabled && resp.hovered();
     let p = ui.painter();
     let (bg, fg) = match style {
-        BtnStyle::Cyan => {
-            let bg = if hovered { c("#00d3e0") } else if active { theme::ACCENT2 } else { theme::ACCENT };
-            (Some(bg), c("#073b3e"))
+        BtnStyle::Toggle => {
+            let bg = if active { Some(theme::ACCENT.gamma_multiply(if hovered { 0.26 } else { 0.15 })) } else if hovered { Some(c("#363636")) } else { None };
+            (bg, if active { theme::ACCENT } else if hovered { Color32::WHITE } else { c("#8f8f8f") })
         }
         BtnStyle::Plain => {
             let bg = if hovered { Some(c("#363636")) } else { None };
@@ -467,8 +541,7 @@ fn tl_btn_w(ui: &mut egui::Ui, icon: &str, size: f32, w: f32, tip: &str, enabled
         icons::paint(p, icon, rect.center(), size, fg);
     }
     let resp = if enabled { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp };
-    let resp = resp.on_hover_text(tip);
-    enabled && resp.clicked()
+    resp.on_hover_text(tip)
 }
 
 fn zoom_slider(ui: &mut egui::Ui, app: &mut CupApp) {
@@ -516,17 +589,36 @@ fn toolbar(ui: &mut egui::Ui, app: &mut CupApp, st: &mut TlState, project: &Proj
         app.import_media_dialog();
     }
     tl_sep(ui);
+
+    // Herramienta activa, en un desplegable.
     let split_mode = app.tool_mode == ToolMode::Split;
-    if tl_btn_w(ui, if split_mode { "scissors" } else { "cursor" }, 15.0, 36.0, "Seleccionar (V)", true, false, BtnStyle::Plain, true) {
-        if split_mode {
-            app.tool_mode = ToolMode::Select;
+    let (icon, tip) = if split_mode { ("scissors", "Cuchilla (B)") } else { ("cursor", "Selección (V)") };
+    let tool = tl_btn_w(ui, icon, 15.0, 36.0, tip, true, false, BtnStyle::Plain, true);
+    egui::Popup::menu(&tool).show(|ui| {
+        ui.set_min_width(150.0);
+        for (mode, label, key) in [(ToolMode::Select, "Selección", "V"), (ToolMode::Split, "Cuchilla", "B")] {
+            let on = app.tool_mode == mode;
+            if ui.add(egui::Button::selectable(on, label).shortcut_text(key).min_size(Vec2::new(140.0, 0.0))).clicked() {
+                app.tool_mode = mode;
+                ui.close();
+            }
         }
-        app.toast("Arrastra sobre la línea de tiempo para seleccionar varios clips (Supr los borra)");
+    });
+    if tl_btn(ui, "undo", 16.0, "Deshacer (Ctrl+Z)", app.editor.can_undo(), false, BtnStyle::Plain) && app.editor.undo() {
+        app.sync_engine();
+        app.save_current();
+        app.toast("Deshecho");
     }
-    if tl_btn(ui, "split", 16.0, "Dividir en el cursor (B / Ctrl+B)", true, false, BtnStyle::Plain) {
+    if tl_btn(ui, "redo", 16.0, "Rehacer (Ctrl+Y)", app.editor.can_redo(), false, BtnStyle::Plain) && app.editor.redo() {
+        app.sync_engine();
+        app.save_current();
+        app.toast("Rehecho");
+    }
+    tl_sep(ui);
+    if tl_btn(ui, "split", 16.0, "Dividir en el cursor (Ctrl+B)", true, false, BtnStyle::Plain) {
         let ph = app.playhead;
         let sel = selected_id(app);
-        let n = app.editor.mutate(|p| p.split_at(ph, sel.as_deref())).unwrap_or(0);
+        let n = app.mutate_project(|p| p.split_at(ph, sel.as_deref())).unwrap_or(0);
         if n > 0 {
             app.save_current();
             app.toast("Clip dividido");
@@ -534,43 +626,11 @@ fn toolbar(ui: &mut egui::Ui, app: &mut CupApp, st: &mut TlState, project: &Proj
             app.toast("Coloca el cursor sobre un clip para dividirlo");
         }
     }
-    if tl_btn(ui, "trimLeft", 16.0, "Recortar inicio al cursor (Q)", true, false, BtnStyle::Plain) {
-        let ph = app.playhead;
-        let sel = selected_id(app);
-        if app.editor.mutate(|p| p.trim_left_at(ph, sel.as_deref())).unwrap_or(false) {
-            app.save_current();
-            app.toast("Inicio recortado");
-        } else {
-            app.toast("Coloca el cursor sobre un clip");
-        }
+    if tl_btn(ui, "trimLeft", 16.0, "Borrar a la izquierda del cursor (Q)", true, false, BtnStyle::Plain) {
+        app.trim_at_playhead(true);
     }
-    if tl_btn(ui, "trimRight", 16.0, "Recortar final al cursor (W)", true, false, BtnStyle::Plain) {
-        let ph = app.playhead;
-        let sel = selected_id(app);
-        if app.editor.mutate(|p| p.trim_right_at(ph, sel.as_deref())).unwrap_or(false) {
-            app.save_current();
-            app.toast("Final recortado");
-        } else {
-            app.toast("Coloca el cursor sobre un clip");
-        }
-    }
-    tl_sep(ui);
-    if tl_btn(ui, "undo", 16.0, "Deshacer (Ctrl+Z)", app.editor.can_undo(), false, BtnStyle::Plain) && app.editor.undo() {
-        app.save_current();
-        app.toast("Deshecho");
-    }
-    if tl_btn(ui, "redo", 16.0, "Rehacer (Ctrl+Y)", app.editor.can_redo(), false, BtnStyle::Plain) && app.editor.redo() {
-        app.save_current();
-        app.toast("Rehecho");
-    }
-    if tl_btn(ui, "copy", 15.0, "Duplicar (Ctrl+D)", has_sel, false, BtnStyle::Plain) {
-        if let Some(id) = selected_id(app) {
-            if let Some(Some(did)) = app.editor.mutate(|p| p.duplicate_clip(&id)) {
-                app.editor.select(Some(did));
-                app.save_current();
-                app.toast("Clip duplicado");
-            }
-        }
+    if tl_btn(ui, "trimRight", 16.0, "Borrar a la derecha del cursor (W)", true, false, BtnStyle::Plain) {
+        app.trim_at_playhead(false);
     }
     if tl_btn(ui, "trash", 15.0, "Eliminar (Supr)", has_sel, false, BtnStyle::Plain) {
         let mut ids = std::mem::take(&mut st.multi);
@@ -581,64 +641,16 @@ fn toolbar(ui: &mut egui::Ui, app: &mut CupApp, st: &mut TlState, project: &Proj
         }
         app.delete_clips(ids);
     }
-    tl_sep(ui);
-    if tl_btn(ui, "rotate", 16.0, "Girar 90°", true, false, BtnStyle::Plain) {
-        if let Some(id) = need_selection(app) {
-            app.editor.mutate(|p| p.rotate_clip_90(&id));
-            app.save_current();
-            app.toast("Clip girado 90°");
-        }
-    }
-    if tl_btn(ui, "flip", 16.0, "Espejo horizontal", true, false, BtnStyle::Plain) {
-        if let Some(id) = need_selection(app) {
-            app.editor.mutate(|p| p.flip_clip_horizontal(&id));
-            app.save_current();
-            app.toast("Espejo aplicado");
-        }
-    }
-    if tl_btn(ui, "reverse", 16.0, "Invertir reproducción", true, false, BtnStyle::Plain) {
-        if let Some(id) = need_selection(app) {
-            let ok = app.editor.mutate(|p| p.reverse_clip(&id)).unwrap_or(false);
-            app.save_current();
-            app.toast(if ok { "Reproducción invertida" } else { "Este clip no se puede invertir" });
-        }
-    }
-    if tl_btn(ui, "freeze", 16.0, "Congelar fotograma", true, false, BtnStyle::Plain) {
-        match selected_id(app) {
-            None => app.toast("Selecciona un clip para congelar fotograma"),
-            Some(id) => {
-                let ph = app.playhead;
-                let inside = project.find_clip(&id).map(|(_, cl)| ph >= cl.start && ph <= cl.end()).unwrap_or(false);
-                if !inside {
-                    app.toast("El cabezal debe estar dentro del clip");
-                } else if let Some(Some(fid)) = app.editor.mutate(|p| p.freeze_frame(&id, ph)) {
-                    app.editor.select(Some(fid));
-                    app.save_current();
-                    app.toast("Fotograma congelado (3 s)");
-                }
-            }
-        }
-    }
-    if tl_btn(ui, "extractAudio", 16.0, "Separar audio a nueva pista", true, false, BtnStyle::Plain) {
-        if let Some(id) = need_selection(app) {
-            match app.editor.mutate(|p| p.separate_audio(&id)).flatten() {
-                Some(_) => {
-                    app.save_current();
-                    app.toast("Audio separado a una nueva pista");
-                }
-                None => app.toast("Selecciona un clip de vídeo con audio"),
-            }
-        }
-    }
     if tl_btn(ui, "marker", 15.0, "Añadir/quitar marcador (M)", true, false, BtnStyle::Plain) {
         let ph = app.playhead;
         let added = app.editor.mutate(|p| p.toggle_marker(ph)).unwrap_or(false);
         app.save_current();
         app.toast(if added { "Marcador añadido" } else { "Marcador eliminado" });
     }
-    if tl_btn(ui, "shield", 15.0, "Guardado automático activado", true, false, BtnStyle::Plain) {
-        app.save_current();
-        app.toast("El proyecto se guarda automáticamente en este equipo");
+    // Acciones sobre el clip: en ventanas estrechas siguen en el menú y el inspector.
+    if view_w > 700.0 {
+        tl_sep(ui);
+        clip_actions(ui, app, project, has_sel);
     }
 
     // Lado derecho (se coloca de derecha a izquierda).
@@ -653,31 +665,94 @@ fn toolbar(ui: &mut egui::Ui, app: &mut CupApp, st: &mut TlState, project: &Proj
         if tl_btn(ui, "zoomOut", 16.0, "Alejar", true, false, BtnStyle::Plain) {
             set_px(app, px / 1.6);
         }
-        if tl_btn(ui, "fit", 15.0, "Ajustar a la ventana", true, false, BtnStyle::Plain) {
+        if tl_btn(ui, "fit", 15.0, "Ajustar a la ventana (Mayús+Z)", true, false, BtnStyle::Plain) {
             let len = project.timeline_length().max(1.0) as f32;
             set_px(app, (view_w - 26.0) / len);
             st.scroll_x = 0.0;
         }
         tl_sep(ui);
-        if tl_btn(ui, "sparkles", 15.0, "Ajuste automático", true, false, BtnStyle::Cyan) {
-            app.toast("La edición automática con IA no está incluida en esta versión local");
+        let mut toggle = |ui: &mut egui::Ui, app: &mut CupApp, icon: &str, tip: &str, name: &str, on: bool| -> bool {
+            let hit = tl_btn(ui, icon, 16.0, tip, true, on, BtnStyle::Toggle);
+            if hit {
+                app.toast(format!("{name}: {}", if on { "desactivado" } else { "activado" }));
+            }
+            hit
+        };
+        if toggle(ui, app, "previewAxis", "Eje de vista previa: al pasar el ratón se ve ese fotograma", "Eje de vista previa", app.preview_axis) {
+            app.preview_axis = !app.preview_axis;
         }
-        if tl_btn(ui, "link", 15.0, "Sincronizar pistas", true, false, BtnStyle::Cyan) {
-            app.toast("Sincronización de pistas disponible al mover clips");
+        if toggle(ui, app, "linkage", "Vincular: textos, audios y capas siguen a su clip principal", "Vincular clips", app.link_clips) {
+            app.link_clips = !app.link_clips;
         }
-        if tl_btn(ui, "snapPlayhead", 15.0, "Imán de la aguja (se pega al inicio y final de los clips)", true, app.snap_playhead, BtnStyle::Cyan) {
+        if toggle(ui, app, "snapPlayhead", "Imán del cursor: se pega al inicio y final de los clips", "Imán del cursor", app.snap_playhead) {
             app.snap_playhead = !app.snap_playhead;
-            app.toast(if app.snap_playhead { "Imán de la aguja activado" } else { "Imán de la aguja desactivado" });
         }
-        if tl_btn(ui, "magnet", 15.0, "Imán de ajuste", true, app.snap, BtnStyle::Cyan) {
+        if toggle(ui, app, "autoSnap", "Ajuste automático: los clips se pegan entre sí (Alt = libre)", "Ajuste automático", app.snap) {
             app.snap = !app.snap;
-            app.toast(if app.snap { "Imán activado" } else { "Imán desactivado" });
+        }
+        if toggle(ui, app, "mainMagnet", "Imán de la pista principal: sin huecos entre clips", "Imán de la pista principal", app.main_magnet) {
+            app.main_magnet = !app.main_magnet;
         }
         tl_sep(ui);
         if tl_btn(ui, "mic", 15.0, "Grabar voz", true, false, BtnStyle::Plain) {
             app.panel_tab = PanelTab::Audio;
         }
     });
+}
+
+/// Duplicar, congelar, invertir, espejo, girar y separar audio.
+fn clip_actions(ui: &mut egui::Ui, app: &mut CupApp, project: &Project, has_sel: bool) {
+    if tl_btn(ui, "copy", 15.0, "Duplicar (Ctrl+D)", has_sel, false, BtnStyle::Plain) {
+        if let Some(id) = selected_id(app) {
+            app.duplicate(&id);
+        }
+    }
+    if tl_btn(ui, "freeze", 16.0, "Congelar fotograma", has_sel, false, BtnStyle::Plain) {
+        if let Some(id) = need_selection(app) {
+            let ph = app.playhead;
+            let inside = project.find_clip(&id).map(|(_, cl)| ph >= cl.start && ph <= cl.end()).unwrap_or(false);
+            let (magnet, link) = (app.main_magnet, app.link_clips);
+            if !inside {
+                app.toast("El cabezal debe estar dentro del clip");
+            } else if let Some(fid) = app.mutate_project(|p| p.ripple(magnet, link, |p| p.freeze_frame(&id, ph))).flatten() {
+                app.editor.select(Some(fid));
+                app.save_current();
+                app.toast("Fotograma congelado (3 s)");
+            }
+        }
+    }
+    if tl_btn(ui, "reverse", 16.0, "Invertir reproducción", has_sel, false, BtnStyle::Plain) {
+        if let Some(id) = need_selection(app) {
+            let ok = app.mutate_project(|p| p.reverse_clip(&id)).unwrap_or(false);
+            app.save_current();
+            app.toast(if ok { "Reproducción invertida" } else { "Este clip no se puede invertir" });
+        }
+    }
+    if tl_btn(ui, "flip", 16.0, "Espejo horizontal", has_sel, false, BtnStyle::Plain) {
+        if let Some(id) = need_selection(app) {
+            app.editor.mutate(|p| p.flip_clip_horizontal(&id));
+            app.save_current();
+            app.toast("Espejo aplicado");
+        }
+    }
+    if tl_btn(ui, "rotate", 16.0, "Girar 90°", has_sel, false, BtnStyle::Plain) {
+        if let Some(id) = need_selection(app) {
+            app.editor.mutate(|p| p.rotate_clip_90(&id));
+            app.save_current();
+            app.toast("Clip girado 90°");
+        }
+    }
+    if tl_btn(ui, "extractAudio", 16.0, "Separar audio a nueva pista", has_sel, false, BtnStyle::Plain) {
+        if let Some(id) = need_selection(app) {
+            match app.mutate_project(|p| p.separate_audio(&id)).flatten() {
+                Some(_) => {
+                    app.save_current();
+                    app.toast("Audio separado a una nueva pista");
+                }
+                None => app.toast("Selecciona un clip de vídeo con audio"),
+            }
+        }
+    }
 }
 
 // ───────────────────────────── utilidades de dibujo ─────────────────────────────
@@ -725,11 +800,22 @@ fn draw_clip(
     paint::rounded_gradient(p, rect, 3, top.gamma_multiply(op), bot.gamma_multiply(op));
     let cp = p.with_clip_rect(rect.intersect(p.clip_rect()));
 
-    // Miniatura en mosaico horizontal (opacidad .52).
+    // Tira de fotogramas: cada mosaico, la imagen de su instante.
     if let Some((tex, size)) = clip_thumb(app, ctx, project, clip) {
         let h = rect.height();
         let tw = (h * size.x / size.y.max(1.0)).max(8.0);
-        let tint = Color32::WHITE.gamma_multiply(0.52 * op);
+        let tint = Color32::WHITE.gamma_multiply(0.85 * op);
+        let media = project.media.iter().find(|m| Some(m.id.as_str()) == clip.media_id.as_deref()).filter(|m| m.kind.as_deref() == Some("video"));
+        let source = media.and_then(|m| {
+            let dims = crate::services::video::fit_dims(crate::services::media::media_dims(m), 192, 108);
+            Some((m.id.clone(), app.media_path(m)?, m.duration.unwrap_or(f64::MAX) - 0.15, dims))
+        });
+        let speed = clip.extra.get("speed").and_then(Value::as_f64).filter(|s| *s > 0.0).unwrap_or(1.0);
+        let reverse = clip.extra.get("reverse").and_then(Value::as_bool).unwrap_or(false);
+        // Saltos en potencias de dos: al hacer zoom se reaprovechan los de antes.
+        let tile = (tw / px) as f64 * speed;
+        let step = 2f64.powf(tile.log2().floor()).max(0.125);
+        let fetch = !app.playing && !dragging;
         // Solo los mosaicos visibles (con zoom un clip largo tenía miles).
         let vis = cp.clip_rect();
         let skip = ((vis.left() - rect.left()) / tw).floor().max(0.0);
@@ -737,7 +823,12 @@ fn draw_clip(
         let end = rect.right().min(vis.right());
         while x < end {
             let r = Rect::from_min_size(Pos2::new(x, rect.top()), Vec2::new(tw, h));
-            cp.image(tex, r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), tint);
+            let image = source.as_ref().and_then(|(id, path, last, dims)| {
+                let off = ((x - rect.left()) / px) as f64;
+                let off = if reverse { (clip.duration - off).max(0.0) } else { off };
+                app.strips.frame(id, path, clip.in_point + off * speed, *last, step, *dims, fetch)
+            });
+            cp.image(image.unwrap_or(tex), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), tint);
             x += tw;
         }
     }
@@ -862,6 +953,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
     let Some(project) = app.editor.project().cloned() else { return };
     let ctx = ui.ctx().clone();
     let mut st = load_state(&ctx);
+    app.strips.collect(&ctx);
 
     let full = ui.available_rect_before_wrap();
 
@@ -912,7 +1004,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
             Some((cl.id.clone(), tid.to_string(), cl.start - lead, d, locked))
         })
         .collect();
-    let rows = build_rows(&project, !filter_entries.is_empty(), !trans_entries.is_empty());
+    let rows = build_rows(&project, !filter_entries.is_empty(), !trans_entries.is_empty(), st.drag.as_ref().map(|d| d.base.as_ref()));
     let content_h = rows.len() as f32 * ROW_H + ADD_ROW_H;
     let len = project.timeline_length();
     let content_w = (len as f32 * px + 160.0).max(tracks_rect.width());
@@ -1084,7 +1176,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                 }
             }
             Row::Filters => {
-                for (cl, (kind, label, amount)) in &filter_entries {
+                for (cl, (_, label, amount)) in &filter_entries {
                     let r = Rect::from_min_size(Pos2::new(time_x(cl.start), y + 5.0), Vec2::new((cl.duration as f32 * px).max(24.0), ROW_H - 12.0));
                     if r.right() < lane.left() || r.left() > lane.right() {
                         continue;
@@ -1098,7 +1190,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                     let inner = tp.with_clip_rect(r.shrink2(Vec2::new(2.0, 0.0)));
                     inner.circle_filled(Pos2::new(r.left() + 10.0, r.center().y), 2.0, c("#d9c6ff"));
                     let font = theme::font_for(600.0, 9.0);
-                    let amount_txt = if *kind == "css" { String::new() } else { format!("{}%", (amount * 100.0).round() as i64) };
+                    let amount_txt = format!("{}%", (amount * 100.0).round() as i64);
                     let aw = if amount_txt.is_empty() { 0.0 } else { 30.0 };
                     let s = paint::ellipsize(&inner, label, &font, r.width() - 42.0 - aw);
                     inner.text(Pos2::new(r.left() + 18.0, r.center().y), Align2::LEFT_CENTER, s, font, c("#f3ecff"));
@@ -1327,11 +1419,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                 app.paste_clip();
             }
             ("dup", Some(id)) => {
-                if let Some(Some(did)) = app.editor.mutate(|p| p.duplicate_clip(&id)) {
-                    app.editor.select(Some(did));
-                    app.save_current();
-                    app.toast("Clip duplicado");
-                }
+                app.duplicate(&id);
             }
             ("del", Some(id)) => {
                 // Si el clip forma parte de una selección múltiple, se borra toda.
@@ -1384,6 +1472,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                             kind: track.kind,
                             media_dur,
                             moved: false,
+                            links: if app.link_clips { project.capture_links() } else { Vec::new() },
+                            track: track.id.clone(),
+                            main: project.main_track_id().filter(|m| project.track(m).is_some_and(|t| !t.locked)),
+                            multi: if edge.is_none() && st.multi.len() > 1 && st.multi.contains(&id) {
+                                st.multi.iter().filter(|i| project.find_clip(i).is_some_and(|(t, _)| !t.locked)).cloned().collect()
+                            } else {
+                                Vec::new()
+                            },
+                            last: 0.0,
+                            ghost: None,
+                            grab_y: row_at(origin.y).map_or(0.0, |i| origin.y - row_y(i)),
+                            base: Arc::new(project.clone()),
                         });
                         if !st.multi.contains(&id) {
                             st.multi.clear();
@@ -1458,59 +1558,117 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
                 if d.moved {
                     let dt = ((pos.x - d.origin.x) / px) as f64;
                     match d.mode {
+                        DragMode::Move if d.multi.len() > 1 => {
+                            let raw = d.orig_start + dt;
+                            let (value, point) = if alt { (raw, None) } else { snap_start(app, &d.base, raw, d.orig_dur, &d.multi, px) };
+                            st.guide = point;
+                            let delta = value - d.orig_start;
+                            let (base, ids, links, last, magnet) = (d.base.clone(), d.multi.clone(), d.links.clone(), d.last, app.main_magnet);
+                            let moved = app.editor.mutate_silent(move |p| {
+                                p.restore_keeping_layers(&base);
+                                // Si ahí chocan con otro clip se quedan en el último sitio bueno.
+                                let ok = p.shift_clips(&ids, delta, magnet);
+                                if !ok {
+                                    p.shift_clips(&ids, last, magnet);
+                                }
+                                let rest: Vec<Link> = links.into_iter().filter(|l| !ids.contains(&l.item)).collect();
+                                p.apply_links(&rest, None);
+                                ok
+                            });
+                            if moved == Some(true) {
+                                d.last = delta;
+                            }
+                        }
                         DragMode::Move => {
                             let raw = d.orig_start + dt;
-                            let (value, point) = if alt { (raw.max(0.0), None) } else { snap_start(app, &project, raw, d.orig_dur, &d.clip_id, px) };
-                            st.guide = point;
                             // Pista destino del mismo tipo y sin bloquear.
                             let mut target = project.find_clip(&d.clip_id).map(|(t, _)| t.id.clone());
                             st.drag_over = None;
                             if let Some(Row::Track(ti)) = row_at(pos.y).map(|i| rows[i].clone()) {
                                 let cand = &project.tracks[ti];
-                                if tracks_compatible(cand.kind, d.kind) && !cand.locked {
+                                // Con imán, en la pista principal solo entran vídeos e imágenes.
+                                let picture = d.base.find_clip(&d.clip_id).is_some_and(|(_, c)| matches!(c.kind, ClipKind::Video | ClipKind::Image));
+                                let closed = app.main_magnet && !picture && d.main.as_ref() == Some(&cand.id) && d.track != cand.id;
+                                if tracks_compatible(cand.kind, d.kind) && !cand.locked && !closed {
                                     target = Some(cand.id.clone());
                                     st.drag_over = Some(cand.id.clone());
                                 }
                             }
-                            // Arrastrar por encima de la pista más alta crea una capa nueva arriba.
-                            let top_ti = project.tracks.iter().position(|t| tracks_compatible(t.kind, d.kind) && !t.locked);
+                            // Por encima de la pista más alta se crea una capa nueva arriba;
+                            // el audio, además, por debajo de la última fila.
+                            let top_ti = rows.iter().find_map(|r| match r {
+                                Row::Track(i) if tracks_compatible(project.tracks[*i].kind, d.kind) && !project.tracks[*i].locked => Some(*i),
+                                _ => None,
+                            });
                             let top_row_y = top_ti.and_then(|ti| rows.iter().position(|r| matches!(r, Row::Track(i) if *i == ti))).map(row_y);
                             let above_top = top_row_y.is_some_and(|y| pos.y < y + 6.0)
                                 && !matches!(row_at(pos.y).map(|i| rows[i].clone()), Some(Row::Track(ti)) if tracks_compatible(project.tracks[ti].kind, d.kind) && Some(ti) != top_ti);
-                            let new_layer = if above_top {
-                                let cur = project.find_clip(&d.clip_id).map(|(t, _)| (t.id.clone(), t.clips.len()));
-                                let alone_on_top = cur.is_some_and(|(tid, n)| n == 1 && top_ti.is_some_and(|ti| project.tracks[ti].id == tid));
-                                !alone_on_top
-                            } else {
-                                false
+                            let below = d.kind == TrackType::Audio && pos.y > row_y(rows.len());
+                            let alone_on = |ti: Option<usize>| {
+                                project.find_clip(&d.clip_id).is_some_and(|(t, _)| t.clips.len() == 1 && ti.is_some_and(|ti| project.tracks[ti].id == t.id))
                             };
-                            let id = d.clip_id.clone();
-                            if new_layer {
-                                let (kind, at) = (d.kind, top_ti.unwrap_or(0));
-                                st.drag_over = None;
-                                app.editor.mutate_silent(move |p| {
-                                    let tid = p.insert_track_at(kind, at);
-                                    p.move_clip(&id, Some(value), Some(&tid));
-                                });
+                            let new_at = if below {
+                                (!alone_on(project.tracks.len().checked_sub(1))).then_some(project.tracks.len())
+                            } else if above_top {
+                                (!alone_on(top_ti)).then_some(top_ti.unwrap_or(0))
                             } else {
-                                app.editor.mutate_silent(move |p| p.move_clip(&id, Some(value), target.as_deref()));
+                                None
+                            };
+
+                            let magnet = app.main_magnet;
+                            let into_main = magnet && new_at.is_none() && d.main.is_some() && target == d.main;
+                            let order = d.main.as_deref().filter(|_| into_main).and_then(|m| d.base.track(m)).map(|t| magnet_order(t, &d.clip_id, raw.max(0.0), d.orig_dur));
+                            let (value, point) = if alt || into_main {
+                                (raw.max(0.0), None)
+                            } else {
+                                snap_start(app, &d.base, raw, d.orig_dur, std::slice::from_ref(&d.clip_id), px)
+                            };
+                            st.guide = point;
+                            let (id, base, links, kind) = (d.clip_id.clone(), d.base.clone(), d.links.clone(), d.kind);
+                            let (from_main, main) = (d.main.as_deref() == Some(d.track.as_str()), d.main.clone());
+                            app.editor.mutate_silent(move |p| {
+                                p.restore_keeping_layers(&base);
+                                let target = match new_at {
+                                    Some(at) => Some(p.insert_track_at(kind, at)),
+                                    None => target,
+                                };
+                                p.move_clip(&id, Some(value), target.as_deref());
+                                if let Some(main) = main.filter(|_| magnet && (into_main || from_main)) {
+                                    let order = order.unwrap_or_else(|| p.track_order(&main));
+                                    p.pack_track(&main, &order);
+                                }
+                                if into_main || from_main {
+                                    p.apply_links(&links, Some(&id));
+                                }
+                            });
+                            // El clip ya está en su sitio definitivo; debajo del puntero va su silueta.
+                            d.ghost = into_main.then_some((raw.max(0.0), pos.y - d.grab_y));
+                            if into_main {
+                                st.guide = app.editor.project().and_then(|p| p.find_clip(&d.clip_id)).map(|(_, c)| c.start);
                             }
                         }
                         DragMode::Trim(edge) => {
-                            let delta = match edge {
-                                TrimEdge::Left => dt.clamp(-d.orig_start, d.orig_dur - 0.1),
-                                TrimEdge::Right => dt.min(f64::MAX),
-                            };
-                            let id = d.clip_id.clone();
-                            let (os, odur, oin, md) = (d.orig_start, d.orig_dur, d.orig_in, d.media_dur);
-                            app.editor.mutate_silent(move |p| {
-                                if let Some(cl) = p.find_clip_mut(&id) {
-                                    cl.start = os;
-                                    cl.duration = odur;
-                                    cl.in_point = oin;
-                                }
-                                p.trim_clip(&id, edge, delta, md);
-                            });
+                            let own = std::slice::from_ref(&d.clip_id);
+                            let at = if edge == TrimEdge::Left { d.orig_start } else { d.orig_start + d.orig_dur };
+                            let on_main = app.main_magnet && d.main.as_deref() == Some(d.track.as_str());
+                            let (mut delta, mut point) = (dt, None);
+                            if !alt && at + dt > 0.0 {
+                                let (v, g) = snap_start(app, &d.base, at + dt, 0.0, own, px);
+                                (delta, point) = (v - at, g);
+                            }
+                            if !on_main {
+                                // Sin imán el borde se para al tocar el clip de al lado.
+                                let (prev, next) = d.base.neighbours(&d.clip_id);
+                                delta = match edge {
+                                    TrimEdge::Left => delta.max((prev - at).min(0.0)),
+                                    TrimEdge::Right => delta.min((next - at).max(0.0)),
+                                };
+                            }
+                            st.guide = point;
+                            d.last = delta;
+                            // Acortar por la izquierda deja el hueco a la vista hasta soltar.
+                            let close = edge == TrimEdge::Right || delta < 0.0;
+                            trim_drag(app, &d, edge, on_main && close);
                         }
                     }
                     app.sync_engine();
@@ -1556,6 +1714,19 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
         }
         if let Some(d) = st.drag.take() {
             if d.moved {
+                if let DragMode::Trim(edge) = d.mode {
+                    trim_drag(app, &d, edge, app.main_magnet && d.main.as_deref() == Some(d.track.as_str()));
+                }
+                // Fuera las capas que ha creado el arrastre y se han quedado vacías,
+                // y la de origen si este era su último clip.
+                let (base, track) = (d.base.clone(), d.track.clone());
+                app.editor.mutate_silent(move |p| {
+                    let empty: Vec<String> = p.tracks.iter().filter(|t| t.clips.is_empty() && (t.id == track || base.track(&t.id).is_none())).map(|t| t.id.clone()).collect();
+                    for id in empty {
+                        p.prune_track(&id);
+                    }
+                });
+                app.sync_engine();
                 app.save_current();
             }
         }
@@ -1625,6 +1796,27 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
     }
     rresp.on_hover_cursor(egui::CursorIcon::PointingHand);
 
+    // Silueta del clip que se está arrastrando por la pista principal.
+    if let Some((d, (start, y))) = st.drag.as_ref().and_then(|d| Some((d, d.ghost?))) {
+        let r = Rect::from_min_size(Pos2::new(time_x(start), y + 5.0), Vec2::new((d.orig_dur as f32 * px).max(24.0), ROW_H - 12.0));
+        tp.rect_filled(r, 3.0, theme::ACCENT.gamma_multiply(0.18));
+        tp.rect_stroke(r, 3.0, Stroke::new(1.5, theme::ACCENT), StrokeKind::Inside);
+    }
+
+    // Eje de vista previa: el visor enseña el fotograma que hay bajo el ratón.
+    app.hover_time = None;
+    if app.preview_axis && !is_empty && !app.playing && !ctx.input(|i| i.pointer.any_down()) {
+        if let Some(pos) = tresp.hover_pos().filter(|p| tracks_rect.contains(*p)) {
+            let t = x_time(pos.x);
+            app.hover_time = Some(t);
+            painter.vline(pos.x, Rect::from_min_max(ruler_rect.min, tracks_rect.max).y_range(), Stroke::new(1.0, theme::ACCENT2));
+            let g = painter.layout_no_wrap(format_time(t), FontId::proportional(9.0), Color32::WHITE);
+            let tag = Rect::from_min_size(Pos2::new(pos.x + 5.0, ruler_rect.top() + 3.0), g.size() + Vec2::new(8.0, 4.0));
+            painter.rect_filled(tag, 3.0, c("#2b2b2b"));
+            painter.galley(tag.min + Vec2::new(4.0, 2.0), g, Color32::WHITE);
+        }
+    }
+
     // Guía de imán.
     if let Some(g) = st.guide {
         let x = time_x(g);
@@ -1633,18 +1825,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
         painter.vline(x, yr, Stroke::new(1.0, theme::GUIDE));
     }
 
-    // Cabezal.
+    // Cabezal: línea blanca con un tirador redondeado por abajo sobre la regla.
     let phx = time_x(app.playhead);
     if phx >= content_x - 1.0 && phx <= main.right() {
-        painter.vline(phx, Rect::from_min_max(ruler_rect.min, tracks_rect.max).y_range(), Stroke::new(1.0, theme::PLAYHEAD));
-        let top = ruler_rect.top() + 2.0;
-        let yellow = c("#ffdd00");
-        painter.add(Shape::convex_polygon(
-            vec![Pos2::new(phx - 5.0, top), Pos2::new(phx + 5.0, top), Pos2::new(phx, top + 12.0)],
-            yellow,
-            Stroke::NONE,
-        ));
-        painter.rect_filled(Rect::from_min_size(Pos2::new(phx - 1.0, top + 10.0), Vec2::new(2.0, 8.0)), 1.0, yellow);
+        painter.vline(phx, Rect::from_min_max(ruler_rect.min, tracks_rect.max).y_range(), Stroke::new(1.5, theme::PLAYHEAD));
+        let grip = Rect::from_min_size(Pos2::new(phx - 5.0, ruler_rect.top() + 2.0), Vec2::new(10.0, 14.0));
+        let round = egui::CornerRadius { nw: 2, ne: 2, sw: 5, se: 5 };
+        painter.rect_filled(grip, round, Color32::WHITE);
+        painter.rect_stroke(grip, round, Stroke::new(1.0, Color32::from_black_alpha(90)), StrokeKind::Outside);
     }
 
     // ── estado vacío ──
@@ -1760,7 +1948,35 @@ fn level_meter(ui: &mut egui::Ui, app: &mut CupApp, rect: Rect) {
     r.on_hover_text(crate::i18n::tr("Nivel de audio (dB)"));
 }
 
-fn snap_start(app: &CupApp, project: &Project, desired: f64, duration: f64, exclude: &str, px: f32) -> (f64, Option<f64>) {
+/// Aplica el recorte de un arrastre desde el proyecto de partida. `close`
+/// cierra el hueco (o empuja al resto) en la pista principal con imán.
+fn trim_drag(app: &mut CupApp, d: &ClipDrag, edge: TrimEdge, close: bool) {
+    let (id, base, delta, md, link) = (d.clip_id.clone(), d.base.clone(), d.last, d.media_dur, app.link_clips);
+    app.editor.mutate_silent(move |p| {
+        p.restore_keeping_layers(&base);
+        if !close {
+            p.trim_clip(&id, edge, delta, md);
+            return;
+        }
+        p.ripple(true, link, |p| {
+            if edge == TrimEdge::Right || delta >= 0.0 {
+                p.trim_clip(&id, edge, delta, md);
+            } else if let Some(cl) = p.find_clip_mut(&id) {
+                // Recuperar material por delante: el clip crece aunque esté en el 0.
+                let speed = cl.extra.get("speed").and_then(Value::as_f64).filter(|s| *s > 0.0).unwrap_or(1.0);
+                let still = matches!(cl.kind, ClipKind::Image | ClipKind::Text | ClipKind::Sticker);
+                let grow = if still { -delta } else { (-delta).min(cl.in_point / speed) };
+                cl.start -= grow;
+                cl.duration += grow;
+                if !still {
+                    cl.in_point = (cl.in_point - grow * speed).max(0.0);
+                }
+            }
+        });
+    });
+}
+
+fn snap_start(app: &CupApp, project: &Project, desired: f64, duration: f64, exclude: &[String], px: f32) -> (f64, Option<f64>) {
     if !app.snap {
         return (desired.max(0.0), None);
     }
@@ -1768,7 +1984,7 @@ fn snap_start(app: &CupApp, project: &Project, desired: f64, duration: f64, excl
     let mut points = vec![app.playhead, 0.0];
     for t in &project.tracks {
         for cl in &t.clips {
-            if cl.id != exclude {
+            if !exclude.contains(&cl.id) {
                 points.push(cl.start);
                 points.push(cl.end());
             }
@@ -2034,7 +2250,7 @@ fn filter_editor(ctx: &egui::Context, app: &mut CupApp, st: &mut TlState) {
         st.filter_editor = None;
         return;
     };
-    let Some((kind, label, amount)) = active_filter(clip) else {
+    let Some((_, label, amount)) = active_filter(clip) else {
         st.filter_editor = None;
         return;
     };
@@ -2065,7 +2281,7 @@ fn filter_editor(ctx: &egui::Context, app: &mut CupApp, st: &mut TlState) {
                             }
                         });
                     });
-                    if kind != "css" {
+                    {
                         ui.horizontal(|ui| {
                             let mut v = (amount * 100.0).round() as i64;
                             ui.spacing_mut().slider_width = 118.0;
@@ -2089,7 +2305,7 @@ fn filter_editor(ctx: &egui::Context, app: &mut CupApp, st: &mut TlState) {
         let id = clip_id.clone();
         app.editor.mutate_silent(move |p| {
             if let Some(cl) = p.find_clip_mut(&id) {
-                if cl.gl_filter.is_some() {
+                if cl.gl_filter.is_some() || cl.lut.is_none() {
                     cl.gl_filter_amount = Some(a);
                 } else {
                     cl.lut_amount = Some(a);

@@ -97,8 +97,22 @@ fn clip_inspector(ui: &mut egui::Ui, app: &mut CupApp, id: &str) {
     crate::inspector_clip::show(ui, app, &clip, &track_name);
 }
 
+/// Claves propias de una fase (salida y bucle); la entrada usa `animation`.
+pub fn anim_keys(phase: &str) -> Option<(&'static str, &'static str)> {
+    match phase {
+        "out" => Some(("animationOut", "animationOutDuration")),
+        "loop" => Some(("animationLoop", "animationLoopDuration")),
+        _ => None,
+    }
+}
+
 /// Parche de animación de texto (`data-detail-text-anim` del original).
+///
+/// Entrada, salida y bucle se guardan por separado, así que se pueden combinar.
 pub fn anim_patch(a: &serde_json::Value) -> serde_json::Value {
+    if let Some((id, dur)) = anim_keys(a.get("phase").and_then(|p| p.as_str()).unwrap_or("in")) {
+        return json!({ id: a.get("id").cloned().unwrap_or(json!("none")), dur: a.get("duration").cloned().unwrap_or(json!(0.6)) });
+    }
     json!({
         "animation": a.get("id").cloned().unwrap_or(json!("none")),
         "animationPhase": a.get("phase").cloned().unwrap_or(json!("in")),

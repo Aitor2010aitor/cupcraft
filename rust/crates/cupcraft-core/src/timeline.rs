@@ -75,7 +75,319 @@ pub fn tracks_compatible(_a: TrackType, _b: TrackType) -> bool {
     true
 }
 
+/// Elemento de otra pista enganchado a un clip de la pista principal: cuando
+/// el clip se mueve, el elemento va detrás conservando su distancia.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Link {
+    pub item: String,
+    pub owner: String,
+    pub offset: f64,
+    /// Es un efecto de la fila «Efectos» (no un clip de pista).
+    pub effect: bool,
+}
+
+/// Orden de la pista principal mientras se arrastra `dragged` hasta `desired`.
+/// Un clip cambia de sitio con su vecino cuando el borde que avanza pasa el
+/// centro de ese vecino; si llega de otra pista cuenta el centro del arrastrado.
+pub fn magnet_order(track: &Track, dragged: &str, desired: f64, duration: f64) -> Vec<String> {
+    let origin = track.clips.iter().find(|c| c.id == dragged).map(|c| c.start);
+    let mut others: Vec<&Clip> = track.clips.iter().filter(|c| c.id != dragged).collect();
+    others.sort_by(|a, b| a.start.total_cmp(&b.start));
+    let at = others
+        .iter()
+        .take_while(|o| {
+            let center = o.start + o.duration / 2.0;
+            match origin {
+                Some(s) if o.start < s => desired >= center,
+                Some(_) => desired + duration > center,
+                None => desired + duration / 2.0 > center,
+            }
+        })
+        .count();
+    let mut order: Vec<String> = others.iter().map(|c| c.id.clone()).collect();
+    order.insert(at, dragged.to_string());
+    order
+}
+
 impl Project {
+    /// Pista principal: la de vídeo más baja que tenga clips. Las capas se
+    /// insertan por encima de ella.
+    pub fn main_track_id(&self) -> Option<String> {
+        self.tracks.iter().rev().find(|t| t.kind == TrackType::Video && !t.clips.is_empty()).map(|t| t.id.clone())
+    }
+
+    /// Ids de los clips de una pista ordenados por inicio.
+    pub fn track_order(&self, track_id: &str) -> Vec<String> {
+        let mut v: Vec<(f64, &str)> = self.track(track_id).map(|t| t.clips.iter().map(|c| (c.start, c.id.as_str())).collect()).unwrap_or_default();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.into_iter().map(|(_, id)| id.to_string()).collect()
+    }
+
+    /// Qué textos, capas, efectos y audios separados van enganchados a cada clip
+    /// de la pista principal (empiezan dentro de él). La música va por libre.
+    pub fn capture_links(&self) -> Vec<Link> {
+        let Some(main) = self.main_track_id().and_then(|id| self.track(&id)) else { return Vec::new() };
+        let owner_at = |t: f64| main.clips.iter().find(|c| t >= c.start - 1e-6 && t < c.end() - 1e-6);
+        let mut links = Vec::new();
+        for track in self.tracks.iter().filter(|t| t.id != main.id && !t.locked) {
+            for clip in &track.clips {
+                let Some(owner) = owner_at(clip.start) else { continue };
+                if clip.kind == ClipKind::Audio && (clip.media_id.is_none() || clip.media_id != owner.media_id) {
+                    continue;
+                }
+                links.push(Link { item: clip.id.clone(), owner: owner.id.clone(), offset: clip.start - owner.start, effect: false });
+            }
+        }
+        for fx in self.extra.get("effectClips").and_then(|v| v.as_array()).into_iter().flatten() {
+            let (Some(id), Some(start)) = (fx.get("id").and_then(|v| v.as_str()), fx.get("start").and_then(|v| v.as_f64())) else { continue };
+            if let Some(owner) = owner_at(start) {
+                links.push(Link { item: id.into(), owner: owner.id.clone(), offset: start - owner.start, effect: true });
+            }
+        }
+        links
+    }
+
+    /// Recoloca lo enganchado según dónde estén ahora sus clips. `except` no se
+    /// toca (lo que el usuario está arrastrando).
+    pub fn apply_links(&mut self, links: &[Link], except: Option<&str>) {
+        let mut touched: Vec<String> = Vec::new();
+        for link in links {
+            if except == Some(link.item.as_str()) {
+                continue;
+            }
+            let Some(start) = self.find_clip(&link.owner).map(|(_, c)| (c.start + link.offset).max(0.0)) else { continue };
+            if link.effect {
+                let list = self.extra.get_mut("effectClips").and_then(|v| v.as_array_mut());
+                if let Some(fx) = list.and_then(|l| l.iter_mut().find(|f| f.get("id").and_then(|v| v.as_str()) == Some(link.item.as_str()))) {
+                    fx["start"] = serde_json::json!(start);
+                }
+                continue;
+            }
+            let Some(track) = self.find_clip(&link.item).map(|(t, _)| t.id.clone()) else { continue };
+            if self.place_clip(&link.item, start) && !touched.contains(&track) {
+                touched.push(track);
+            }
+        }
+        for id in touched {
+            self.spread_track(&id);
+        }
+    }
+
+    /// Cambia el inicio de un clip junto con sus fotogramas clave.
+    fn place_clip(&mut self, clip_id: &str, start: f64) -> bool {
+        let Some(clip) = self.find_clip_mut(clip_id) else { return false };
+        let delta = start - clip.start;
+        if delta.abs() < 1e-9 {
+            return false;
+        }
+        crate::keyframes::shift_keyframes(clip, delta);
+        clip.start = start;
+        true
+    }
+
+    /// Quita los solapes de una pista empujando hacia la derecha.
+    fn spread_track(&mut self, track_id: &str) {
+        let mut end = 0.0f64;
+        for id in self.track_order(track_id) {
+            let Some((start, duration)) = self.find_clip(&id).map(|(_, c)| (c.start, c.duration)) else { continue };
+            let next = if start < end - 1e-6 { end } else { start };
+            self.place_clip(&id, next);
+            end = next + duration;
+        }
+    }
+
+    /// Pone los clips de la pista uno detrás de otro desde 0, en ese orden.
+    pub fn pack_track(&mut self, track_id: &str, order: &[String]) {
+        let mut at = 0.0;
+        for id in order {
+            let Some(duration) = self.find_clip(id).filter(|(t, _)| t.id == track_id).map(|(_, c)| c.duration) else { continue };
+            self.place_clip(id, at);
+            at += duration;
+        }
+    }
+
+    /// Ejecuta `edit` y, si ha cambiado la pista principal, cierra sus huecos
+    /// (`magnet`) y arrastra lo enganchado (`link`).
+    pub fn ripple<R>(&mut self, magnet: bool, link: bool, edit: impl FnOnce(&mut Self) -> R) -> R {
+        let layout = |p: &Self, id: &str| -> Vec<(String, f64, f64)> {
+            p.track(id).map(|t| t.clips.iter().map(|c| (c.id.clone(), c.start, c.duration)).collect()).unwrap_or_default()
+        };
+        let main = self.main_track_id();
+        let before = main.as_deref().map(|id| layout(self, id)).unwrap_or_default();
+        let mut links = if link { self.capture_links() } else { Vec::new() };
+        let out = edit(self);
+        if let Some(main) = main.filter(|id| self.track(id).is_some_and(|t| !t.locked)) {
+            let after = layout(self, &main);
+            if after != before {
+                // Recortes por la izquierda: lo enganchado se queda sobre la misma
+                // imagen y el clip conserva su turno aunque invada al anterior.
+                let mut keys: Vec<(f64, String)> = Vec::new();
+                for (id, start, duration) in &after {
+                    let old = before.iter().find(|b| b.0 == *id);
+                    let shift = old.map(|b| start - b.1).filter(|s| s.abs() > 1e-9 && old.is_some_and(|b| (b.2 - duration - s).abs() < 1e-6));
+                    if let Some(shift) = shift {
+                        for l in links.iter_mut().filter(|l| l.owner == *id) {
+                            l.offset = if magnet { (l.offset - shift).max(0.0) } else { l.offset - shift };
+                        }
+                    }
+                    keys.push((shift.map_or(*start, |s| start - s), id.clone()));
+                }
+                if magnet {
+                    keys.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    let order: Vec<String> = keys.into_iter().map(|(_, id)| id).collect();
+                    self.pack_track(&main, &order);
+                }
+                self.apply_links(&links, None);
+            }
+        }
+        out
+    }
+
+    /// Borra varios clips; las capas que se quedan vacías desaparecen si hay
+    /// otra pista del mismo tipo.
+    pub fn remove_clips(&mut self, ids: &[String], magnet: bool, link: bool) -> usize {
+        let mut emptied = Vec::new();
+        let n = self.ripple(magnet, link, |p| {
+            let mut n = 0;
+            for id in ids {
+                let track = p.find_clip(id).map(|(t, _)| t.id.clone());
+                if p.remove_clip(id) {
+                    n += 1;
+                    emptied.extend(track);
+                }
+            }
+            n
+        });
+        for id in emptied {
+            self.prune_track(&id);
+        }
+        n
+    }
+
+    /// Añade un medio en `at`. En la pista principal con imán entra en el corte
+    /// más cercano y empuja a lo que viene detrás, sin dejar huecos.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_media_ripple(
+        &mut self,
+        kind: ClipKind,
+        name: impl Into<String>,
+        duration: f64,
+        at: f64,
+        media_id: Option<String>,
+        magnet: bool,
+        link: bool,
+    ) -> Option<String> {
+        let main = self.main_track_id().filter(|id| magnet && matches!(kind, ClipKind::Video | ClipKind::Image) && self.track(id).is_some_and(|t| !t.locked));
+        let Some(main) = main else { return self.add_media_clip(None, kind, name, duration, Some(at), media_id) };
+        let links = if link { self.capture_links() } else { Vec::new() };
+        let mut order = self.track_order(&main);
+        let index = order.iter().filter(|id| self.find_clip(id).is_some_and(|(_, c)| c.start + c.duration / 2.0 < at)).count();
+        let mut clip = make_clip(kind, name, at.max(0.0), duration);
+        clip.media_id = media_id;
+        let id = clip.id.clone();
+        order.insert(index, id.clone());
+        self.track_mut(&main)?.clips.push(clip);
+        self.pack_track(&main, &order);
+        self.apply_links(&links, None);
+        Some(id)
+    }
+
+    /// Quita una pista vacía siempre que quede otra de su tipo.
+    pub fn prune_track(&mut self, track_id: &str) -> bool {
+        let Some(track) = self.track(track_id) else { return false };
+        let kind = track.kind;
+        if !track.clips.is_empty() || track.locked || self.tracks.iter().filter(|t| t.kind == kind).count() < 2 {
+            return false;
+        }
+        self.tracks.retain(|t| t.id != track_id);
+        true
+    }
+
+    /// Duplica un clip; en la pista principal con imán la copia entra justo
+    /// detrás y empuja al resto.
+    pub fn duplicate_ripple(&mut self, clip_id: &str, magnet: bool, link: bool) -> Option<String> {
+        let main = self.main_track_id();
+        let in_main = magnet && self.find_clip(clip_id).is_some_and(|(t, _)| Some(&t.id) == main.as_ref());
+        let Some(main) = main.filter(|_| in_main) else { return self.duplicate_clip(clip_id) };
+        let links = if link { self.capture_links() } else { Vec::new() };
+        let mut order = self.track_order(&main);
+        let mut copy = self.find_clip(clip_id)?.1.clone();
+        copy.id = new_id("clip");
+        let id = copy.id.clone();
+        let at = order.iter().position(|x| x == clip_id)? + 1;
+        order.insert(at, id.clone());
+        self.track_mut(&main)?.clips.push(copy);
+        self.pack_track(&main, &order);
+        self.apply_links(&links, None);
+        Some(id)
+    }
+
+    /// Vuelve al estado `base`, pero deja (vacías) las pistas creadas después:
+    /// así la capa nueva no parpadea mientras se sigue arrastrando.
+    pub fn restore_keeping_layers(&mut self, base: &Project) {
+        let extra: Vec<(usize, Track)> = self
+            .tracks
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| base.track(&t.id).is_none())
+            .map(|(i, t)| (i, Track { clips: Vec::new(), ..t.clone() }))
+            .collect();
+        *self = base.clone();
+        for (i, t) in extra {
+            let at = i.min(self.tracks.len());
+            self.tracks.insert(at, t);
+        }
+    }
+
+    /// Mueve varios clips a la vez la misma distancia. No hace nada y devuelve
+    /// `false` si alguno acabaría encima de un clip que no se mueve; en la pista
+    /// principal con imán no hay choque: se reordena y se cierra.
+    pub fn shift_clips(&mut self, ids: &[String], delta: f64, magnet: bool) -> bool {
+        let main = self.main_track_id().filter(|_| magnet);
+        let first = ids.iter().filter_map(|id| self.find_clip(id)).map(|(_, c)| c.start).fold(f64::INFINITY, f64::min);
+        if !first.is_finite() {
+            return false;
+        }
+        let delta = delta.max(-first);
+        for track in &self.tracks {
+            if main.as_deref() == Some(track.id.as_str()) {
+                continue;
+            }
+            for c in track.clips.iter().filter(|c| ids.contains(&c.id)) {
+                let (s, e) = (c.start + delta, c.end() + delta);
+                if track.locked || track.clips.iter().any(|o| !ids.contains(&o.id) && s < o.end() - 1e-6 && e > o.start + 1e-6) {
+                    return false;
+                }
+            }
+        }
+        if let Some(main) = main.as_deref() {
+            let mut keys: Vec<(f64, String)> = self
+                .track(main)
+                .map(|t| t.clips.iter().map(|c| (c.start + c.duration / 2.0 + if ids.contains(&c.id) { delta } else { 0.0 }, c.id.clone())).collect())
+                .unwrap_or_default();
+            keys.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let order: Vec<String> = keys.into_iter().map(|(_, id)| id).collect();
+            self.pack_track(main, &order);
+        }
+        for id in ids {
+            let Some((track, start)) = self.find_clip(id).map(|(t, c)| (t.id.clone(), c.start)) else { continue };
+            if Some(track) != main {
+                self.place_clip(id, start + delta);
+            }
+        }
+        true
+    }
+
+    /// Hueco libre alrededor de un clip en su pista: (fin del anterior, inicio
+    /// del siguiente).
+    pub fn neighbours(&self, clip_id: &str) -> (f64, f64) {
+        let Some((track, clip)) = self.find_clip(clip_id) else { return (0.0, f64::INFINITY) };
+        let others = || track.clips.iter().filter(|c| c.id != clip.id);
+        let prev = others().filter(|c| c.start < clip.start).map(Clip::end).fold(0.0, f64::max);
+        let next = others().filter(|c| c.start > clip.start).map(|c| c.start).fold(f64::INFINITY, f64::min);
+        (prev, next)
+    }
+
     /// Pista destino para un medio: la indicada si coincide en tipo, si no la
     /// primera del tipo adecuado.
     pub fn track_for(&self, wanted: Option<&str>, kind: TrackType) -> Option<&Track> {
@@ -440,19 +752,22 @@ impl Project {
                 .unwrap_or_else(|| (clip.in_point + clip.duration).max(0.1));
             base.max(0.1)
         };
+        let speed = clip_speed(clip);
         match edge {
             TrimEdge::Left => {
-                let min_start = (clip.start + clip.duration - 0.1).max(0.0);
-                let next_start = (clip.start + delta).clamp(0.0, min_start);
+                let max_start = (clip.start + clip.duration - 0.1).max(0.0);
+                // No se puede sacar por la izquierda material que no existe.
+                let min_start = if infinite { 0.0 } else { (clip.start - clip.in_point / speed).clamp(0.0, max_start) };
+                let next_start = (clip.start + delta).clamp(min_start, max_start);
                 let shift = next_start - clip.start;
                 clip.start = next_start;
                 clip.duration = (clip.duration - shift).max(0.1);
-                if !matches!(clip.kind, ClipKind::Image | ClipKind::Text) {
-                    clip.in_point = (clip.in_point + shift * clip.speed).max(0.0);
+                if !infinite {
+                    clip.in_point = (clip.in_point + shift * speed).max(0.0);
                 }
             }
             TrimEdge::Right => {
-                clip.duration = (clip.duration + delta).clamp(0.1, source_duration);
+                clip.duration = (clip.duration + delta).clamp(0.1, (source_duration / speed).max(0.1));
             }
         }
     }
@@ -943,6 +1258,139 @@ fn text_defaults() -> serde_json::Map<String, serde_json::Value> {
 mod tests {
     use super::*;
     use crate::model::Project;
+
+    /// Pista principal con clips de 4, 2 y 3 s y un texto a mitad del segundo.
+    fn montaje() -> (Project, String, Vec<String>, String) {
+        let mut p = Project::new("Demo");
+        let ids: Vec<String> = [4.0, 2.0, 3.0]
+            .iter()
+            .enumerate()
+            .map(|(i, d)| p.add_media_clip(None, ClipKind::Video, "v", *d, None, Some(format!("m{i}"))).unwrap())
+            .collect();
+        let txt = p.add_media_clip(None, ClipKind::Text, "t", 1.0, Some(5.0), None).unwrap();
+        (p.clone(), p.main_track_id().unwrap(), ids, txt)
+    }
+
+    fn start(p: &Project, id: &str) -> f64 {
+        p.find_clip(id).unwrap().1.start
+    }
+
+    #[test]
+    fn iman_cierra_el_hueco_y_el_texto_sigue_a_su_clip() {
+        let (mut p, _, ids, txt) = montaje();
+        assert_eq!(p.remove_clips(&ids[..1], true, true), 1);
+        assert_eq!((start(&p, &ids[1]), start(&p, &ids[2]), start(&p, &txt)), (0.0, 2.0, 1.0));
+        // Sin imán se queda el hueco y nada se mueve.
+        let (mut p, _, ids, txt) = montaje();
+        p.remove_clips(&ids[..1], false, true);
+        assert_eq!((start(&p, &ids[1]), start(&p, &txt)), (4.0, 5.0));
+        // Sin vínculo el texto se queda donde estaba.
+        let (mut p, _, ids, txt) = montaje();
+        p.remove_clips(&ids[..1], true, false);
+        assert_eq!(start(&p, &txt), 5.0);
+    }
+
+    #[test]
+    fn iman_reordena_al_pasar_el_centro_del_vecino() {
+        let (mut p, main, ids, txt) = montaje();
+        let t = p.track(&main).unwrap().clone();
+        let links = p.capture_links();
+        assert_eq!(magnet_order(&t, &ids[0], 0.5, 4.0), ids);
+        let order = magnet_order(&t, &ids[0], 1.5, 4.0);
+        assert_eq!(order, vec![ids[1].clone(), ids[0].clone(), ids[2].clone()]);
+        p.pack_track(&main, &order);
+        p.apply_links(&links, None);
+        assert_eq!((start(&p, &ids[1]), start(&p, &ids[0]), start(&p, &ids[2])), (0.0, 2.0, 6.0));
+        assert_eq!(start(&p, &txt), 1.0);
+        // Hacia la izquierda y al principio del todo.
+        assert_eq!(magnet_order(&t, &ids[2], 0.0, 3.0)[0], ids[2]);
+    }
+
+    #[test]
+    fn la_musica_no_va_enganchada_pero_el_audio_separado_si() {
+        let (mut p, _, ids, _) = montaje();
+        let musica = p.add_media_clip(None, ClipKind::Audio, "m", 1.0, Some(4.5), Some("cancion".into())).unwrap();
+        let propio = p.add_media_clip(None, ClipKind::Audio, "a", 1.0, Some(7.0), Some("m2".into())).unwrap();
+        p.remove_clips(&ids[..1], true, true);
+        assert_eq!((start(&p, &musica), start(&p, &propio)), (4.5, 3.0));
+    }
+
+    #[test]
+    fn los_efectos_siguen_al_clip() {
+        let (mut p, _, ids, _) = montaje();
+        p.extra.insert("effectClips".into(), serde_json::json!([{ "id": "fx", "start": 6.5, "duration": 1.0 }]));
+        p.remove_clips(&ids[1..2], true, true);
+        assert_eq!(p.extra["effectClips"][0]["start"], 4.5);
+    }
+
+    #[test]
+    fn duplicar_en_la_principal_entra_justo_detras() {
+        let (mut p, main, ids, _) = montaje();
+        let d = p.duplicate_ripple(&ids[0], true, true).unwrap();
+        assert_eq!(p.track_order(&main), vec![ids[0].clone(), d.clone(), ids[1].clone(), ids[2].clone()]);
+        assert_eq!((start(&p, &d), start(&p, &ids[1])), (4.0, 8.0));
+    }
+
+    #[test]
+    fn recortar_el_inicio_con_iman_cierra_y_respeta_el_turno() {
+        let (mut p, main, ids, txt) = montaje();
+        // El segundo clip empieza 0,5 s más tarde: el texto sigue sobre la misma imagen.
+        p.ripple(true, true, |p| p.trim_clip(&ids[1], TrimEdge::Left, 0.5, Some(10.0)));
+        assert_eq!((start(&p, &ids[1]), start(&p, &ids[2]), start(&p, &txt)), (4.0, 5.5, 4.5));
+        // Alargarlo hacia atrás no le hace saltar por encima del primero.
+        p.find_clip_mut(&ids[1]).unwrap().in_point = 9.0;
+        p.ripple(true, true, |p| p.trim_clip(&ids[1], TrimEdge::Left, -5.0, Some(20.0)));
+        assert_eq!(p.track_order(&main), ids);
+        assert_eq!(start(&p, &ids[1]), 4.0);
+    }
+
+    #[test]
+    fn insertar_un_medio_empuja_a_los_de_detras() {
+        let (mut p, main, ids, txt) = montaje();
+        let n = p.add_media_ripple(ClipKind::Video, "n", 5.0, 3.0, Some("n".into()), true, true).unwrap();
+        assert_eq!(p.track_order(&main), vec![ids[0].clone(), n.clone(), ids[1].clone(), ids[2].clone()]);
+        assert_eq!((start(&p, &n), start(&p, &ids[1]), start(&p, &txt)), (4.0, 9.0, 10.0));
+    }
+
+    #[test]
+    fn mover_varios_no_pisa_a_los_demas() {
+        let (mut p, _, ids, txt) = montaje();
+        assert!(!p.shift_clips(&ids[..1], 1.0, false));
+        assert!(p.shift_clips(&[ids[2].clone(), txt.clone()], 2.0, false));
+        assert_eq!((start(&p, &ids[2]), start(&p, &txt)), (8.0, 7.0));
+        assert!(p.shift_clips(&ids[..1], 10.0, true));
+        assert_eq!(start(&p, &ids[1]), 0.0);
+    }
+
+    #[test]
+    fn recorte_respeta_velocidad_y_material() {
+        let mut p = Project::new("Demo");
+        let id = p.add_media_clip(None, ClipKind::Video, "v", 2.0, Some(5.0), Some("m".into())).unwrap();
+        {
+            let c = p.find_clip_mut(&id).unwrap();
+            c.speed = 2.0;
+            c.in_point = 2.0;
+        }
+        // 10 s de vídeo desde el 2 a doble velocidad: como mucho 4 s.
+        p.trim_clip(&id, TrimEdge::Right, 50.0, Some(10.0));
+        assert_eq!(p.find_clip(&id).unwrap().1.duration, 4.0);
+        // Hacia la izquierda solo hay 1 s (2 s de material a 2x).
+        p.trim_clip(&id, TrimEdge::Left, -3.0, Some(10.0));
+        let c = p.find_clip(&id).unwrap().1;
+        assert_eq!((c.start, c.in_point, c.duration), (4.0, 0.0, 5.0));
+    }
+
+    #[test]
+    fn la_capa_nueva_sobrevive_al_volver_atras() {
+        let (p, _, _, _) = montaje();
+        let mut q = p.clone();
+        let capa = q.insert_track_at(TrackType::Video, 0);
+        q.restore_keeping_layers(&p);
+        assert_eq!(q.tracks[0].id, capa);
+        assert_eq!(q.tracks.len(), p.tracks.len() + 1);
+        assert!(q.prune_track(&capa));
+        assert_eq!(q, p);
+    }
 
     fn project_with_clip() -> Project {
         let mut p = Project::new("Demo");

@@ -17,10 +17,22 @@ fn arr(key: &str) -> &'static [Value] {
 }
 
 pub fn text_styles() -> &'static [Value] { arr("text_styles") }
+pub fn text_templates() -> &'static [Value] {
+    arr("text_templates")
+}
 pub fn text_christmas() -> &'static [Value] { arr("text_christmas") }
 pub fn text_bubbles() -> &'static [Value] { arr("text_bubbles") }
 pub fn text_effects() -> &'static [Value] { arr("text_effects") }
-pub fn text_animations() -> &'static [Value] { arr("text_animations") }
+/// Animaciones de texto: las de bloque (JSON) y las de letra, palabra o línea.
+pub fn text_animations() -> &'static [Value] {
+    static ALL: OnceLock<Vec<Value>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let units = crate::services::textfx::UNIT_ANIMS
+            .iter()
+            .map(|u| serde_json::json!({ "id": u.id, "label": u.label, "phase": u.phase, "duration": u.dur }));
+        arr("text_animations").iter().cloned().chain(units).collect()
+    })
+}
 pub fn text_fonts() -> &'static [Value] { arr("text_fonts") }
 pub fn text_cases() -> &'static [Value] { arr("text_cases") }
 pub fn text_aligns() -> &'static [Value] { arr("text_aligns") }

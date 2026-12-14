@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 pub const COLORS: &[(&str, &str)] = &[("#ffe600", "Amarillo"), ("#00e5d0", "Turquesa"), ("#ff4d6d", "Rosa"), ("#7CFF6B", "Verde"), ("#ff9f1c", "Naranja")];
 
 /// Modos de resaltado: id y etiqueta.
-pub const MODES: &[(&str, &str)] = &[("color", "Color"), ("pop", "Color + salto"), ("big", "Palabra grande"), ("box", "Caja de color"), ("boxpop", "Caja + salto"), ("underline", "Subrayado"), ("dim", "Progresivo"), ("reveal", "Aparición"), ("glow", "Brillo"), ("marker", "Rotulador"), ("punch", "Golpe")];
+pub const MODES: &[(&str, &str)] = &[("color", "Color"), ("pop", "Color + salto"), ("big", "Palabra grande"), ("box", "Caja de color"), ("boxpop", "Caja + salto"), ("underline", "Subrayado"), ("dim", "Progresivo"), ("reveal", "Aparición"), ("glow", "Brillo"), ("marker", "Rotulador"), ("punch", "Golpe"), ("bounce", "Rebote"), ("jelly", "Gelatina"), ("tilt", "Inclinar"), ("zoom", "Zoom"), ("slide", "Subir"), ("drop", "Caer"), ("flip", "Voltear"), ("fade", "Fundido"), ("blur", "Enfocar"), ("shake", "Temblor"), ("wipe", "Relleno"), ("boxslide", "Caja que corre"), ("neon", "Neón"), ("focus", "Foco"), ("typeword", "Escribir"), ("one", "Una a una"), ("one-slam", "Una a una: golpe"), ("one-blur", "Una a una: enfoque"), ("one-slide", "Una a una: subir")];
 
 /// Efectos que ofrece el menú de transcribir: id, etiqueta, ¿karaoke? y modo.
 /// El color de resalte se elige aparte.
@@ -32,6 +32,25 @@ pub const PRESETS: &[(&str, &str, bool, &str)] = &[
     ("glow", "Brillo", true, "glow"),
     ("marker", "Rotulador", true, "marker"),
     ("punch", "Golpe", true, "punch"),
+    ("bounce", "Rebote", true, "bounce"),
+    ("jelly", "Gelatina", true, "jelly"),
+    ("tilt", "Inclinar", true, "tilt"),
+    ("zoom", "Zoom", true, "zoom"),
+    ("slide", "Subir", true, "slide"),
+    ("drop", "Caer", true, "drop"),
+    ("flip", "Voltear", true, "flip"),
+    ("fade", "Fundido", true, "fade"),
+    ("blur", "Enfocar", true, "blur"),
+    ("shake", "Temblor", true, "shake"),
+    ("wipe", "Relleno", true, "wipe"),
+    ("boxslide", "Caja que corre", true, "boxslide"),
+    ("neon", "Neón", true, "neon"),
+    ("focus", "Foco", true, "focus"),
+    ("typeword", "Escribir", true, "typeword"),
+    ("one", "Una a una", true, "one"),
+    ("one-slam", "Una a una: golpe", true, "one-slam"),
+    ("one-blur", "Una a una: enfoque", true, "one-blur"),
+    ("one-slide", "Una a una: subir", true, "one-slide"),
 ];
 
 /// Índice de la palabra activa en `local` (segundos del clip): la última que
@@ -42,19 +61,29 @@ pub fn active_index(starts: &[f64], local: f64) -> usize {
 
 /// Añade `_karaoke` al texto si el clip tiene `karaoke` y `words`.
 pub fn apply(val: &Value, local: f64) -> Value {
-    let (Some(k), Some(words)) = (val.get("karaoke"), val.get("words").and_then(Value::as_array)) else {
+    let (Some(k), Some(words)) = (val.get("karaoke").filter(|k| k.is_object()), val.get("words").and_then(Value::as_array)) else {
         return val.clone();
     };
     let starts: Vec<f64> = words.iter().map(|w| w.get("s").and_then(Value::as_f64).unwrap_or(0.0)).collect();
     if starts.is_empty() {
         return val.clone();
     }
+    let idx = active_index(&starts, local);
+    // Duración de la palabra: hasta que termina o, si falta el dato, hasta la siguiente.
+    let end = words[idx].get("e").and_then(Value::as_f64).or(starts.get(idx + 1).copied()).unwrap_or(starts[idx] + 0.4);
+    let d = (end - starts[idx]).clamp(0.05, 10.0);
+    // Pasado el movimiento de la palabra el dibujo no cambia: se fija `t` para
+    // que todos esos fotogramas compartan la misma imagen en la caché.
+    let t = (local - starts[idx]).max(0.0);
+    let t = if t > d.max(0.6) { 10.0 } else { (t * 30.0).round() / 30.0 };
     let mut out = val.clone();
     if let Some(o) = out.as_object_mut() {
         o.insert(
             "_karaoke".into(),
             json!({
-                "idx": active_index(&starts, local),
+                "idx": idx,
+                "t": t,
+                "d": (d * 100.0).round() / 100.0,
                 "color": k.get("color").and_then(Value::as_str).unwrap_or("#ffe600"),
                 "mode": k.get("mode").and_then(Value::as_str).unwrap_or("color"),
             }),

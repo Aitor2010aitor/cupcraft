@@ -52,6 +52,10 @@ pub enum Op {
     // ---- Sólidos 3D ----
     Cube, Box, HollowBox, Cylinder, Ellipsoid, Torus, Pyramid, Octahedron, HexPrism,
     StarPrism, StarPoly, Heart, Cross3, Fracture, RasterExtrude, Ring, Scatter3,
+    CubeTurn, Card, CardSpin, Carousel, Room, Flag, Slats,
+    // ---- Vibración y cámara (fx_motion) ----
+    Quake, RgbShake, Heartbeat, Bounce, HandHeld, ZoomShake, Buzz, StrobeShake, Wobble,
+    WaveShake, Whip, Dizzy, PunchIn, Pendulum,
     // ---- Añadidos: color, opacidad animada, trazo ----
     HotColor, SpectralMap, StrokeColor, Fade, PulseOpacity, AdvChroma,
     // ---- fx_more (tendencias) ----
@@ -303,6 +307,7 @@ pub fn run_t(op: Op, src: &[u8], w: usize, h: usize, a: f32, d: f32, t: f32, dur
         | Op::Directional | Op::Motion | Op::Smear | Op::WarpBlur | Op::ZoomBlur | Op::ChromZoom
         | Op::ZoomStreak | Op::SpinStreak | Op::LinStreak | Op::StreakStrips | Op::SpinBlur
         | Op::VortexBlur | Op::TrueMotionBlur => blur_ops(op, &img, &p),
+        _ if crate::fx_motion::handles(op) => crate::fx_motion::run(op, &img, &p),
         _ if crate::fx_more::handles(op) => crate::fx_more::run(op, &img, &p),
         _ if crate::fx_extra::handles(op) => crate::fx_extra::run(op, &img, &p),
         _ => crate::fx_style::run(op, &img, &p),
@@ -320,7 +325,12 @@ pub fn animated(op: Op) -> bool {
             | Op::Iridescence | Op::Scanlines | Op::Turbulence | Op::Clouds | Op::FractalRidges
             | Op::BlockNoise | Op::Fade | Op::PulseOpacity | Op::Echo | Op::Feedback | Op::Vhs
             | Op::OminoDiff | Op::Flash
+            | Op::Cube | Op::Box | Op::HollowBox | Op::Cylinder | Op::Ellipsoid | Op::Torus | Op::Pyramid
+            | Op::Octahedron | Op::HexPrism | Op::StarPrism | Op::StarPoly | Op::Heart | Op::Cross3
+            | Op::Fracture | Op::RasterExtrude | Op::Ring | Op::Scatter3 | Op::FlipLayer | Op::Spherize
+            | Op::CubeTurn | Op::Card | Op::CardSpin | Op::Carousel | Op::Room | Op::Flag | Op::Slats
     ) || crate::fx_more::animated(op)
+        || crate::fx_motion::handles(op)
 }
 
 /// Parámetros resueltos de una ejecución.
@@ -631,8 +641,10 @@ fn remap_fn(op: Op) -> Option<MapFn> {
             ((x / p.w * n).rem_euclid(1.0) * p.w, (yy / p.h * n).rem_euclid(1.0) * p.h)
         },
         Op::Spherize => |x, y, p, _| {
-            let (dx, dy) = (x - p.cx, y - p.cy);
-            let r0 = p.m * 0.5;
+            // La lente pasea por el fotograma mientras respira.
+            let (ox, oy) = (p.cx + (p.t * 1.1).sin() * p.w * 0.17, p.cy + (p.t * 1.7).sin() * p.h * 0.1);
+            let (dx, dy) = (x - ox, y - oy);
+            let r0 = p.m * (0.48 + 0.05 * (p.t * 2.3).sin());
             let r = dx.hypot(dy);
             if r >= r0 || r < 0.001 {
                 return (x, y);
@@ -640,7 +652,7 @@ fn remap_fn(op: Op) -> Option<MapFn> {
             let t = r / r0;
             let nr = (t.asin() / (PI * 0.5)) * r0;
             let k = lerp(r, nr, p.a) / r;
-            (p.cx + dx * k, p.cy + dy * k)
+            (ox + dx * k, oy + dy * k)
         },
         Op::Tunnel => |x, y, p, _| {
             let (dx, dy) = (x - p.cx, y - p.cy);
@@ -651,7 +663,8 @@ fn remap_fn(op: Op) -> Option<MapFn> {
             (lerp(x, tx, p.a), lerp(y, ty, p.a))
         },
         Op::FlipLayer => |x, y, p, _| {
-            let ang = p.a * PI * 0.45;
+            // Se abate a un lado y al otro.
+            let ang = p.a * PI * 0.45 * (p.t * 1.5).cos();
             let c = ang.cos().max(0.05);
             let persp = 1.0 + ang.sin() * ((x - p.cx) / p.cx) * 0.35;
             let k = persp.max(0.2);

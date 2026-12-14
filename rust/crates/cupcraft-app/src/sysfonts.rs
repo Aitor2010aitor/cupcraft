@@ -19,6 +19,29 @@ pub struct SysFont {
     pub index: u32,
 }
 
+/// Una cara concreta de una familia (Regular, Bold, Black Italic…).
+#[derive(Clone)]
+pub struct FaceInfo {
+    family: String,
+    pub weight: u16,
+    pub italic: bool,
+    pub path: PathBuf,
+    pub index: u32,
+}
+
+static FACES: OnceLock<Vec<FaceInfo>> = OnceLock::new();
+
+/// Cara instalada de `family` más cercana al peso y la inclinación pedidos.
+pub fn face(family: &str, weight: f64, italic: bool) -> Option<FaceInfo> {
+    let k = family.to_lowercase();
+    FACES
+        .get()?
+        .iter()
+        .filter(|f| f.family == k)
+        .min_by_key(|f| (f.weight as i32 - weight as i32).abs() + if f.italic != italic { 1000 } else { 0 })
+        .cloned()
+}
+
 #[derive(Default)]
 struct State {
     list: Option<Arc<Vec<SysFont>>>,
@@ -92,6 +115,7 @@ fn is_regular(sub: &str) -> bool {
 fn scan() -> Vec<SysFont> {
     // familia en minúsculas -> (fuente, ¿es la cara regular?)
     let mut found: BTreeMap<String, (SysFont, bool)> = BTreeMap::new();
+    let mut faces: Vec<FaceInfo> = Vec::new();
     for dir in font_dirs() {
         let mut paths: Vec<PathBuf> = Vec::new();
         collect_files(&dir, 0, &mut paths);
@@ -109,6 +133,13 @@ fn scan() -> Vec<SysFont> {
                 let sub = pick_name(&face, name_id::TYPOGRAPHIC_SUBFAMILY).or_else(|| pick_name(&face, name_id::SUBFAMILY)).unwrap_or_default();
                 let regular = is_regular(&sub);
                 let key = family.to_lowercase();
+                faces.push(FaceInfo {
+                    family: key.clone(),
+                    weight: face.weight().to_number(),
+                    italic: face.is_italic(),
+                    path: path.clone(),
+                    index,
+                });
                 if let Some((_, r)) = found.get(&key) {
                     if *r || !regular {
                         continue;
@@ -120,6 +151,7 @@ fn scan() -> Vec<SysFont> {
     }
     let mut v: Vec<SysFont> = found.into_values().map(|(f, _)| f).collect();
     v.sort_by_key(|f| f.family.to_lowercase());
+    let _ = FACES.set(faces);
     v
 }
 

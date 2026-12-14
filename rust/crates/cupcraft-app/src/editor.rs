@@ -178,10 +178,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
         .max_size((screen.width() * 0.55).max(300.0))
         .resizable(true)
         .frame(card_frame(theme::PANEL, egui::Margin::symmetric(10, 6)))
-        .show(ui, |ui| match app.left_view {
-            LeftView::Media => panels::show(ui, app),
-            LeftView::Timeline => timeline_view(ui, app),
-            LeftView::Secondary => secondary_view(ui, app),
+        .show(ui, |ui| {
+            fixed_size(ui, |ui| match app.left_view {
+                LeftView::Media => panels::show(ui, app),
+                LeftView::Timeline => timeline_view(ui, app),
+                LeftView::Secondary => secondary_view(ui, app),
+            })
         });
 
     egui::Panel::right("editor-inspector")
@@ -191,18 +193,38 @@ pub fn show(ui: &mut egui::Ui, app: &mut CupApp) {
         .resizable(true)
         .frame(card_frame(theme::PANEL, egui::Margin::symmetric(12, 10)))
         .show(ui, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| crate::inspector::show(ui, app));
+            fixed_size(ui, |ui| {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| crate::inspector::show(ui, app));
+            });
         });
 
     egui::CentralPanel::default()
         .frame(card_frame(theme::BG, egui::Margin::ZERO))
-        .show(ui, |ui| player(ui, app));
+        .show(ui, |ui| {
+            // Eje de vista previa: solo el visor se va al fotograma señalado.
+            let real = app.playhead;
+            let shown = app.hover_time.filter(|_| !app.playing).unwrap_or(real);
+            app.playhead = shown;
+            player(ui, app);
+            if app.playhead == shown {
+                app.playhead = real;
+            }
+        });
 
     custom_ratio_dialog(&ctx, app);
     if app.modal.is_none() {
         handle_shortcuts(&ctx, app);
     }
     resize_edges(&ctx, screen);
+}
+
+/// Dibuja el contenido sin dejar que cambie el tamaño del panel: aunque algo
+/// no quepa, el ancho es siempre el que ha elegido el usuario.
+fn fixed_size(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) {
+    let rect = ui.available_rect_before_wrap();
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    body(&mut child);
+    ui.advance_cursor_after_rect(rect);
 }
 
 // ----------------------------------------------------------------------
@@ -695,22 +717,27 @@ enum Layer {
     Graphic { val: serde_json::Value, text: bool, clip: cupcraft_core::Clip, alpha: f32, local: f64 },
 }
 
-type GfxCache = Mutex<HashMap<String, Option<(egui::TextureHandle, Vec2)>>>;
+/// Texturas de texto y stickers, con los bytes que ocupan en la GPU.
+type GfxCache = Mutex<(HashMap<String, Option<(egui::TextureHandle, Vec2)>>, usize)>;
+/// Tope de la caché: una animación por letra genera una textura por fotograma.
+const GFX_CACHE_BYTES: usize = 160 << 20;
 
 fn gfx_cache() -> &'static GfxCache {
     static C: OnceLock<GfxCache> = OnceLock::new();
-    C.get_or_init(|| Mutex::new(HashMap::new()))
+    C.get_or_init(|| Mutex::new((HashMap::new(), 0)))
 }
 
 /// Rasteriza texto o sticker con el mismo motor que la exportación.
 fn graphic_texture(ctx: &egui::Context, val: &serde_json::Value, text: bool, scale: f32) -> Option<(egui::TextureHandle, Vec2)> {
     let key = format!("{text}:{:.3}:{val}", scale);
-    let mut map = gfx_cache().lock().ok()?;
+    let mut guard = gfx_cache().lock().ok()?;
+    let (map, bytes) = &mut *guard;
     if let Some(t) = map.get(&key) {
         return t.clone();
     }
-    if map.len() > 256 {
+    if *bytes > GFX_CACHE_BYTES || map.len() > 2048 {
         map.clear();
+        *bytes = 0;
     }
     let render = |s: f32| if text { raster::render_text(val, s) } else { raster::render_sticker(val, s) };
     let mut pm = render(scale);
@@ -732,6 +759,7 @@ fn graphic_texture(ctx: &egui::Context, val: &serde_json::Value, text: bool, sca
     }
     let out = pm.map(|pm| {
         let img = egui::ColorImage::from_rgba_premultiplied([pm.width() as usize, pm.height() as usize], pm.data());
+        *bytes += pm.data().len();
         let size = Vec2::new(pm.width() as f32, pm.height() as f32) / shrink;
         (ctx.load_texture("preview-gfx", img, egui::TextureOptions::LINEAR), size)
     });
@@ -1260,6 +1288,9 @@ fn player(ui: &mut egui::Ui, app: &mut CupApp) {
                 // Karaoke: la palabra activa en su color (igual que la exportación).
                 let kv = if *text { Some(crate::karaoke::apply(val, *local)) } else { None };
                 let val = kv.as_ref().unwrap_or(val);
+                // Animaciones por letra, palabra o línea.
+                let uv = if *text { crate::services::textfx::unit_anim(val, *local, clip.duration) } else { None };
+                let val = uv.as_ref().unwrap_or(val);
                 let anim = if *text { raster::text_anim(val, *local, clip.duration) } else { None };
                 let shown = match anim {
                     Some(a) if a.reveal < 0.999 => raster::reveal_text(val, a.reveal),
@@ -1655,10 +1686,7 @@ fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
     }
     if ctrl && pressed(Key::D) {
         if let Some(id) = app.editor.selection().map(str::to_string) {
-            if let Some(did) = app.mutate_project(|p| p.duplicate_clip(&id)).flatten() {
-                app.editor.select(Some(did));
-                app.toast("Clip duplicado");
-            }
+            app.duplicate(&id);
         }
         return;
     }
@@ -1685,18 +1713,10 @@ fn handle_shortcuts(ctx: &egui::Context, app: &mut CupApp) {
         app.toast("Herramienta: Cuchilla (B)");
     }
     if pressed(Key::Q) {
-        let ph = app.playhead;
-        let sel = app.editor.selection().map(str::to_string);
-        if app.mutate_project(|p| p.trim_left_at(ph, sel.as_deref())).unwrap_or(false) {
-            app.toast("Recortado inicio (Q)");
-        }
+        app.trim_at_playhead(true);
     }
     if pressed(Key::W) {
-        let ph = app.playhead;
-        let sel = app.editor.selection().map(str::to_string);
-        if app.mutate_project(|p| p.trim_right_at(ph, sel.as_deref())).unwrap_or(false) {
-            app.toast("Recortado final (W)");
-        }
+        app.trim_at_playhead(false);
     }
     if pressed(Key::Delete) || pressed(Key::Backspace) {
         // Todos los clips seleccionados (selección múltiple incluida), igual que la papelera.

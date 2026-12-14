@@ -71,26 +71,39 @@ fn load_font(candidates: &[&str]) -> Option<FontArc> {
     font
 }
 
-fn installed_font(family: &str) -> Option<FontArc> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Option<FontArc>>>> = OnceLock::new();
+/// Cara instalada de esa familia: fuente y si hay que engordarla / inclinarla
+/// a mano porque la familia no trae ese peso o esa cursiva.
+fn installed_face(family: &str, weight: f64, italic: bool) -> Option<(FontArc, bool, bool)> {
+    type Face = Option<(FontArc, bool, bool)>;
+    static CACHE: OnceLock<Mutex<HashMap<String, Face>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(f) = cache.lock().ok()?.get(family) {
+    let key = format!("{family}|{}|{italic}", (weight / 100.0).round());
+    if let Some(f) = cache.lock().ok()?.get(&key) {
         return f.clone();
     }
     // Hasta que termine el escaneo no se cachea el fallo.
     crate::sysfonts::list()?;
-    let font = crate::sysfonts::find(family).filter(|f| f.index == 0).and_then(|f| {
+    let font = crate::sysfonts::face(family, weight, italic).and_then(|f| {
         let bytes = std::fs::read(&f.path).ok()?;
-        FontArc::try_from_vec(bytes).ok()
+        let font = ab_glyph::FontVec::try_from_vec_and_index(bytes, f.index).ok()?;
+        Some((FontArc::new(font), weight >= 600.0 && f.weight < 550, italic && !f.italic))
     });
-    cache.lock().ok()?.insert(family.to_string(), font.clone());
+    cache.lock().ok()?.insert(key, font.clone());
     font
+}
+
+/// Fuente para dibujar texto: (fuente, negrita sintética, cursiva sintética).
+pub(super) fn face_for(family: &str, weight: f64, italic: bool) -> Option<(FontArc, bool, bool)> {
+    if let Some(f) = installed_face(family, weight, italic) {
+        return Some(f);
+    }
+    Some((font_for(family, weight)?, false, italic))
 }
 
 /// Fuente del sistema más parecida a la familia/peso del estilo original.
 pub fn font_for(family: &str, weight: f64) -> Option<FontArc> {
     // Fuente instalada con ese nombre de familia (cara regular).
-    if let Some(f) = installed_font(family) {
+    if let Some((f, _, _)) = installed_face(family, weight, false) {
         return Some(f);
     }
     let bold = weight >= 600.0;
@@ -144,10 +157,10 @@ pub fn parse_color(s: &str, alpha: f32) -> Color {
     Color::from_rgba8(r, g, b, ((a as f32) * alpha.clamp(0.0, 1.0)).round() as u8)
 }
 
-fn num(v: &Value, k: &str, d: f64) -> f64 {
+pub(super) fn num(v: &Value, k: &str, d: f64) -> f64 {
     v.get(k).and_then(Value::as_f64).unwrap_or(d)
 }
-fn st<'a>(v: &'a Value, k: &str, d: &'a str) -> &'a str {
+pub(super) fn st<'a>(v: &'a Value, k: &str, d: &'a str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or(d)
 }
 
@@ -215,26 +228,26 @@ fn layout(text: &str, font: &FontArc, px: f32, letter_spacing: f32, align: &str)
     Glyphs { items, width: block_w, height: line_h * lines.len() as f32, slant: 0.0, bold: 0.0 }
 }
 
-fn is_emoji_char(ch: char) -> bool {
+pub(super) fn is_emoji_char(ch: char) -> bool {
     matches!(ch as u32,
         0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0x2B00..=0x2BFF | 0x2300..=0x23FF | 0x3030 | 0x303D | 0x3297 | 0x3299
         | 0x00A9 | 0x00AE | 0x203C | 0x2049 | 0x2122 | 0x2139 | 0x2194..=0x21AA)
 }
 
 /// ZWJ, selectores de variación y etiquetas: no deben dibujarse como «tofu».
-fn is_invisible_joiner(ch: char) -> bool {
+pub(super) fn is_invisible_joiner(ch: char) -> bool {
     matches!(ch as u32, 0x200D | 0xFE0E | 0xFE0F | 0xE0020..=0xE007F)
 }
 
 // ── Tablas de color COLR v0 + CPAL de Segoe UI Emoji ──
 
-struct ColorFont {
+pub(super) struct ColorFont {
     /// glifo base → (primera capa, nº de capas)
-    bases: HashMap<u16, (usize, usize)>,
+    pub(super) bases: HashMap<u16, (usize, usize)>,
     /// capas: (glifo, índice de paleta; 0xFFFF = color del texto)
-    layers: Vec<(u16, u16)>,
+    pub(super) layers: Vec<(u16, u16)>,
     /// paleta 0 en RGBA
-    palette: Vec<[u8; 4]>,
+    pub(super) palette: Vec<[u8; 4]>,
 }
 
 fn be16(b: &[u8], o: usize) -> Option<u16> {
@@ -286,7 +299,7 @@ fn parse_color_font(font: &[u8]) -> Option<ColorFont> {
     Some(ColorFont { bases, layers, palette })
 }
 
-fn emoji_colors() -> Option<&'static ColorFont> {
+pub(super) fn emoji_colors() -> Option<&'static ColorFont> {
     static CF: OnceLock<Option<ColorFont>> = OnceLock::new();
     CF.get_or_init(|| {
         parse_color_font(emoji_bytes())
@@ -339,11 +352,6 @@ fn blend_px(data: &mut [PremultipliedColorU8], w: i32, h: i32, x: i32, y: i32, c
     }
 }
 
-/// Glifos monocromos (contornos, sombras, brillos).
-fn draw_glyphs(pm: &mut Pixmap, g: &Glyphs, ox: f32, oy: f32, color: Color) {
-    draw_glyphs_impl(pm, g, ox, oy, color, false);
-}
-
 /// Relleno final: los emoji usan sus capas de color (como `fillText` en el navegador).
 fn draw_glyphs_color(pm: &mut Pixmap, g: &Glyphs, ox: f32, oy: f32, color: Color) {
     draw_glyphs_impl(pm, g, ox, oy, color, true);
@@ -387,7 +395,7 @@ fn draw_glyph_pass(data: &mut [PremultipliedColorU8], w: i32, h: i32, g: &Glyphs
     }
 }
 
-fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
+pub(super) fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
     let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
     let mut pb = PathBuilder::new();
     pb.move_to(x + r, y);
@@ -402,12 +410,6 @@ fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Pat
     pb.close();
     pb.finish()
 }
-
-const DIRS: [(f32, f32); 12] = [
-    (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0),
-    (0.707, 0.707), (-0.707, 0.707), (0.707, -0.707), (-0.707, -0.707),
-    (0.707, 0.0), (-0.707, 0.0), (0.0, 0.707), (0.0, -0.707),
-];
 
 /// Factor extra de resolución para rasterizar texto/stickers cuando se pintan
 /// ampliados (escala del clip, animaciones). Se cuantiza en medias octavas para
@@ -426,268 +428,8 @@ pub fn quality_boost(mult: f32, base_max: f32, limit: f32) -> f32 {
 }
 
 /// Rasteriza el bloque de texto de un clip. `scale` = alto del lienzo / 1080.
-/// Devuelve el pixmap y su desplazamiento relativo al centro (x, y en %).
 pub fn render_text(text: &Value, scale: f32) -> Option<Pixmap> {
-    let mut body = st(text, "content", "").to_string();
-    if body.trim().is_empty() {
-        return None;
-    }
-    match st(text, "textCase", "none") {
-        "upper" => body = body.to_uppercase(),
-        "lower" => body = body.to_lowercase(),
-        "capitalize" => body = crate::paint::capitalize(&body),
-        _ => {}
-    }
-    let flag = |k: &str| text.get(k).and_then(Value::as_bool).unwrap_or(false);
-    let (bold, italic, underline) = (flag("bold"), flag("italic"), flag("underline"));
-    let px = (num(text, "size", 72.0) as f32 * scale).max(6.0);
-    let weight = num(text, "weight", 800.0);
-    let font = font_for(st(text, "font", "Inter"), if bold { weight.max(700.0) } else { weight })?;
-    let spacing = num(text, "letterSpacing", 0.0) as f32 * px;
-    let mut g = layout(&body, &font, px, spacing, st(text, "align", "center"));
-    // Diseño B / I / U: negrita y cursiva sintéticas (valen para cualquier fuente,
-    // tenga o no cara negrita/cursiva instalada).
-    if bold {
-        g.bold = (px * 0.045).max(1.0);
-    }
-    if italic {
-        g.slant = 0.21;
-    }
-    // Efectos de texto por letra (`fx_text`): sacudida, transformar, destellos, ruta.
-    let gfx_margin = match text.get("_glyphFx") {
-        Some(fx) => {
-            let n = g.items.len();
-            let mut kept = Vec::with_capacity(n);
-            for (i, (f, mut gl, e)) in std::mem::take(&mut g.items).into_iter().enumerate() {
-                let (dx, dy, sc, on) = crate::fx_text::glyph_motion(fx, i, n, gl.position.x, px);
-                if !on {
-                    continue;
-                }
-                gl.position.x += dx;
-                gl.position.y += dy;
-                if (sc - 1.0).abs() > 0.001 {
-                    gl.scale = PxScale { x: gl.scale.x * sc, y: gl.scale.y * sc };
-                }
-                kept.push((f, gl, e));
-            }
-            g.items = kept;
-            crate::fx_text::glyph_margin(fx, px)
-        }
-        None => 0.0,
-    };
-
-    // Karaoke «aparición»: las palabras que aún no se han dicho no se pintan
-    // (ni contorno ni sombra), pero el bloque conserva su tamaño final.
-    if let Some(k) = text.get("_karaoke").filter(|_| text.get("_glyphFx").is_none()) {
-        if k.get("mode").and_then(Value::as_str) == Some("reveal") {
-            let active = k.get("idx").and_then(Value::as_u64).unwrap_or(0) as usize;
-            if let Some(wo) = word_indices(&body, g.items.len()) {
-                let items = std::mem::take(&mut g.items);
-                g.items = items.into_iter().zip(wo).filter(|(_, w)| *w == usize::MAX || *w <= active).map(|(it, _)| it).collect();
-            }
-        }
-    }
-
-    let stroke_w = num(text, "strokeWidth", 0.0) as f32 * px * 0.6;
-    let glow = text.get("glow").and_then(Value::as_bool).unwrap_or(false);
-    let glow_r = if glow { (num(text, "glowBlur", 0.35) as f32 * px).max(1.0) } else { 0.0 };
-    let bg = st(text, "background", "transparent");
-    let has_bg = bg != "transparent" && !bg.is_empty();
-    let pad = if has_bg { num(text, "backgroundPadding", 0.22) as f32 * px } else { 0.0 };
-    let margin = pad + stroke_w + glow_r + px * 0.15 + gfx_margin + g.bold + g.slant * px;
-    let w = (g.width + margin * 2.0).ceil().max(1.0) as u32;
-    let h = (g.height + margin * 2.0).ceil().max(1.0) as u32;
-    let mut pm = Pixmap::new(w, h)?;
-    let ox = margin;
-    let oy = margin;
-
-    if has_bg {
-        let alpha = num(text, "backgroundAlpha", 1.0) as f32;
-        let radius = num(text, "backgroundRadius", 0.16) as f32 * px;
-        if let Some(path) = rounded_rect(ox - pad, oy - pad, g.width + pad * 2.0, g.height + pad * 2.0, radius) {
-            let mut paint = Paint::default();
-            paint.set_color(parse_color(bg, alpha));
-            paint.anti_alias = true;
-            pm.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
-        }
-    }
-    if glow {
-        let c = parse_color(st(text, "glowColor", "#00e5d0"), 0.4);
-        for (dx, dy) in DIRS.iter().take(8) {
-            draw_glyphs(&mut pm, &g, ox + dx * glow_r * 0.6, oy + dy * glow_r * 0.6, c);
-        }
-    }
-    if text.get("shadow").and_then(Value::as_bool).unwrap_or(false) {
-        let c = parse_color(st(text, "shadowColor", "#000000"), num(text, "shadowAlpha", 0.58) as f32);
-        let dist = num(text, "shadowDistance", 0.05) as f32 * px;
-        let ang = (num(text, "shadowAngle", 90.0) as f32).to_radians();
-        draw_glyphs(&mut pm, &g, ox + ang.cos() * dist, oy + ang.sin() * dist, c);
-    }
-    if stroke_w > 0.0 {
-        let c = parse_color(st(text, "strokeColor", "#000000"), num(text, "strokeAlpha", 1.0) as f32);
-        let r = stroke_w.max(1.0);
-        for (dx, dy) in DIRS.iter() {
-            draw_glyphs(&mut pm, &g, ox + dx * r, oy + dy * r, c);
-        }
-    }
-    let opacity = num(text, "opacity", 1.0) as f32;
-    let fill = parse_color(st(text, "color", "#ffffff"), opacity);
-    // Karaoke (`karaoke::apply`): la palabra activa lleva otro color y, si se
-    // pide, crece un poco; el resto del párrafo se queda como está.
-    let kara = text.get("_karaoke").filter(|_| text.get("_glyphFx").is_none());
-    let word_of = kara.and_then(|_| word_indices(&body, g.items.len()));
-    match (kara, word_of) {
-        (Some(k), Some(word_of)) => {
-            let active = k.get("idx").and_then(Value::as_u64).unwrap_or(0) as usize;
-            let mode = k.get("mode").and_then(Value::as_str).unwrap_or("color");
-            let hot_s = k.get("color").and_then(Value::as_str).unwrap_or("#ffe600");
-            let hot = parse_color(hot_s, opacity);
-            let dim = parse_color(st(text, "color", "#ffffff"), opacity * 0.38);
-            // Caja detrás de la palabra activa (y subrayado): límites de sus glifos.
-            if mode == "box" || mode == "boxpop" || mode == "underline" || mode == "marker" {
-                let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
-                for ((font, gl, _), w) in g.items.iter().zip(&word_of) {
-                    if *w == active {
-                        let adv = font.as_scaled(gl.scale).h_advance(gl.id);
-                        x0 = x0.min(gl.position.x);
-                        x1 = x1.max(gl.position.x + adv);
-                        y0 = y0.min(gl.position.y - gl.scale.y * 0.82);
-                        y1 = y1.max(gl.position.y + gl.scale.y * 0.24);
-                    }
-                }
-                if x1 > x0 {
-                    let mut paint = Paint::default();
-                    paint.set_color(if mode == "marker" { parse_color(hot_s, opacity * 0.6) } else { hot });
-                    paint.anti_alias = true;
-                    let path = if mode == "marker" {
-                        // Rotulador: franja inclinada sobre la mitad baja de la palabra.
-                        let pad = px * 0.08;
-                        let top = y0 + (y1 - y0) * 0.45;
-                        rounded_rect(ox + x0 - pad, oy + top, x1 - x0 + pad * 2.0, y1 - top, px * 0.06)
-                    } else if mode != "underline" {
-                        let pad = px * 0.12;
-                        rounded_rect(ox + x0 - pad, oy + y0 - pad * 0.5, x1 - x0 + pad * 2.0, y1 - y0 + pad, px * 0.2)
-                    } else {
-                        let th = (px * 0.07).max(2.0);
-                        rounded_rect(ox + x0, oy + y1 - th * 0.5, x1 - x0, th, th / 2.0)
-                    };
-                    if let Some(path) = path {
-                        pm.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
-                    }
-                }
-            }
-            // Texto sobre la caja: oscuro si el color de la caja es claro.
-            let on_box = {
-                let c = crate::paint::hex(hot_s).to_array();
-                if (c[0] as f32 * 0.299 + c[1] as f32 * 0.587 + c[2] as f32 * 0.114) > 150.0 { Color::from_rgba8(20, 20, 20, 255) } else { Color::from_rgba8(255, 255, 255, 255) }
-            };
-            let (mut rest, mut spoken, mut lit) = (Vec::new(), Vec::new(), Vec::new());
-            for (item, w) in g.items.iter().zip(&word_of) {
-                if *w == active {
-                    let mut it = item.clone();
-                    match mode {
-                        "pop" | "boxpop" => {
-                            it.1.scale = PxScale { x: it.1.scale.x * 1.12, y: it.1.scale.y * 1.12 };
-                            it.1.position.y -= px * 0.05;
-                        }
-                        "big" | "punch" => {
-                            it.1.scale = PxScale { x: it.1.scale.x * 1.3, y: it.1.scale.y * 1.3 };
-                            it.1.position.y -= px * 0.08;
-                        }
-                        _ => {}
-                    }
-                    lit.push(it);
-                } else if (mode == "dim" && *w != usize::MAX && *w > active) || (mode == "punch" && *w != usize::MAX) {
-                    spoken.push(item.clone());
-                } else {
-                    rest.push(item.clone());
-                }
-            }
-            let mk = |items| Glyphs { items, width: g.width, height: g.height, slant: g.slant, bold: g.bold };
-            draw_glyphs_color(&mut pm, &mk(rest), ox, oy, fill);
-            draw_glyphs_color(&mut pm, &mk(spoken), ox, oy, dim);
-            let lit_g = mk(lit);
-            if mode == "glow" {
-                // Halo del color de resalte alrededor de la palabra activa.
-                let halo = parse_color(hot_s, opacity * 0.35);
-                let r = (px * 0.09).max(1.5);
-                for (dx, dy) in DIRS.iter() {
-                    draw_glyphs_color(&mut pm, &lit_g, ox + dx * r, oy + dy * r, halo);
-                }
-                for (dx, dy) in DIRS.iter() {
-                    draw_glyphs_color(&mut pm, &lit_g, ox + dx * r * 2.0, oy + dy * r * 2.0, parse_color(hot_s, opacity * 0.15));
-                }
-            }
-            let lit_color = match mode {
-                "box" | "boxpop" => on_box,
-                "marker" => fill,
-                "glow" => parse_color("#ffffff", opacity),
-                _ => hot,
-            };
-            draw_glyphs_color(&mut pm, &lit_g, ox, oy, lit_color);
-        }
-        _ => draw_glyphs_color(&mut pm, &g, ox, oy, fill),
-    }
-    if underline {
-        draw_underline(&mut pm, &g, ox, oy, px, fill);
-    }
-    Some(pm)
-}
-
-/// Subrayado: una barra por línea, bajo la línea base, del ancho de su texto.
-fn draw_underline(pm: &mut Pixmap, g: &Glyphs, ox: f32, oy: f32, px: f32, color: Color) {
-    let mut lines: Vec<(f32, f32, f32)> = Vec::new(); // (base, x0, x1)
-    for (font, gl, _) in &g.items {
-        let adv = font.as_scaled(gl.scale).h_advance(gl.id);
-        let (x0, x1) = (gl.position.x, gl.position.x + adv);
-        match lines.iter_mut().find(|l| (l.0 - gl.position.y).abs() < 0.5) {
-            Some(l) => {
-                l.1 = l.1.min(x0);
-                l.2 = l.2.max(x1);
-            }
-            None => lines.push((gl.position.y, x0, x1)),
-        }
-    }
-    let th = (px * 0.06).max(1.5);
-    let mut paint = Paint::default();
-    paint.set_color(color);
-    paint.anti_alias = true;
-    for (base, x0, x1) in lines {
-        if x1 - x0 < 1.0 {
-            continue;
-        }
-        let r = tiny_skia::Rect::from_xywh(ox + x0, oy + base + px * 0.1, x1 - x0 + g.bold, th);
-        if let Some(r) = r {
-            pm.fill_rect(r, &paint, Transform::identity(), None);
-        }
-    }
-}
-
-/// Palabra (por orden) a la que pertenece cada glifo que `layout` coloca, o
-/// `usize::MAX` para espacios. `None` si no cuadra con los glifos reales.
-fn word_indices(body: &str, glyph_count: usize) -> Option<Vec<usize>> {
-    let mut out = Vec::with_capacity(glyph_count);
-    let (mut next, mut cur) = (0usize, None::<usize>);
-    for ch in body.chars() {
-        if is_invisible_joiner(ch) {
-            continue;
-        }
-        if ch == '\n' {
-            cur = None;
-            continue;
-        }
-        if ch.is_whitespace() {
-            cur = None;
-            out.push(usize::MAX);
-        } else {
-            let w = *cur.get_or_insert_with(|| {
-                next += 1;
-                next - 1
-            });
-            out.push(w);
-        }
-    }
-    (out.len() == glyph_count).then_some(out)
+    super::textfx::render(text, scale)
 }
 
 /// Rasteriza un sticker de emoji/texto con las capas de color COLR/CPAL de
@@ -786,15 +528,33 @@ fn ease_out_back(v: f64) -> f64 {
     1.0 + c3 * (v - 1.0).powi(3) + c1 * (v - 1.0).powi(2)
 }
 
+/// Suma de las animaciones de bloque activas (entrada, salida y bucle a la vez).
 /// `local`: segundos desde el inicio del clip; `duration`: duración del clip.
+/// Las animaciones por letra (`u-…`) las resuelve `textfx::unit_anim`.
 pub fn text_anim(text: &Value, local: f64, duration: f64) -> Option<TextAnim> {
-    let id = st(text, "animation", "none");
-    if id.is_empty() || id == "none" {
-        return None;
+    let mut out: Option<TextAnim> = None;
+    for (phase, id, dur) in super::textfx::slots(text) {
+        if id.starts_with("u-") {
+            continue;
+        }
+        let Some((_, spec_dur)) = anim_spec(id) else { continue };
+        let s = block_anim(id, phase, dur.unwrap_or(spec_dur).max(0.1), local, duration);
+        out = Some(match out {
+            None => s,
+            Some(o) => TextAnim {
+                alpha: o.alpha * s.alpha,
+                dx: o.dx + s.dx,
+                dy: o.dy + s.dy,
+                scale: o.scale * s.scale,
+                rotate: o.rotate + s.rotate,
+                reveal: o.reveal.min(s.reveal),
+            },
+        });
     }
-    let (spec_phase, spec_dur) = anim_spec(id)?;
-    let phase = text.get("animationPhase").and_then(Value::as_str).unwrap_or(spec_phase);
-    let ad = num(text, "animationDuration", spec_dur).max(0.1);
+    out
+}
+
+fn block_anim(id: &str, phase: &str, ad: f64, local: f64, duration: f64) -> TextAnim {
     let progress = match phase {
         "in" => (local / ad).clamp(0.0, 1.0),
         "out" => ((duration.max(0.001) - local) / ad).clamp(0.0, 1.0),
@@ -803,7 +563,6 @@ pub fn text_anim(text: &Value, local: f64, duration: f64) -> Option<TextAnim> {
     let e = ease_out_cubic(progress);
     let c01 = |v: f64| v.clamp(0.0, 1.0);
     let t = local;
-    let mut s = TextAnim { alpha: 1.0, dx: 0.0, dy: 0.0, scale: 1.0, rotate: 0.0, reveal: 1.0 };
     let (mut a, mut dx, mut dy, mut sc, mut rot, mut rev) = (1.0, 0.0, 0.0, 1.0, 0.0, 1.0);
     match id {
         "in-fade" | "out-fade" | "out-blur" => a = e,
@@ -835,13 +594,7 @@ pub fn text_anim(text: &Value, local: f64, duration: f64) -> Option<TextAnim> {
         "loop-wiggle" => rot = (t * 7.0).sin() * 4.5,
         _ => {}
     }
-    s.alpha = a as f32;
-    s.dx = dx as f32;
-    s.dy = dy as f32;
-    s.scale = sc as f32;
-    s.rotate = rot as f32;
-    s.reveal = rev as f32;
-    Some(s)
+    TextAnim { alpha: a as f32, dx: dx as f32, dy: dy as f32, scale: sc as f32, rotate: rot as f32, reveal: rev as f32 }
 }
 
 /// Copia del texto recortada por la máquina de escribir (`reveal` < 1).

@@ -17,9 +17,13 @@ mod fx_3d;
 mod fx_engine;
 mod fx_extra;
 mod fx_more;
+mod fx_motion;
+mod filter_preview;
+mod grade;
 mod fx_text;
 mod trans_preview;
 mod fx_library;
+mod combo_fx;
 mod fx_style;
 mod fx_table;
 mod home;
@@ -48,9 +52,12 @@ mod library;
 mod music_gen;
 mod shapes;
 mod sysfonts;
+mod text_preview;
 mod text_styles;
 mod theme;
 mod timeline;
+#[cfg(test)]
+mod ui_shot;
 
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
